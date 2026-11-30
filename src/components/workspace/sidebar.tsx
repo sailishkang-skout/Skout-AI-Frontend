@@ -58,6 +58,7 @@ import {
   RefreshCw,
   X,
   Zap,
+  CodeXml,
   Linkedin,
   Table2,
 } from "lucide-react";
@@ -316,6 +317,7 @@ export const settingsNav: NavGroup[] = [
       { href: "/settings/icp", label: "ICP Settings", icon: Target, tourId: "nav-icp-settings" },
       { href: "/settings/crm", label: "CRM sync", icon: Settings, tourId: "nav-crm" },
       { href: "/settings/integrations", label: "Integrations", icon: Zap, tourId: "nav-integrations" },
+      { href: "/settings/developers", label: "Developers", icon: CodeXml, tourId: "nav-developers" },
       { href: "/settings/regional-brief", label: "Regional Brief", icon: Globe, tourId: "nav-regional-brief" },
       { href: "/settings/numbers", label: "Phone numbers", icon: Hash, tourId: "nav-phone-numbers" },
       { href: "/settings/compliance", label: "Compliance center", icon: ShieldCheck, tourId: "nav-compliance" },

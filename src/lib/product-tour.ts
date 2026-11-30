@@ -559,6 +559,18 @@ export const TOUR_STEPS: TourStep[] = [
     ],
   },
   {
+    id: "developers",
+    target: "nav-developers",
+    href: "/settings/developers",
+    title: "Developers (Skout API)",
+    body: "Turn on the free API add-on to call Skout data from your own systems. Calls use Data Credits from your workspace wallet.",
+    details: [
+      "Only the workspace owner can enable the add-on",
+      "Owners and admins create and rotate API keys",
+      "Track API usage and credits here",
+    ],
+  },
+  {
     id: "regional-brief",
     target: "nav-regional-brief",
     href: "/settings/regional-brief",
