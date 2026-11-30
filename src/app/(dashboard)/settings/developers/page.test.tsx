@@ -240,6 +240,7 @@ describe("Settings → Developers: API add-on approval flow", () => {
     expect(Boolean(screen.queryByText("API keys"))).toBe(sees);
     expect(Boolean(screen.queryByText("Usage"))).toBe(sees); // PAPI-083
     expect(Boolean(screen.queryByTestId("credit-pack-picker"))).toBe(sees); // PAPI-084
+    expect(Boolean(screen.queryByText("Quickstart"))).toBe(sees); // PAPI-085
   });
 
   it("PAPI-081: no key management before the add-on is enabled", async () => {

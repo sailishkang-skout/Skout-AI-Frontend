@@ -9,6 +9,7 @@ import { API_ADDON_QUERY_KEY, ApiAddonCard } from "@/components/developers/api-a
 import { ApiKeysCard } from "@/components/developers/api-keys-card";
 import { ApiUsageCard } from "@/components/developers/api-usage-card";
 import { ApiBuyCreditsCard } from "@/components/developers/api-buy-credits-card";
+import { ApiQuickstartCard } from "@/components/developers/api-quickstart-card";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useDeveloperApi } from "@/lib/developer-api";
 import { useWorkspaceRole } from "@/lib/workspace-role";
@@ -44,6 +45,7 @@ export default function DevelopersSettingsPage() {
           {addon.data.enabled && canManageKeys ? (
             <>
               <ApiKeysCard addon={addon.data} currentUserId={userId} requireStepUp={requireStepUp} />
+              <ApiQuickstartCard />
               <ApiUsageCard />
               <ApiBuyCreditsCard />
             </>
