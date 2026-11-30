@@ -69,6 +69,8 @@ export function useRowWindow(workbookId: string, visible: { first: number; last:
   return {
     total,
     all,
+    /** From the first window, for following changes (WB2-055). */
+    cursor: loaded.get(0)?.cursor,
     rowAt,
     fetchRow,
     error: results.find((r) => r.isError)?.error ?? null,
@@ -94,7 +96,7 @@ export function useRowCache() {
           // Filtered windows have their own counts; they are asked for again below.
           if (!value || key.length !== rowsKey(workbookId).length + 1) continue;
           const fits = key[key.length - 1] === page && value.data.length === index % WINDOW_ROWS;
-          client.setQueryData<WorkbookRowWindow>(key, { data: fits ? [...value.data, row] : value.data, window: { ...value.window, total } });
+          client.setQueryData<WorkbookRowWindow>(key, { ...value, data: fits ? [...value.data, row] : value.data, window: { ...value.window, total } });
         }
         if (index % WINDOW_ROWS === 0) client.setQueryData<WorkbookRowWindow>([...rowsKey(workbookId), page], { data: [row], window: { total, hasMore: false } });
         void client.invalidateQueries({ queryKey: [...rowsKey(workbookId), "source"] });
