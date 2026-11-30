@@ -8,12 +8,16 @@ const mockGetAddon = vi.fn();
 const mockEnableAddon = vi.fn();
 vi.mock("@/lib/developer-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/developer-api")>()),
-  useDeveloperApi: () => ({ getAddon: mockGetAddon, enableAddon: mockEnableAddon }),
+  useDeveloperApi: () => ({ getAddon: mockGetAddon, enableAddon: mockEnableAddon, listKeys: vi.fn().mockResolvedValue({ data: [] }) }),
 }));
 
 let mockRole: string | undefined = "owner";
 vi.mock("@/lib/workspace-role", () => ({
-  useWorkspaceRole: () => ({ role: mockRole, isLoading: false }),
+  useWorkspaceRole: () => ({ role: mockRole, userId: "user-1", isLoading: false }),
+}));
+
+vi.mock("@/lib/team", () => ({
+  useWorkspaceMembers: () => ({ data: { data: [] } }),
 }));
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
@@ -90,6 +94,25 @@ describe("Settings → Developers: enable API add-on (PAPI-080)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enable API add-on" }));
     expect(await screen.findByText(/Could not enable the API add-on/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Enable API add-on" })).toBeTruthy();
+  });
+
+  it.each([
+    ["owner", true],
+    ["admin", true],
+    ["member", false],
+  ])("PAPI-081: a %s %s see API key management once the add-on is on", async (role, sees) => {
+    mockRole = role;
+    mockGetAddon.mockResolvedValue(ON);
+    renderPage();
+    await screen.findByText(/Create an API key to make your first call/);
+    expect(Boolean(screen.queryByText("API keys"))).toBe(sees);
+  });
+
+  it("PAPI-081: no key management before the add-on is enabled, even for the owner", async () => {
+    mockGetAddon.mockResolvedValue(OFF);
+    renderPage();
+    await screen.findByRole("button", { name: "Enable API add-on" });
+    expect(screen.queryByText("API keys")).toBeNull();
   });
 
   it("an enabled workspace shows the enabled state, with no button for anyone", async () => {

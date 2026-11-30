@@ -6,6 +6,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { Alert } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { API_ADDON_QUERY_KEY, ApiAddonCard } from "@/components/developers/api-addon-card";
+import { ApiKeysCard } from "@/components/developers/api-keys-card";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useDeveloperApi } from "@/lib/developer-api";
 import { useWorkspaceRole } from "@/lib/workspace-role";
@@ -13,7 +14,9 @@ import { useWorkspaceRole } from "@/lib/workspace-role";
 /** Settings → Developers: the public API add-on, keys, usage and quickstart (public API PRD §7.6, Phase 7). */
 export default function DevelopersSettingsPage() {
   const authReady = useAuthReady();
-  const { role, isLoading: roleLoading } = useWorkspaceRole();
+  const { role, userId, isLoading: roleLoading } = useWorkspaceRole();
+  // Key management is for owners and admins (KEY-12); members only see the add-on status.
+  const canManageKeys = role === "owner" || role === "admin";
   const api = useDeveloperApi();
 
   const addon = useQuery({
@@ -31,7 +34,10 @@ export default function DevelopersSettingsPage() {
       ) : addon.isError ? (
         <Alert variant="error">{formatQueryError(addon.error, "Could not load the API add-on status.")}</Alert>
       ) : addon.data ? (
-        <ApiAddonCard status={addon.data} isOwner={role === "owner"} />
+        <div className="space-y-6">
+          <ApiAddonCard status={addon.data} isOwner={role === "owner"} />
+          {addon.data.enabled && canManageKeys ? <ApiKeysCard addon={addon.data} currentUserId={userId} /> : null}
+        </div>
       ) : null}
     </PageShell>
   );
