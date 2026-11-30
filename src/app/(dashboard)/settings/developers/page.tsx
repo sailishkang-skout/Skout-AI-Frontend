@@ -38,7 +38,7 @@ export default function DevelopersSettingsPage() {
         <Alert variant="error">{formatQueryError(addon.error, "Could not load the API add-on status.")}</Alert>
       ) : addon.data ? (
         <div className="space-y-6">
-          <ApiAddonCard status={addon.data} isOwner={role === "owner"} />
+          <ApiAddonCard status={addon.data} role={role} currentUserId={userId} requireStepUp={requireStepUp} />
           {addon.data.enabled && canManageKeys ? <ApiKeysCard addon={addon.data} currentUserId={userId} requireStepUp={requireStepUp} /> : null}
         </div>
       ) : null}

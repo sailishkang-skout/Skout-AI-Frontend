@@ -55,6 +55,7 @@ const ADDON: ApiAddonStatus = {
   canCreateTestKeys: true,
   canCreateLiveKeys: true,
   liveKeyBlock: null,
+  request: null,
 };
 
 function renderCard(addon: ApiAddonStatus = ADDON) {
