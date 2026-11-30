@@ -26,9 +26,98 @@ export interface ApiAddonStatus {
   liveKeyBlock: LiveKeyBlock | null;
 }
 
+/** Scopes a key can have (KEY-3), with what each one allows. Mirrors PUBLIC_API_SCOPES in the API. */
+export const API_KEY_SCOPES = [
+  { scope: "search:read", label: "People search" },
+  { scope: "people:read", label: "Person lookup and match" },
+  { scope: "companies:read", label: "Company lookup, match and jobs" },
+  { scope: "contacts:reveal", label: "Email and phone find" },
+  { scope: "email:verify", label: "Email verification" },
+  { scope: "jobs:read", label: "Async job status" },
+  { scope: "scores:write", label: "Lead scoring" },
+  { scope: "usage:read", label: "Usage and balance" },
+  { scope: "webhooks:manage", label: "Webhooks" },
+] as const;
+export type ApiKeyScope = (typeof API_KEY_SCOPES)[number]["scope"];
+
+/** KEY-5: no key lives longer than 90 days. */
+export const MAX_KEY_LIFETIME_DAYS = 90;
+/** UI-2: keys expiring within this many days are highlighted. */
+export const KEY_EXPIRY_WARNING_DAYS = 14;
+/** KEY-7: grace periods for rotation (the old key keeps working this long). */
+export const ROTATION_GRACE_HOURS = [
+  { hours: 0, label: "Stop the old key now" },
+  { hours: 24, label: "Keep the old key for 24 hours" },
+  { hours: 168, label: "Keep the old key for 7 days" },
+] as const;
+export type RotationGraceHours = (typeof ROTATION_GRACE_HOURS)[number]["hours"];
+
+export type ApiKeyStatus = "active" | "grace" | "expired" | "revoked";
+
+/** One key as GET /api/v1/developer/keys lists it. Never contains the full key. */
+export interface ApiKeyView {
+  id: string;
+  name: string;
+  type: "live" | "test";
+  masked_key: string;
+  scopes: string[];
+  ip_allowlist: string[];
+  daily_credit_cap: number | null;
+  monthly_credit_cap: number | null;
+  status: ApiKeyStatus;
+  created_by: string | null;
+  created_at: string;
+  expires_at: string;
+  grace_until: string | null;
+  last_used_at: string | null;
+  last_used_ip: string | null;
+  revoked_at: string | null;
+  revoke_reason: string | null;
+  replaced_by: string | null;
+}
+
+/** Create and rotate responses carry the full key exactly once. */
+export type NewApiKey = ApiKeyView & { key: string };
+
+export interface CreateApiKeyInput {
+  name: string;
+  type: "live" | "test";
+  scopes: ApiKeyScope[];
+  ip_allowlist?: string[];
+  expires_in_days?: number;
+  daily_credit_cap?: number | null;
+  monthly_credit_cap?: number | null;
+}
+
+/** Whole days until `iso` (negative once past). */
+export function daysUntil(iso: string, now = new Date()): number {
+  return Math.floor((new Date(iso).getTime() - now.getTime()) / 86_400_000);
+}
+
+/** Live keys need a fresh step-up token (D7); the API returns 401 step_up_required without one. */
+const reauthHeaders = (reauthToken?: string) => (reauthToken ? { "x-reauth-token": reauthToken } : undefined);
+
 export function useDeveloperApi() {
   const fetchApi = useApiFetch();
   return {
+    listKeys: () => fetchApi<{ data: ApiKeyView[] }>("/api/v1/developer/keys"),
+    createKey: (input: CreateApiKeyInput, reauthToken?: string) =>
+      fetchApi<{ data: NewApiKey; notice: string }>("/api/v1/developer/keys", {
+        method: "POST",
+        body: JSON.stringify(input),
+        headers: reauthHeaders(reauthToken),
+      }),
+    rotateKey: (id: string, graceHours: RotationGraceHours, reauthToken?: string) =>
+      fetchApi<{ data: { old: ApiKeyView; replacement: NewApiKey }; notice: string }>(`/api/v1/developer/keys/${id}/rotate`, {
+        method: "POST",
+        body: JSON.stringify({ grace_hours: graceHours }),
+        headers: reauthHeaders(reauthToken),
+      }),
+    revokeKey: (id: string, reason: string) =>
+      fetchApi<{ data: ApiKeyView }>(`/api/v1/developer/keys/${id}/revoke`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }),
     getAddon: () => fetchApi<ApiAddonStatus>("/api/v1/developer/api-addon"),
     /** Owner only; the server checks the role and the terms version again. */
     enableAddon: (termsVersion: string) =>
