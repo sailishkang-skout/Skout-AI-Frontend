@@ -35,6 +35,7 @@ describe("grid columns", () => {
     expect(sourceLabel({ type: "list", listName: "Q4" })).toBe("List: Q4");
     expect(sourceLabel({ type: "csv", fileName: "a.csv" })).toBe("CSV: a.csv");
     expect(sourceLabel({ type: "search" })).toBe("Search");
+    expect(sourceLabel({ type: "something_else" })).toBe("Unknown source");
     const column = { id: "e", name: "Email", type: "input", config: { dataType: "email" as const } };
     expect(cellProblem({ value: "x", state: "error", foundVia: null, verification: null }, column)).toContain("Email column");
     expect(cellProblem({ value: "x", state: "found", foundVia: null, verification: null }, column)).toBeNull();

@@ -23,7 +23,8 @@ export interface WorkbookRow {
 
 export interface WorkbookRowWindow {
   data: WorkbookRow[];
-  window: { total: number; hasMore: boolean };
+  /** `total`: every row of the workbook. `matched`: those a filter lets through. */
+  window: { total: number; matched?: number; hasMore: boolean };
 }
 
 export interface PasteBody {
@@ -52,6 +53,9 @@ export function useWorkbookRowsApi() {
   const keyed = (key: string, body: unknown) => ({ method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(body) });
   return {
     window: (workbookId: string, offset: number, limit: number) => fetchApi<WorkbookRowWindow>(`${base(workbookId)}/rows?offset=${offset}&limit=${limit}`),
+    /** A window of the rows from these sources only; the database does the filtering. */
+    windowFrom: (workbookId: string, sources: string[], offset: number, limit: number) =>
+      fetchApi<WorkbookRowWindow>(`${base(workbookId)}/rows/query`, { method: "POST", body: JSON.stringify({ offset, limit, filters: [{ type: "source", sources }] }) }),
     /** A row typed into the empty row. */
     addRow: (workbookId: string, cells: Record<string, string>, key: string) =>
       fetchApi<{ data: WorkbookRow; rowCount: number }>(`${base(workbookId)}/rows`, keyed(key, { cells })),

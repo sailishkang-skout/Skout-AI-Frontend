@@ -47,8 +47,8 @@ export default function WorkbooksV2Page() {
           <div className="space-y-2 text-sm">
             <p className="font-medium">Your workspace has early access to Workbooks V2.</p>
             <p className="text-muted-foreground">
-              The new workbook is still being built: you can add rows, type and paste, but you can&apos;t sort, filter,
-              undo or run columns yet. Your existing workbooks are unchanged and keep working.
+              The new workbook is still being built: you can add rows, type, paste and filter rows by source, but you can&apos;t
+              sort, undo or run columns yet. Your existing workbooks are unchanged and keep working.
             </p>
             <Link href="/enrichment/workbooks" className="font-medium text-primary underline-offset-4 hover:underline">
               Go to your workbooks
