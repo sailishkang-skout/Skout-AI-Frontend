@@ -24,6 +24,7 @@ import {
   type RotationGraceHours,
 } from "@/lib/developer-api";
 import { useWorkspaceMembers } from "@/lib/team";
+import { isStepUpCancelled } from "@/hooks/use-step-up";
 import { CreateKeyDialog } from "./create-key-dialog";
 import { NewKeyDialog } from "./new-key-dialog";
 
@@ -56,16 +57,17 @@ function ExpiresIn({ k }: { k: ApiKeyView }) {
  * PAPI-081 (UI-2): list, create, rotate and revoke API keys. Owners and admins only; the page
  * doesn't render this card for members, and the API refuses them too (403).
  *
- * `withStepUp` wraps the live-key create and rotate calls (PAPI-082); test keys never need it.
+ * Live keys: `requireStepUp` asks for the password before a live key is created or rotated
+ * (PAPI-082, D7); test keys never need it. Closing that prompt cancels quietly.
  */
 export function ApiKeysCard({
   addon,
   currentUserId,
-  withStepUp = (action) => action(),
+  requireStepUp = (action) => action(""),
 }: {
   addon: ApiAddonStatus;
   currentUserId?: string;
-  withStepUp?: <T>(action: (reauthToken?: string) => Promise<T>) => Promise<T>;
+  requireStepUp?: <T>(action: (reauthToken: string) => Promise<T>) => Promise<T>;
 }) {
   const api = useDeveloperApi();
   const qc = useQueryClient();
@@ -83,7 +85,7 @@ export function ApiKeysCard({
 
   const create = useMutation({
     mutationFn: (input: CreateApiKeyInput) =>
-      input.type === "live" ? withStepUp((token) => api.createKey(input, token)) : api.createKey(input),
+      input.type === "live" ? requireStepUp((token) => api.createKey(input, token)) : api.createKey(input),
     onSuccess: (res) => {
       setCreateOpen(false);
       setRevealed({ key: res.data.key, title: `API key created: ${res.data.name}` });
@@ -93,7 +95,7 @@ export function ApiKeysCard({
 
   const rotate = useMutation({
     mutationFn: ({ k, hours }: { k: ApiKeyView; hours: RotationGraceHours }) =>
-      k.type === "live" ? withStepUp((token) => api.rotateKey(k.id, hours, token)) : api.rotateKey(k.id, hours),
+      k.type === "live" ? requireStepUp((token) => api.rotateKey(k.id, hours, token)) : api.rotateKey(k.id, hours),
     onSuccess: (res) => {
       setRotating(null);
       setRevealed({ key: res.data.replacement.key, title: `New key for ${res.data.replacement.name}` });
@@ -207,7 +209,7 @@ export function ApiKeysCard({
         }}
         onSubmit={(input) => create.mutate(input)}
         submitting={create.isPending}
-        error={create.isError ? formatQueryError(create.error, "Could not create the key.") : null}
+        error={create.isError && !isStepUpCancelled(create.error) ? formatQueryError(create.error, "Could not create the key.") : null}
         canCreateLiveKeys={addon.canCreateLiveKeys}
         liveKeyBlock={addon.liveKeyBlock}
       />
@@ -226,7 +228,7 @@ export function ApiKeysCard({
               </option>
             ))}
           </Select>
-          {rotate.isError ? <Alert variant="error">{formatQueryError(rotate.error, "Could not rotate the key.")}</Alert> : null}
+          {rotate.isError && !isStepUpCancelled(rotate.error) ? <Alert variant="error">{formatQueryError(rotate.error, "Could not rotate the key.")}</Alert> : null}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setRotating(null)}>
               Cancel

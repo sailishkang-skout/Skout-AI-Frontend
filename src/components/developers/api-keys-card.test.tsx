@@ -166,6 +166,68 @@ describe("API keys card (PAPI-081)", () => {
     await waitFor(() => expect(document.body.innerHTML).not.toContain(FULL_KEY));
   });
 
+  describe("step-up before live keys (PAPI-082)", () => {
+    function renderWithStepUp(requireStepUp: ReturnType<typeof vi.fn>) {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+      return render(
+        <QueryClientProvider client={qc}>
+          <ApiKeysCard addon={ADDON} currentUserId="user-1" requireStepUp={requireStepUp as never} />
+        </QueryClientProvider>
+      );
+    }
+    const createAs = async (type: "test" | "live") => {
+      fireEvent.click(await screen.findByRole("button", { name: "Create key" }));
+      fireEvent.change(screen.getByPlaceholderText(/CRM sync/), { target: { value: "Prod" } });
+      fireEvent.change(within(screen.getByRole("dialog")).getByRole("combobox"), { target: { value: type } });
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Create key" }));
+    };
+
+    it("creating a live key goes through step-up first and sends its token", async () => {
+      const requireStepUp = vi.fn(async (action: (t: string) => Promise<unknown>) => action("reauth-token-1"));
+      api.createKey.mockResolvedValue({ data: { ...key({ type: "live" }), key: "sk_live_abc123_secret" }, notice: "" });
+      renderWithStepUp(requireStepUp);
+      await createAs("live");
+      await waitFor(() => expect(requireStepUp).toHaveBeenCalledTimes(1));
+      expect(api.createKey).toHaveBeenCalledWith(expect.objectContaining({ type: "live" }), "reauth-token-1");
+    });
+
+    it("a test key never asks for step-up", async () => {
+      const requireStepUp = vi.fn();
+      api.createKey.mockResolvedValue({ data: { ...key({}), key: FULL_KEY }, notice: "" });
+      renderWithStepUp(requireStepUp);
+      await createAs("test");
+      await waitFor(() => expect(api.createKey).toHaveBeenCalled());
+      expect(requireStepUp).not.toHaveBeenCalled();
+    });
+
+    it("cancelling the step-up creates nothing and shows no error", async () => {
+      const requireStepUp = vi.fn().mockRejectedValue(new Error("Step-up cancelled"));
+      renderWithStepUp(requireStepUp);
+      await createAs("live");
+      await waitFor(() => expect(requireStepUp).toHaveBeenCalled());
+      expect(api.createKey).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Could not create the key/)).toBeNull();
+      expect(screen.getByRole("dialog")).toBeTruthy(); // the form stays open to try again
+    });
+
+    it("rotating a live key goes through step-up; rotating a test key doesn't", async () => {
+      const requireStepUp = vi.fn(async (action: (t: string) => Promise<unknown>) => action("reauth-token-2"));
+      api.listKeys.mockResolvedValue({ data: [key({ id: "L", name: "Live one", type: "live" }), key({ id: "T", name: "Test one" })] });
+      api.rotateKey.mockResolvedValue({ data: { old: key({}), replacement: { ...key({ id: "n" }), key: FULL_KEY } }, notice: "" });
+      renderWithStepUp(requireStepUp);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Rotate Live one" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rotate key" }));
+      await waitFor(() => expect(api.rotateKey).toHaveBeenCalledWith("L", 24, "reauth-token-2"));
+      fireEvent.click(await screen.findByRole("button", { name: "I've saved the key" }));
+
+      fireEvent.click(await screen.findByRole("button", { name: "Rotate Test one" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rotate key" }));
+      await waitFor(() => expect(api.rotateKey).toHaveBeenCalledWith("T", 24));
+      expect(requireStepUp).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("revokes only with a reason", async () => {
     api.listKeys.mockResolvedValue({ data: [key({ id: "k1", name: "CRM sync" })] });
     api.revokeKey.mockResolvedValue({ data: key({ status: "revoked" }) });

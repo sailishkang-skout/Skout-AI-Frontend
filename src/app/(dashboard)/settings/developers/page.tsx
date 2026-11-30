@@ -10,6 +10,7 @@ import { ApiKeysCard } from "@/components/developers/api-keys-card";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useDeveloperApi } from "@/lib/developer-api";
 import { useWorkspaceRole } from "@/lib/workspace-role";
+import { useStepUp } from "@/hooks/use-step-up";
 
 /** Settings → Developers: the public API add-on, keys, usage and quickstart (public API PRD §7.6, Phase 7). */
 export default function DevelopersSettingsPage() {
@@ -18,6 +19,8 @@ export default function DevelopersSettingsPage() {
   // Key management is for owners and admins (KEY-12); members only see the add-on status.
   const canManageKeys = role === "owner" || role === "admin";
   const api = useDeveloperApi();
+  // PAPI-082 (D7): re-authenticate before a live key is created or rotated.
+  const { requireStepUp, stepUpModal } = useStepUp();
 
   const addon = useQuery({
     queryKey: API_ADDON_QUERY_KEY,
@@ -36,9 +39,10 @@ export default function DevelopersSettingsPage() {
       ) : addon.data ? (
         <div className="space-y-6">
           <ApiAddonCard status={addon.data} isOwner={role === "owner"} />
-          {addon.data.enabled && canManageKeys ? <ApiKeysCard addon={addon.data} currentUserId={userId} /> : null}
+          {addon.data.enabled && canManageKeys ? <ApiKeysCard addon={addon.data} currentUserId={userId} requireStepUp={requireStepUp} /> : null}
         </div>
       ) : null}
+      {stepUpModal}
     </PageShell>
   );
 }
