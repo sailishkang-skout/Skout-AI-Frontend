@@ -699,4 +699,20 @@ describe("Workbook grid", () => {
     expect(rowsApi.window).toHaveBeenCalledTimes(1);
     expect(rowsApi.changes).toHaveBeenCalledWith("wb-1", "c0", 25, expect.any(AbortSignal));
   });
+
+  it("works out formula columns here, and again as soon as an input is typed", async () => {
+    server.columns = [NAME, { id: "u", name: "Upper", type: "formula", config: { fn: "change_case", source: { columnId: "n" }, case: "upper" } }];
+    // What is stored is out of date; the row on screen is worked out afresh.
+    server.rows = [row(1, { n: cell("ada"), u: cell("STALE") })];
+    const saved = held<{ data: WorkbookRow }>();
+    rowsApi.editRow.mockImplementation(() => saved.promise);
+    show();
+    await ready();
+    expect(text(1, 0)).toBe("ADA");
+    expect(sheet.props.cell(1, 0).editable).toBe(false);
+    await type(0, 0, "grace");
+    expect(text(1, 0)).toBe("GRACE");
+    await type(0, 0, "");
+    expect(text(1, 0)).toBe("");
+  });
 });

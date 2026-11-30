@@ -1,3 +1,4 @@
+import { FORMULA_ERRORS, evaluateRow, type FormulaCell } from "./workbook-formula";
 import { detectType } from "./workbooks-v2-clipboard";
 import { dataTypeLabel, type DataType, type WorkbookColumn } from "./workbooks-v2-import";
 import type { PasteResult, WorkbookCell, WorkbookRow } from "./workbooks-v2-rows";
@@ -56,7 +57,34 @@ export function sourceLabel(source: WorkbookRow["source"]): string {
 
 export function cellText(value: WorkbookCell["value"] | undefined): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  return value === null || value === undefined ? "" : String(value);
+  if (value === null || value === undefined) return "";
+  // Several named fields, as company data and AI columns can hold.
+  if (typeof value === "object") return Object.entries(value).map(([name, field]) => `${name}: ${cellText(field)}`).join("; ");
+  return String(value);
+}
+
+/**
+ * A saved row as the grid shows it: its formula columns worked out here from its other cells, including edits not yet
+ * saved, so they change as soon as an input does (WB2-061). The API works out and stores the same values for every row.
+ */
+export function withFormulas(row: WorkbookRow, columns: WorkbookColumn[], edits?: Record<string, string | null>): WorkbookRow {
+  const formulas = columns.filter((c) => c.type === "formula" && typeof c.config.fn === "string");
+  if (!formulas.length) return row;
+  const inputs = new Map<string, FormulaCell>(Object.entries(row.cells));
+  for (const [columnId, value] of Object.entries(edits ?? {})) inputs.set(columnId, { value });
+  for (const formula of formulas) inputs.delete(formula.id);
+  const cells = { ...row.cells };
+  for (const [columnId, result] of Array.from(evaluateRow(formulas, inputs, new Set(columns.map((c) => c.id))))) {
+    if (result.ok && result.value === null) delete cells[columnId];
+    else {
+      cells[columnId] = {
+        foundVia: null,
+        verification: null,
+        ...(result.ok ? { value: result.value, state: "found" } : { value: null, state: "error", reason: FORMULA_ERRORS[result.error] }),
+      };
+    }
+  }
+  return { ...row, cells };
 }
 
 /** What the Source column says: for a suppressed row, that first, so it is read and copied with the row. */
@@ -66,6 +94,7 @@ export const sourceText = (row: Pick<WorkbookRow, "source" | "suppressed">) => (
 export function cellProblem(cell: WorkbookCell | undefined, column: WorkbookColumn | undefined): string | null {
   if (cell?.state === "skipped" && cell.errorCode === "suppressed") return "Skipped because this person is suppressed or has opted out.";
   if (cell?.state !== "error") return null;
+  if (cell.reason) return `${cell.reason}.`;
   const type = column?.config.dataType;
   return column?.type === "input" && type ? `Doesn't fit this ${dataTypeLabel(type)} column. Kept as entered.` : "This cell has an error.";
 }
