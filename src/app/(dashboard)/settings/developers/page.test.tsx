@@ -43,6 +43,8 @@ vi.mock("@/lib/workspace-role", () => ({
   useWorkspaceRole: () => ({ role: mockRole, userId: "user-1", isLoading: false }),
 }));
 
+vi.mock("@/components/billing/credit-pack-picker", () => ({ CreditPackPicker: () => <div data-testid="credit-pack-picker" /> }));
+
 vi.mock("@/lib/team", () => ({
   useWorkspaceMembers: () => ({ data: { data: [] } }),
 }));
@@ -237,6 +239,7 @@ describe("Settings → Developers: API add-on approval flow", () => {
     await screen.findByText(/Create an API key to make your first call/);
     expect(Boolean(screen.queryByText("API keys"))).toBe(sees);
     expect(Boolean(screen.queryByText("Usage"))).toBe(sees); // PAPI-083
+    expect(Boolean(screen.queryByTestId("credit-pack-picker"))).toBe(sees); // PAPI-084
   });
 
   it("PAPI-081: no key management before the add-on is enabled", async () => {

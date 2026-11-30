@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { API_ADDON_QUERY_KEY, ApiAddonCard } from "@/components/developers/api-addon-card";
 import { ApiKeysCard } from "@/components/developers/api-keys-card";
 import { ApiUsageCard } from "@/components/developers/api-usage-card";
+import { ApiBuyCreditsCard } from "@/components/developers/api-buy-credits-card";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useDeveloperApi } from "@/lib/developer-api";
 import { useWorkspaceRole } from "@/lib/workspace-role";
@@ -44,6 +45,7 @@ export default function DevelopersSettingsPage() {
             <>
               <ApiKeysCard addon={addon.data} currentUserId={userId} requireStepUp={requireStepUp} />
               <ApiUsageCard />
+              <ApiBuyCreditsCard />
             </>
           ) : null}
         </div>
