@@ -1,4 +1,4 @@
-import { useApiFetch } from "./api-client";
+import { useApiFetch, useApiFetchBlob } from "./api-client";
 
 /**
  * Settings → Developers (public API PRD §7.6 UI-1 to UI-6). Session-auth calls to the main API's
@@ -117,12 +117,49 @@ export function daysUntil(iso: string, now = new Date()): number {
   return Math.floor((new Date(iso).getTime() - now.getTime()) / 86_400_000);
 }
 
+/** What each priced operation is, for the price list (UI-3). Mirrors API_PRICE_OPERATIONS in the API. */
+export const API_PRICE_LABELS: Record<string, string> = {
+  "search.index_page": "People search (per page)",
+  "search.vendor_result": "People search (per extra result)",
+  "people.lookup": "Person lookup",
+  "companies.lookup": "Company lookup",
+  "companies.jobs": "Company jobs",
+  "contacts.email_find": "Email find",
+  "contacts.phone_find": "Phone find",
+  "emails.verify": "Email verification",
+  "scores.score": "Lead scoring",
+};
+
+export interface UsageRequest {
+  created_at: string;
+  key: { id: string; name: string; masked_key: string } | null;
+  method: string;
+  endpoint: string;
+  status: number;
+  error_code: string | null;
+  credits: number;
+  request_id: string;
+}
+
+/** GET /api/v1/developer/usage (PAPI-083, UI-3). Days are UTC. */
+export interface DeveloperUsage {
+  credits: { balance: number; held: number; available: number };
+  spent: { today: number; this_month: number };
+  daily: { date: string; endpoint: string; requests: number; credits: number }[];
+  recent: UsageRequest[];
+  prices: Record<string, number>;
+}
+
 /** Live keys need a fresh step-up token (D7); the API returns 401 step_up_required without one. */
 const reauthHeaders = (reauthToken?: string) => (reauthToken ? { "x-reauth-token": reauthToken } : undefined);
 
 export function useDeveloperApi() {
   const fetchApi = useApiFetch();
+  const fetchBlob = useApiFetchBlob();
   return {
+    getUsage: () => fetchApi<{ data: DeveloperUsage }>("/api/v1/developer/usage"),
+    /** The last 30 days of requests as CSV. */
+    downloadUsageCsv: () => fetchBlob("/api/v1/developer/usage.csv"),
     listKeys: () => fetchApi<{ data: ApiKeyView[] }>("/api/v1/developer/keys"),
     createKey: (input: CreateApiKeyInput, reauthToken?: string) =>
       fetchApi<{ data: NewApiKey; notice: string }>("/api/v1/developer/keys", {

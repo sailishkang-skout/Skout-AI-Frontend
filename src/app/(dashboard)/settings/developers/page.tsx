@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { API_ADDON_QUERY_KEY, ApiAddonCard } from "@/components/developers/api-addon-card";
 import { ApiKeysCard } from "@/components/developers/api-keys-card";
+import { ApiUsageCard } from "@/components/developers/api-usage-card";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useDeveloperApi } from "@/lib/developer-api";
 import { useWorkspaceRole } from "@/lib/workspace-role";
@@ -39,7 +40,12 @@ export default function DevelopersSettingsPage() {
       ) : addon.data ? (
         <div className="space-y-6">
           <ApiAddonCard status={addon.data} role={role} currentUserId={userId} requireStepUp={requireStepUp} />
-          {addon.data.enabled && canManageKeys ? <ApiKeysCard addon={addon.data} currentUserId={userId} requireStepUp={requireStepUp} /> : null}
+          {addon.data.enabled && canManageKeys ? (
+            <>
+              <ApiKeysCard addon={addon.data} currentUserId={userId} requireStepUp={requireStepUp} />
+              <ApiUsageCard />
+            </>
+          ) : null}
         </div>
       ) : null}
       {stepUpModal}

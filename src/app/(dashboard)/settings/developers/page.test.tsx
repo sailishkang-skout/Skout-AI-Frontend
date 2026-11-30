@@ -16,6 +16,7 @@ vi.mock("@/lib/developer-api", async (importOriginal) => ({
     approveAddonRequest: mockApprove,
     rejectAddonRequest: mockReject,
     listKeys: vi.fn().mockResolvedValue({ data: [] }),
+    getUsage: vi.fn().mockResolvedValue({ data: { credits: { balance: 0, held: 0, available: 0 }, spent: { today: 0, this_month: 0 }, daily: [], recent: [], prices: {} } }),
   }),
 }));
 
@@ -235,6 +236,7 @@ describe("Settings → Developers: API add-on approval flow", () => {
     renderPage();
     await screen.findByText(/Create an API key to make your first call/);
     expect(Boolean(screen.queryByText("API keys"))).toBe(sees);
+    expect(Boolean(screen.queryByText("Usage"))).toBe(sees); // PAPI-083
   });
 
   it("PAPI-081: no key management before the add-on is enabled", async () => {
