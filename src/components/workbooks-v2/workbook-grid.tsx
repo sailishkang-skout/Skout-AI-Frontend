@@ -29,9 +29,10 @@ import {
   type IncompatibleColumn,
   type PastePlan,
   type RowSource,
+  withFormulas,
 } from "@/lib/workbooks-v2-grid";
 import { useWorkbookImportApi, type DataType, type WorkbookColumn } from "@/lib/workbooks-v2-import";
-import { useWorkbookRowsApi, type PasteBody } from "@/lib/workbooks-v2-rows";
+import { useWorkbookRowsApi, type PasteBody, type WorkbookRow } from "@/lib/workbooks-v2-rows";
 import { AddColumnDialog, ChooseColumnDialog, ConfirmClearDialog, CreateColumnsDialog, type NewColumnSpec } from "./paste-dialogs";
 import type { CellView, Rect, SheetSelection } from "./sheet-types";
 import { SourceFilter } from "./source-filter";
@@ -168,6 +169,16 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
     return byRow;
   }, [saving.waiting, queue]);
 
+  /** A saved row with its formulas worked out from what it shows now, once for each change to it. */
+  const shown = useMemo(() => {
+    const worked = new WeakMap<WorkbookRow, WorkbookRow>();
+    return (saved: WorkbookRow) => {
+      let row = worked.get(saved);
+      if (!row) worked.set(saved, (row = withFormulas(saved, workbookColumns, unsavedEdits.get(saved.id))));
+      return row;
+    };
+  }, [workbookColumns, unsavedEdits]);
+
   const cell = useCallback(
     (col: number, row: number): CellView => {
       const column = columns[col];
@@ -187,7 +198,7 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
       if (column.id === SOURCE_COLUMN) return { text: sourceText(saved), editable: false, ...shade };
       const edit = unsavedEdits.get(saved.id);
       if (edit && column.id in edit) return { text: edit[column.id] ?? "", editable: canType, tone: "pending" };
-      const value = saved.cells[column.id];
+      const value = shown(saved).cells[column.id];
       const badge = label ?? (value?.foundVia === "cache" ? FROM_SKOUT : null);
       return {
         text: cellText(value?.value),
@@ -197,7 +208,7 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
         ...(badge ? { badge } : {}),
       };
     },
-    [columns, canEdit, total, pending, rowAt, unsavedEdits]
+    [columns, canEdit, total, pending, rowAt, unsavedEdits, shown]
   );
 
   const onEdit = useCallback(
@@ -365,13 +376,13 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
           Array.from({ length: rect.width }, (_, i) => {
             const column = columns[rect.x + i];
             if (!saved || !column) return cell(rect.x + i, row);
-            return { text: column.id === SOURCE_COLUMN ? sourceText(saved) : cellText(saved.cells[column.id]?.value), editable: false };
+            return { text: column.id === SOURCE_COLUMN ? sourceText(saved) : cellText(shown(saved).cells[column.id]?.value), editable: false };
           })
         );
       }
       return lines;
     },
-    [gridRows, total, rowAt, fetchRow, columns, cell, say]
+    [gridRows, total, rowAt, fetchRow, columns, cell, say, shown]
   );
 
   const createColumns = async (specs: NewColumnSpec[], key: string) => {

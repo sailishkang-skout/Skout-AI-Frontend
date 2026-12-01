@@ -3,13 +3,16 @@ import type { DataType, WorkbookColumn } from "./workbooks-v2-import";
 
 /** Reading and writing a Workbooks V2 workbook's rows. */
 export interface WorkbookCell {
-  value: string | number | boolean | null;
+  /** An object where the column holds several named fields. */
+  value: string | number | boolean | Record<string, string | number | boolean> | null;
   state: string;
   /** "cache": copied from what Skout already holds, for no credits. */
   foundVia: string | null;
   verification: string | null;
   /** Why a cell was flagged or skipped, e.g. `suppressed`. */
   errorCode?: string | null;
+  /** The same in words, where the API gives them. */
+  reason?: string;
 }
 
 export interface WorkbookRow {
