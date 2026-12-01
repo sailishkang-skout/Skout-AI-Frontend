@@ -71,7 +71,7 @@ describe("Search — Add to workbook", () => {
     expect(sent()).toHaveLength(1);
     expect(sent()[0]![0]).toBe("/api/v1/workbooks-v2/w1/prospect-imports");
     expect(JSON.parse(sent()[0]![1].body)).toEqual({ source: { type: "search" }, selection: { prospectIds: ["p-1", "p-3"] } });
-    expect(screen.getByRole("link", { name: "Open Workbooks V2" }).getAttribute("href")).toBe("/enrichment/workbooks-v2");
+    expect(screen.getByRole("link", { name: "Open Workbooks V2" }).getAttribute("href")).toBe("/enrichment/workbooks-v2/w1");
     // The selection is spent, so the dock goes.
     expect(screen.queryByTestId("selection-dock")).toBeNull();
   });

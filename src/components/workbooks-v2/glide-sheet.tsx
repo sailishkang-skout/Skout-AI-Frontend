@@ -90,7 +90,24 @@ function useAppTheme() {
 const rectOf = (r: Rectangle): Rect => ({ x: r.x, y: r.y, width: r.width, height: r.height });
 const emptySelection = (): GridSelection => ({ columns: CompactSelection.empty(), rows: CompactSelection.empty() });
 
-export default function GlideSheet({ columns, rows, cell, loadCells, onEdit, onClear, selection, onSelection, onVisibleRows, height }: SheetProps) {
+export default function GlideSheet({
+  columns,
+  rows,
+  cell,
+  loadCells,
+  onEdit,
+  onClear,
+  selection,
+  onSelection,
+  onVisibleRows,
+  height,
+  freeze = 0,
+  selectedRows,
+  onSelectedRows,
+  onResize,
+  onMove,
+  onHeaderMenu,
+}: SheetProps) {
   const theme = useAppTheme();
   const [grid, setGrid] = useState<GridSelection>(emptySelection);
   /** Where Enter on the last row should land once the row it created exists. */
@@ -106,14 +123,38 @@ export default function GlideSheet({ columns, rows, cell, loadCells, onEdit, onC
     return () => portal.remove();
   }, []);
 
-  // Another workbook starts with nothing selected.
+  // The selection may be moved or dropped from outside, for example when the selected row moves.
   useEffect(() => {
-    if (selection === null) setGrid(emptySelection());
+    setGrid((current) => {
+      if (selection === null) return current.current ? emptySelection() : current;
+      const at = current.current?.cell;
+      if (at && at[0] === selection.col && at[1] === selection.row) return current;
+      const [first, ...rest] = selection.ranges;
+      return { ...emptySelection(), current: { cell: [selection.col, selection.row], range: first ?? { x: selection.col, y: selection.row, width: 1, height: 1 }, rangeStack: rest } };
+    });
   }, [selection]);
+
+  const ticked = useMemo(() => {
+    let set = CompactSelection.empty();
+    // Added as runs, so that every row of a large workbook is one entry.
+    const list = selectedRows ?? [];
+    for (let i = 0; i < list.length; ) {
+      let end = i + 1;
+      while (end < list.length && list[end] === list[end - 1]! + 1) end += 1;
+      set = set.add([list[i]!, list[end - 1]! + 1]);
+      i = end;
+    }
+    return set;
+  }, [selectedRows]);
 
   const select = useCallback(
     (next: GridSelection) => {
       setGrid(next);
+      if (onSelectedRows && !next.rows.equals(ticked)) {
+        onSelectedRows(next.rows.toArray());
+        // Ticking a row leaves the cell cursor where it is.
+        if (!next.current) return;
+      }
       let chosen: SheetSelection | null = null;
       if (next.current) {
         const { cell: at, range, rangeStack } = next.current;
@@ -121,7 +162,7 @@ export default function GlideSheet({ columns, rows, cell, loadCells, onEdit, onC
       }
       onSelection(chosen);
     },
-    [onSelection]
+    [onSelection, onSelectedRows, ticked]
   );
 
   useEffect(() => {
@@ -131,7 +172,7 @@ export default function GlideSheet({ columns, rows, cell, loadCells, onEdit, onC
     select({ ...emptySelection(), current: { cell: target, range: { x: target[0], y: target[1], width: 1, height: 1 }, rangeStack: [] } });
   }, [rows, select]);
 
-  const gridColumns = useMemo<GridColumn[]>(() => columns.map((c) => ({ id: c.id, title: c.title, width: c.width })), [columns]);
+  const gridColumns = useMemo<GridColumn[]>(() => columns.map((c) => ({ id: c.id, title: c.title, width: c.width, ...(c.menu ? { hasMenu: true } : {}) })), [columns]);
   const getCellContent = useCallback(([col, row]: Item) => toGridCell(cell(col, row), theme.cells), [cell, theme]);
   const getCellsForSelection = useCallback(
     (rect: Rectangle) => async () => (await loadCells(rectOf(rect))).map((line) => line.map((view) => toGridCell({ ...view, loading: false }, theme.cells))),
@@ -186,14 +227,22 @@ export default function GlideSheet({ columns, rows, cell, loadCells, onEdit, onC
           // Nothing is cleared until the save is queued.
           return false;
         }}
-        gridSelection={grid}
+        gridSelection={{ ...grid, rows: ticked }}
+        freezeColumns={freeze}
+        onColumnResize={onResize ? (_column, width, col) => onResize(col, width, false) : undefined}
+        onColumnResizeEnd={onResize ? (_column, width, col) => onResize(col, width, true) : undefined}
+        onColumnMoved={onMove}
+        onHeaderMenuClick={onHeaderMenu ? (col) => onHeaderMenu(col) : undefined}
+        minColumnWidth={60}
+        maxColumnWidth={1000}
         onGridSelectionChange={select}
         onVisibleRegionChanged={(r) => onVisibleRows(r.y, r.y + r.height)}
         keybindings={{ paste: false, search: false }}
-        rowMarkers="number"
+        rowMarkers={onSelectedRows ? "both" : "number"}
+        rowSelectionMode="multi"
         rangeSelect="multi-rect"
         columnSelect="none"
-        rowSelect="none"
+        rowSelect={onSelectedRows ? "multi" : "none"}
         theme={theme.grid}
         smoothScrollX
         smoothScrollY

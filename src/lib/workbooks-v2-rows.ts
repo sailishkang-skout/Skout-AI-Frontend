@@ -1,5 +1,6 @@
 import { useApiFetch } from "./api-client";
 import type { DataType, WorkbookColumn } from "./workbooks-v2-import";
+import type { RowsQuery } from "./workbooks-v2-view";
 
 /** Reading and writing a Workbooks V2 workbook's rows. */
 export interface WorkbookCell {
@@ -58,7 +59,12 @@ export interface PasteResult {
   invalid: { count: number };
   rejected: { count: number };
   skippedColumns: Array<{ columnId: string; values: number }>;
+  /** The rows this paste made, so they can be undone. */
+  addedRowIds?: number[];
 }
+
+/** The most rows one request may ask for. */
+export const MAX_WINDOW = 500;
 
 export function useWorkbookRowsApi() {
   const fetchApi = useApiFetch();
@@ -67,9 +73,16 @@ export function useWorkbookRowsApi() {
   const keyed = (key: string, body: unknown) => ({ method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(body) });
   return {
     window: (workbookId: string, offset: number, limit: number) => fetchApi<WorkbookRowWindow>(`${base(workbookId)}/rows?offset=${offset}&limit=${limit}`),
-    /** A window of the rows from these sources only; the database does the filtering. */
-    windowFrom: (workbookId: string, sources: string[], offset: number, limit: number) =>
-      fetchApi<WorkbookRowWindow>(`${base(workbookId)}/rows/query`, { method: "POST", body: JSON.stringify({ offset, limit, filters: [{ type: "source", sources }] }) }),
+    /** A window of the rows filtered, searched and sorted; the database does all of it, over every row. */
+    query: (workbookId: string, { filters, sorts, search }: RowsQuery, offset: number, limit: number) =>
+      fetchApi<WorkbookRowWindow>(`${base(workbookId)}/rows/query`, {
+        method: "POST",
+        body: JSON.stringify({ offset, limit, filters, sort: sorts, ...(search.trim() ? { search: search.trim() } : {}) }),
+      }),
+    /** These rows wherever they now are; ones that are gone are left out. At most `MAX_WINDOW`. */
+    byIds: (workbookId: string, rowIds: number[]) =>
+      fetchApi<WorkbookRowWindow>(`${base(workbookId)}/rows/query`, { method: "POST", body: JSON.stringify({ rowIds, limit: rowIds.length }) }),
+    deleteRows: (workbookId: string, rowIds: number[]) => fetchApi<{ data: { deleted: number; rowCount: number } }>(`${base(workbookId)}/rows/delete`, { method: "POST", body: JSON.stringify({ rowIds }) }),
     /** Answers when there is news after `cursor`, or after `wait` seconds without any. */
     changes: (workbookId: string, cursor: string, wait: number, signal?: AbortSignal) =>
       fetchApi<{ data: WorkbookChanges }>(`${base(workbookId)}/changes?cursor=${encodeURIComponent(cursor)}&wait=${wait}`, { signal }),

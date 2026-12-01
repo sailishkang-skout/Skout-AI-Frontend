@@ -7,8 +7,6 @@ import { Alert } from "@/components/ui/alert";
 import { Badge, statusTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
 import { STATUS_LABEL, fileProblem, importTitle, isRunning, refusalReasons, useWorkbookImportApi, type confirmBody } from "@/lib/workbooks-v2-import";
 import { ImportProgress } from "./import-progress";
@@ -18,22 +16,17 @@ export const POLL_MS = 1_500;
 const KEY = ["workbooks-v2"] as const;
 
 /**
- * Importing a CSV file into a Workbooks V2 workbook (WB2-020): choose the workbook and file, map the columns and check
- * the first rows, confirm, and follow the import. Imports are read back from the server, so leaving and returning
- * shows where each one is.
+ * Importing a CSV file into a workbook (WB2-020): choose the file, map the columns and check the first rows, confirm,
+ * and follow the import. Imports are read back from the server, so leaving and returning shows where each one is.
  */
-export function CsvImport({ canEdit, onWorkbook }: { canEdit: boolean; onWorkbook?: (workbook: { id: string; name: string } | null) => void }) {
+export function CsvImport({ workbook, canEdit }: { workbook: { id: string; name: string }; canEdit: boolean }) {
   const api = useWorkbookImportApi();
   const client = useQueryClient();
   const authReady = useAuthReady();
-  const [chosen, setChosen] = useState("");
+  const workbookId = workbook.id;
   const [importId, setImportId] = useState<string | null>(null);
-  const [newName, setNewName] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const workbooks = useQuery({ ...authQueryOptions, queryKey: KEY, queryFn: () => api.workbooks(), enabled: authReady });
-  const list = workbooks.data?.data ?? [];
-  const workbookId = chosen || list[0]?.id || "";
   const ready = authReady && Boolean(workbookId);
 
   const imports = useQuery({
@@ -64,15 +57,6 @@ export function CsvImport({ canEdit, onWorkbook }: { canEdit: boolean; onWorkboo
   };
   const refreshImports = () => client.invalidateQueries({ queryKey: [...KEY, workbookId, "imports"] });
 
-  const create = useMutation({
-    mutationFn: (name: string) => api.createWorkbook(name),
-    onSuccess: async ({ data }) => {
-      await client.invalidateQueries({ queryKey: KEY, exact: true });
-      setChosen(data.id);
-      setImportId(null);
-      setNewName("");
-    },
-  });
   const upload = useMutation({
     mutationFn: (file: File) => api.upload(workbookId, file),
     onSuccess: (next) => {
@@ -111,10 +95,7 @@ export function CsvImport({ canEdit, onWorkbook }: { canEdit: boolean; onWorkboo
   const status = item?.status;
   useEffect(() => {
     if (status !== "completed" && status !== "failed") return;
-    void client.invalidateQueries({ queryKey: KEY, exact: true });
-    void client.invalidateQueries({ queryKey: [...KEY, workbookId, "imports"] });
-    void client.invalidateQueries({ queryKey: [...KEY, workbookId, "rows"] });
-    void client.invalidateQueries({ queryKey: [...KEY, workbookId, "columns"] });
+    for (const part of ["imports", "rows", "columns", "detail"]) void client.invalidateQueries({ queryKey: [...KEY, workbookId, part] });
   }, [status, client, workbookId]);
 
   // An import left running while the page was away is followed only by the list below, so the rows are refreshed from
@@ -126,15 +107,8 @@ export function CsvImport({ canEdit, onWorkbook }: { canEdit: boolean; onWorkboo
     const before = wasRunning.current;
     wasRunning.current = { workbookId, ids: running };
     if (before.workbookId !== workbookId || !before.ids.split(" ").some((id) => id && !running.split(" ").includes(id))) return;
-    void client.invalidateQueries({ queryKey: KEY, exact: true });
-    for (const part of ["rows", "columns"]) void client.invalidateQueries({ queryKey: [...KEY, workbookId, part] });
+    for (const part of ["rows", "columns", "detail"]) void client.invalidateQueries({ queryKey: [...KEY, workbookId, part] });
   }, [running, client, workbookId]);
-
-  // The rest of the page works on the workbook chosen here.
-  const selectedName = list.find((w) => w.id === workbookId)?.name;
-  useEffect(() => {
-    onWorkbook?.(workbookId && selectedName !== undefined ? { id: workbookId, name: selectedName } : null);
-  }, [workbookId, selectedName, onWorkbook]);
 
   const reset = () => {
     setImportId(null);
@@ -151,18 +125,6 @@ export function CsvImport({ canEdit, onWorkbook }: { canEdit: boolean; onWorkboo
     else upload.mutate(file);
   };
 
-  if (workbooks.isError) {
-    return (
-      <Alert variant="error" onRetry={() => void workbooks.refetch()}>
-        {formatQueryError(workbooks.error, "Your workbooks could not be loaded.")}
-      </Alert>
-    );
-  }
-  if (!workbooks.data) return <p className="text-sm text-muted-foreground">Loading your workbooks…</p>;
-
-  const selected = list.find((w) => w.id === workbookId);
-  // Switching workbook while a request is on its way would show its answer under the wrong one.
-  const sending = upload.isPending || confirm.isPending || cancel.isPending;
   const uploadError = localError ?? (upload.error ? formatQueryError(upload.error, "The file could not be uploaded.") : null);
 
   return (
@@ -172,45 +134,6 @@ export function CsvImport({ canEdit, onWorkbook }: { canEdit: boolean; onWorkboo
           <h2 className="text-base font-semibold">Import a CSV file</h2>
           <p className="text-sm text-muted-foreground">Up to 100,000 rows and 50 MB. UTF-8, with the column names on the first line.</p>
         </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm">
-            <span className="font-medium">Workbook</span>
-            <Select
-              value={workbookId}
-              disabled={!list.length || sending}
-              onChange={(e) => {
-                reset();
-                setChosen(e.target.value);
-              }}
-            >
-              {list.length ? null : <option value="">No workbooks yet</option>}
-              {list.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.rowCount.toLocaleString("en-US")} rows)
-                </option>
-              ))}
-            </Select>
-          </label>
-          {canEdit ? (
-            <form
-              className="flex items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (newName.trim()) create.mutate(newName.trim());
-              }}
-            >
-              <label className="min-w-0 flex-1 space-y-1 text-sm">
-                <span className="font-medium">Or start a new one</span>
-                <Input value={newName} maxLength={200} placeholder="Workbook name" onChange={(e) => setNewName(e.target.value)} />
-              </label>
-              <Button type="submit" variant="outline" disabled={!newName.trim() || create.isPending || sending}>
-                Create
-              </Button>
-            </form>
-          ) : null}
-        </div>
-        {create.error ? <Alert variant="error">{formatQueryError(create.error, "The workbook could not be created.")}</Alert> : null}
 
         {!canEdit ? <Alert>You can follow imports and download their reports. Importing needs permission to edit workbooks.</Alert> : null}
 
@@ -263,7 +186,7 @@ export function CsvImport({ canEdit, onWorkbook }: { canEdit: boolean; onWorkboo
           </>
         ) : null}
 
-        {!importId && canEdit && selected ? (
+        {!importId && canEdit ? (
           <div className="space-y-3">
             <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-6 py-8 text-center focus-within:ring-2 focus-within:ring-ring hover:border-primary/50">
               <FileUp className="h-7 w-7 text-muted-foreground" aria-hidden />
