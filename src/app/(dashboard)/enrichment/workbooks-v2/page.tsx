@@ -7,6 +7,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { WorkbookList } from "@/components/workbooks-v2/list/workbook-list";
+import { UnsavedChangesNotice } from "@/components/workbooks-v2/unsaved-changes-notice";
 import { RUN_ACCESS_MESSAGE, useWorkbookPermissions } from "@/lib/workbook-permissions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,6 +38,7 @@ export default function WorkbooksV2Page() {
         description="Live spreadsheets for building and enriching lists, one column at a time."
       />
       {known && !canRun ? <Alert variant="default">{RUN_ACCESS_MESSAGE}</Alert> : null}
+      <UnsavedChangesNotice />
       {known && !target ? <WorkbookList canEdit={canEdit} onOpen={open} /> : null}
     </PageShell>
   );

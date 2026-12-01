@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api-client";
 import { FROM_SKOUT, SUPPRESSED, SUPPRESSED_NOTE } from "@/lib/workbooks-v2-grid";
 import type { PasteBody, WorkbookRow } from "@/lib/workbooks-v2-rows";
 import type { SheetProps } from "./sheet-types";
+import { UnsavedChangesNotice } from "./unsaved-changes-notice";
 import { WorkbookGrid } from "./workbook-grid";
 
 /**
@@ -52,8 +53,9 @@ function held<T = void>() {
 }
 
 let client: QueryClient;
-function show({ canEdit = true, viewId }: { canEdit?: boolean; viewId?: string } = {}) {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/** `keep`: the same app as before, as when a person comes back to a workbook. */
+function show({ canEdit = true, viewId, keep = false }: { canEdit?: boolean; viewId?: string; keep?: boolean } = {}) {
+  if (!keep) client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
     <QueryClientProvider client={client}>
       <WorkbookGrid workbook={{ id: "wb-1", name: "Leads" }} canEdit={canEdit} {...(viewId ? { viewId, onViewId: () => {} } : {})} />
@@ -868,6 +870,64 @@ describe("Workbook grid", () => {
     expect(screen.getByRole("button", { name: "Filter (1)" })).toBeTruthy();
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Clear filters and sorting" })));
     await waitFor(() => expect(screen.getByTestId("row-count").textContent).toBe("3 rows"));
+  });
+
+  it("changes a filter that is already there, including to several values", async () => {
+    show();
+    await ready();
+    open(/^Filter/);
+    const form = () => screen.getByRole("form", { name: /filter/i });
+    fireEvent.change(within(form()).getByLabelText("Value"), { target: { value: "ann" } });
+    await act(async () => void fireEvent.click(within(form()).getByRole("button", { name: "Add filter" })));
+    await waitFor(() => expect(lastQuery().filters).toEqual([{ type: "value", columnId: "n", op: "contains", value: "ann" }]));
+    fireEvent.click(screen.getByRole("button", { name: "Edit filter: Name contains “ann”" }));
+    expect((within(form()).getByLabelText("Value") as HTMLInputElement).value).toBe("ann");
+    fireEvent.change(within(form()).getByLabelText("Condition"), { target: { value: "in" } });
+    fireEvent.change(within(form()).getByLabelText("Values, separated by commas"), { target: { value: "Ann, Bo ," } });
+    await act(async () => void fireEvent.click(within(form()).getByRole("button", { name: "Save filter" })));
+    await waitFor(() => expect(lastQuery().filters).toEqual([{ type: "value", columnId: "n", op: "in", value: ["Ann", "Bo"] }]));
+    expect(screen.getByRole("button", { name: "Filter (1)" })).toBeTruthy();
+    expect(within(form()).getByRole("button", { name: "Add filter" })).toBeTruthy();
+  });
+
+  it("keeps a failed change after the workbook is left, and offers it again on return", async () => {
+    rowsApi.editRow.mockRejectedValueOnce(new ApiError("The service is unavailable.", 503));
+    const view = show();
+    await ready();
+    select(0, 0);
+    await type(0, 0, "Anne");
+    await screen.findByText(/A change couldn’t be saved/);
+    view.unmount();
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+    const elsewhere = render(
+      <QueryClientProvider client={client}>
+        <UnsavedChangesNotice />
+      </QueryClientProvider>
+    );
+    expect((await screen.findByRole("link", { name: "Open the workbook to see them" })).getAttribute("href")).toBe("/enrichment/workbooks-v2/wb-1");
+    elsewhere.unmount();
+    show({ keep: true });
+    await screen.findByText(/A change couldn’t be saved/);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    await waitFor(() => expect(server.rows[0]!.cells.n!.value).toBe("Anne"));
+  });
+
+  it("says on return that a change was refused while the workbook was closed", async () => {
+    const saving = held();
+    rowsApi.editRow.mockImplementationOnce(async () => {
+      await saving.promise;
+      throw new ApiError("You may no longer edit this workbook.", 403, { message: "You may no longer edit this workbook." });
+    });
+    const view = show();
+    await ready();
+    select(0, 0);
+    await type(0, 0, "Anne");
+    view.unmount();
+    await act(async () => saving.resolve());
+    show({ keep: true });
+    expect(await screen.findByText(/before leaving this workbook was not saved. You may no longer edit/)).toBeTruthy();
   });
 
   it("will not add a filter that is missing its value", async () => {

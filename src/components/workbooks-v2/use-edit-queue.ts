@@ -5,6 +5,7 @@ import { EditQueue } from "@/lib/workbooks-v2-edit-queue";
 import { useWorkbookRowsApi } from "@/lib/workbooks-v2-rows";
 import { typed } from "@/lib/workbooks-v2-undo";
 import type { Say } from "./grid-types";
+import { missedChange, queuesOf, takeMissed } from "./unsaved-changes";
 import { rowsKey, useRowCache } from "./use-row-window";
 import { madeRow, type Undo } from "./use-undo";
 
@@ -20,11 +21,22 @@ export function useEditQueue(workbookId: string, undo: Undo, say: Say, refreshLi
   const client = useQueryClient();
   const cache = useRowCache();
 
-  // One queue per workbook, kept while another one is open so that its changes are still saved and reported.
-  const queues = useRef(new Map<string, EditQueue>());
-  let queue = queues.current.get(workbookId);
-  if (!queue) queues.current.set(workbookId, (queue = new EditQueue()));
+  // One queue per workbook, kept while the person is elsewhere so that its changes are still saved and reported.
+  const queues = queuesOf(client);
+  let queue = queues.get(workbookId);
+  if (!queue) queues.set(workbookId, (queue = new EditQueue()));
   const saving = useSyncExternalStore(queue.subscribe, queue.snapshot, queue.snapshot);
+
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => void (shown.current = false);
+  }, []);
+  // Refused while nobody was looking: said now.
+  useEffect(() => {
+    const missed = takeMissed(client, workbookId);
+    if (missed) say("error", missed);
+  }, [client, workbookId, say]);
 
   queue.handlers = {
     add: async (change) => {
@@ -41,20 +53,12 @@ export function useEditQueue(workbookId: string, undo: Undo, say: Say, refreshLi
     },
     retryable,
     refused: (change, error) => {
+      if (!shown.current) missedChange(client, workbookId, `A change you made before leaving this workbook was not saved. ${formatQueryError(error, "")}`.trim());
       if (change.kind === "task" && change.refused) return change.refused(error);
       say("error", formatQueryError(error, "That change could not be saved."));
       void client.invalidateQueries({ queryKey: rowsKey(workbookId) });
     },
   };
-
-  // Leaving the page would lose changes still on their way, whichever workbook they belong to.
-  useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => {
-      if (Array.from(queues.current.values()).some((q) => q.snapshot().waiting.length)) event.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, []);
 
   return { queue, saving };
 }

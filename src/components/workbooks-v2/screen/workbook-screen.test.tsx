@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api-client";
 import { RUN_ACCESS_MESSAGE } from "@/lib/workbook-permissions";
 import type { SheetProps } from "../sheet-types";
+import { IMPORT_POLL_MS } from "./import-activity";
 import { WorkbookScreen } from "./workbook-screen";
 
 /** One workbook's page with its real parts: grid, "Add rows" and the imports, against a stand-in for the API. */
@@ -105,6 +106,27 @@ describe("Workbook page", () => {
     await waitFor(() => expect(api.mock.calls.some(([p]) => p === `${W}/webhook`)).toBe(true));
     // Nothing was run or sent by opening them.
     expect(api.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([]);
+  });
+
+  it("follows an import with its panel closed, and reads the rows again when it ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let status = "processing";
+      const base = api.getMockImplementation()!;
+      api.mockImplementation(async (path: string, init?: { method?: string }) =>
+        path === `${W}/imports` ? { data: [{ id: "i1", sourceType: "list", sourceName: "Targets", fileName: "", status, progress: 40 }] } : base(path, init)
+      );
+      show();
+      expect((await screen.findByRole("status", { name: "Rows being added" })).textContent).toContain("List: Targets · 40%");
+      const reads = () => api.mock.calls.filter(([p]) => String(p).startsWith(`${W}/rows?`)).length;
+      const before = reads();
+      status = "completed";
+      await act(async () => void (await vi.advanceTimersByTimeAsync(IMPORT_POLL_MS + 100)));
+      await waitFor(() => expect(screen.queryByRole("status", { name: "Rows being added" })).toBeNull());
+      await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("adds pasted rows from the menu, as new rows, through the paste API", async () => {

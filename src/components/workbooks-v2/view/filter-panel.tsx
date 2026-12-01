@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Filter, X } from "lucide-react";
+import { Filter, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { SOURCE_FILTERS } from "@/lib/workbooks-v2-grid";
 import type { WorkbookColumn } from "@/lib/workbooks-v2-import";
-import { CELL_STATES, MAX_FILTERS, describeFilter, emptyDraft, fromDraft, kindOf, operatorsFor, type FilterDraft, type RowFilter } from "@/lib/workbooks-v2-view";
+import { CELL_STATES, MAX_FILTERS, describeFilter, emptyDraft, fromDraft, kindOf, operatorsFor, toDraft, type FilterDraft, type RowFilter } from "@/lib/workbooks-v2-view";
 import { Popover } from "../popover";
 
 /**
@@ -15,6 +15,13 @@ import { Popover } from "../popover";
  * to all rows, on the server, and a row must pass all of them.
  */
 export function FilterPanel({ columns, filters, onChange }: { columns: WorkbookColumn[]; filters: RowFilter[]; onChange: (filters: RowFilter[]) => void }) {
+  /** Which filter is being changed, if one is. */
+  const [editing, setEditing] = useState<number | null>(null);
+  const edited = editing === null ? undefined : filters[editing];
+  const replace = (next: RowFilter[]) => {
+    setEditing(null);
+    onChange(next);
+  };
   return (
     <Popover name="Filters" label={filters.length ? `Filter (${filters.length})` : "Filter"} icon={<Filter aria-hidden />} className="w-96">
       <div className="space-y-3">
@@ -25,9 +32,14 @@ export function FilterPanel({ columns, filters, onChange }: { columns: WorkbookC
               return (
                 <li key={`${i}-${words}`} className="flex items-center justify-between gap-2 rounded border border-border px-2 py-1">
                   <span className="min-w-0 break-words">{words}</span>
-                  <Button type="button" size="sm" variant="ghost" aria-label={`Remove filter: ${words}`} onClick={() => onChange(filters.filter((_, at) => at !== i))}>
-                    <X aria-hidden />
-                  </Button>
+                  <span className="flex shrink-0">
+                    <Button type="button" size="sm" variant="ghost" aria-label={`Edit filter: ${words}`} aria-pressed={editing === i} onClick={() => setEditing(i)}>
+                      <Pencil aria-hidden />
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" aria-label={`Remove filter: ${words}`} onClick={() => replace(filters.filter((_, at) => at !== i))}>
+                      <X aria-hidden />
+                    </Button>
+                  </span>
                 </li>
               );
             })}
@@ -35,9 +47,15 @@ export function FilterPanel({ columns, filters, onChange }: { columns: WorkbookC
         ) : (
           <p className="text-muted-foreground">No filters. Every row is shown.</p>
         )}
-        {filters.length < MAX_FILTERS ? <NewFilter columns={columns} onAdd={(filter) => onChange([...filters, filter])} /> : <p className="text-xs text-muted-foreground">At most {MAX_FILTERS} filters at a time.</p>}
+        {edited ? (
+          <FilterForm key={`edit-${editing}`} columns={columns} initial={toDraft(edited)} onSubmit={(filter) => replace(filters.map((f, at) => (at === editing ? filter : f)))} onCancel={() => setEditing(null)} />
+        ) : filters.length < MAX_FILTERS ? (
+          <FilterForm key="new" columns={columns} onSubmit={(filter) => onChange([...filters, filter])} />
+        ) : (
+          <p className="text-xs text-muted-foreground">At most {MAX_FILTERS} filters at a time.</p>
+        )}
         {filters.length ? (
-          <Button type="button" size="sm" variant="outline" onClick={() => onChange([])}>
+          <Button type="button" size="sm" variant="outline" onClick={() => replace([])}>
             Clear all filters
           </Button>
         ) : null}
@@ -46,8 +64,9 @@ export function FilterPanel({ columns, filters, onChange }: { columns: WorkbookC
   );
 }
 
-function NewFilter({ columns, onAdd }: { columns: WorkbookColumn[]; onAdd: (filter: RowFilter) => void }) {
-  const [draft, setDraft] = useState<FilterDraft>(() => emptyDraft(columns));
+/** Writing a new filter, or changing the one given as `initial`. */
+function FilterForm({ columns, initial, onSubmit, onCancel }: { columns: WorkbookColumn[]; initial?: FilterDraft; onSubmit: (filter: RowFilter) => void; onCancel?: () => void }) {
+  const [draft, setDraft] = useState<FilterDraft>(() => initial ?? emptyDraft(columns));
   const [problem, setProblem] = useState<string | null>(null);
   const column = columns.find((c) => c.id === draft.field);
   const kind = kindOf(column);
@@ -63,13 +82,13 @@ function NewFilter({ columns, onAdd }: { columns: WorkbookColumn[]; onAdd: (filt
     event.preventDefault();
     const answer = fromDraft(draft, columns);
     if ("problem" in answer) return setProblem(answer.problem);
-    onAdd(answer.filter);
+    onSubmit(answer.filter);
     setProblem(null);
     setDraft(emptyDraft(columns));
   };
 
   return (
-    <form className="space-y-2 border-t pt-2" onSubmit={add} aria-label="Add a filter">
+    <form className="space-y-2 border-t pt-2" onSubmit={add} aria-label={initial ? "Change the filter" : "Add a filter"}>
       <label className="block space-y-1">
         <span className="font-medium">Filter by</span>
         <Select value={draft.field} onChange={(e) => pick(e.target.value)}>
@@ -124,7 +143,7 @@ function NewFilter({ columns, onAdd }: { columns: WorkbookColumn[]; onAdd: (filt
           </label>
           {operator && operator.needs !== "nothing" ? (
             <label className="block space-y-1">
-              <span className="font-medium">Value</span>
+              <span className="font-medium">{operator.needs === "list" ? "Values, separated by commas" : "Value"}</span>
               {kind === "checkbox" ? (
                 <Select value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })}>
                   <option value="">Choose…</option>
@@ -132,7 +151,7 @@ function NewFilter({ columns, onAdd }: { columns: WorkbookColumn[]; onAdd: (filt
                   <option value="false">No</option>
                 </Select>
               ) : (
-                <Input type={kind === "date" ? "date" : "text"} inputMode={kind === "number" ? "decimal" : undefined} maxLength={1000} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />
+                <Input type={kind === "date" ? "date" : "text"} inputMode={kind === "number" && operator.needs !== "list" ? "decimal" : undefined} maxLength={1000} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} />
               )}
             </label>
           ) : null}
@@ -143,9 +162,16 @@ function NewFilter({ columns, onAdd }: { columns: WorkbookColumn[]; onAdd: (filt
           {problem}
         </p>
       ) : null}
-      <Button type="submit" size="sm">
-        Add filter
-      </Button>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm">
+          {initial ? "Save filter" : "Add filter"}
+        </Button>
+        {onCancel ? (
+          <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
+      </div>
     </form>
   );
 }

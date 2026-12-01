@@ -17,6 +17,7 @@ import { CsvImport } from "../csv-import";
 import { WebhookCard } from "../webhook-card";
 import { WorkbookGrid } from "../workbook-grid";
 import { AddRowsMenu, WebhookStatusButton, type RowSourcePanel } from "./add-rows-menu";
+import { ImportActivity } from "./import-activity";
 
 const back = (
   <Link href="/enrichment/workbooks-v2" className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline">
@@ -100,6 +101,7 @@ export function WorkbookScreen({ workbookId, viewId, onViewId }: { workbookId: s
           ) : null}
         </section>
       ) : null}
+      <ImportActivity key={`imports-${workbook.id}`} workbookId={workbook.id} />
       <WorkbookGrid
         workbook={workbook}
         canEdit={canEdit}

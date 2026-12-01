@@ -125,7 +125,11 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
   });
 
   // A different workbook starts clean.
+  const openWorkbook = useRef(workbookId);
   useEffect(() => {
+    // Only on moving to another workbook: on first showing, a notice may already be waiting.
+    if (openWorkbook.current === workbookId) return;
+    openWorkbook.current = workbookId;
     clearCell();
     setQuestion(null);
     setNotice(null);
@@ -136,7 +140,10 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
 
   // Another arrangement of the rows starts at its top, with no cell selected.
   const arrangement = JSON.stringify(query);
+  const shownArrangement = useRef(arrangement);
   useEffect(() => {
+    if (shownArrangement.current === arrangement) return;
+    shownArrangement.current = arrangement;
     clearCell();
     setNotice(null);
     setVisible({ first: 0, last: 30 });

@@ -32,6 +32,7 @@ export interface RowsQuery {
 }
 
 export const MAX_FILTERS = 10;
+export const MAX_LIST_VALUES = 100;
 export const MAX_SORTS = 3;
 export const SEARCH_DELAY_MS = 300;
 export const EMPTY_VIEW: ViewSettings = { filters: [], sorts: [], hiddenColumns: [] };
@@ -46,6 +47,7 @@ export const OPERATORS = [
   { op: "equals", label: "is", kinds: ["text", "number", "date", "checkbox"], needs: "scalar" },
   { op: "not_equals", label: "is not", kinds: ["text", "number", "date", "checkbox"], needs: "scalar" },
   { op: "starts_with", label: "starts with", kinds: ["text"], needs: "text" },
+  { op: "in", label: "is any of", kinds: ["text", "number"], needs: "list" },
   { op: "gt", label: "is more than", kinds: ["number", "date"], needs: "comparable" },
   { op: "gte", label: "is at least", kinds: ["number", "date"], needs: "comparable" },
   { op: "lt", label: "is less than", kinds: ["number", "date"], needs: "comparable" },
@@ -105,6 +107,14 @@ export function fromDraft(draft: FilterDraft, columns: WorkbookColumn[]): { filt
   const text = draft.value.trim();
   if (!text) return { problem: `Enter a value for “${column.name}”.` };
   const base = { type: "value" as const, columnId: column.id, op: operator.op };
+  if (operator.needs === "list") {
+    const parts = text.split(",").map((p) => p.trim()).filter(Boolean);
+    if (!parts.length) return { problem: `Enter a value for “${column.name}”.` };
+    if (parts.length > MAX_LIST_VALUES) return { problem: `Enter at most ${MAX_LIST_VALUES} values.` };
+    if (kind !== "number") return { filter: { ...base, value: parts } };
+    const numbers = parts.map(Number);
+    return numbers.every(Number.isFinite) ? { filter: { ...base, value: numbers } } : { problem: `“${column.name}” holds numbers. Enter numbers separated by commas.` };
+  }
   if (kind === "number") {
     const number = Number(text.replace(/,/g, ""));
     return Number.isFinite(number) ? { filter: { ...base, value: number } } : { problem: `“${column.name}” holds numbers. Enter a number.` };
