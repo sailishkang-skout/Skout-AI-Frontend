@@ -307,3 +307,27 @@ describe("WorkbooksPage — Discover-to-workbook prefill (ADI-15)", () => {
     expect(screen.queryByText("Start Workbook Run")).toBeNull();
   });
 });
+describe("WorkbooksPage once Workbooks V2 is on", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ data: [ACTIVE_WORKBOOK, { ...DRAFT_WORKBOOK, id: "wb-2", name: "Draft one" }], total: 2 });
+    mockListRuns.mockResolvedValue({ data: [{ ...RUN, status: "paused", failedRows: 2, processedRows: 3 }], total: 1 });
+    mockColumnsList.mockResolvedValue({ data: [], total: 0 });
+  });
+  afterEach(() => cleanup());
+
+  it("is read only, and points to the archive", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["access"], { status: "active", features: { workbooks_v2: true }, request: null });
+    render(
+      <QueryClientProvider client={client}>
+        <WorkbooksPage />
+      </QueryClientProvider>
+    );
+    expect((await screen.findByRole("link", { name: /convert one to a new workbook/i })).getAttribute("href")).toBe("/enrichment/workbooks-v2?tab=archived");
+    expect(screen.queryByRole("button", { name: /new workbook|create workbook/i })).toBeNull();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^runs$/i }))[1]!);
+    await screen.findByRole("button", { name: /view grid/i });
+    expect(screen.queryByRole("button", { name: /^run$|resume|rerun|allow full runs/i })).toBeNull();
+  });
+});

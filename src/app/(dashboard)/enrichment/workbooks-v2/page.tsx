@@ -41,7 +41,7 @@ export default function WorkbooksV2Page() {
       />
       {known && !canRun ? <Alert variant="default">{RUN_ACCESS_MESSAGE}</Alert> : null}
       <UnsavedChangesNotice />
-      {known && !target ? <WorkbookList canEdit={canEdit} onOpen={open} /> : null}
+      {known && !target ? <WorkbookList canEdit={canEdit} onOpen={open} initialTab={search.get("tab") === "archived" ? "archived" : "active"} /> : null}
     </PageShell>
   );
 }

@@ -34,6 +34,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { useFeatureGranted } from "@/lib/access";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useEnrichmentApi } from "@/lib/enrichment";
 import { WORKBOOKS_QUERY_KEY, workbookRunsQueryKey, useWorkbooksApi } from "@/lib/workbooks";
@@ -78,6 +79,8 @@ export default function WorkbooksPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [runsFor, setRunsFor] = useState<EnrichmentWorkbook | null>(null);
   const [columnsFor, setColumnsFor] = useState<EnrichmentWorkbook | null>(null);
+  // Workbooks V2 on: these are archived, and the API refuses every change to them (WB2-100).
+  const archived = useFeatureGranted("workbooks_v2");
 
   // ADI-15 (§4, §10.1) — carries a Discover selection forward: ?listId=&prospectIds=a,b,c
   // means "these rows are already in this list, pre-fill the next workbook run with them"
@@ -114,12 +117,24 @@ export default function WorkbooksPage() {
         title="Enrichment Workbook"
         description="Run multi-provider enrichment waterfalls with credit budgets, quality thresholds and pausable execution."
         actions={
-          <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
-            <Plus className="h-4 w-4" />
-            New Workbook
-          </Button>
+          archived ? undefined : (
+            <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
+              <Plus className="h-4 w-4" />
+              New Workbook
+            </Button>
+          )
         }
       />
+
+      {archived ? (
+        <Alert variant="default">
+          These workbooks are archived and read only.{" "}
+          <Link className="font-medium underline" href="/enrichment/workbooks-v2?tab=archived">
+            Export them or convert one to a new workbook
+          </Link>
+          .
+        </Alert>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card className="p-4 bg-card/60">
@@ -163,7 +178,7 @@ export default function WorkbooksPage() {
         <Alert variant="error">{formatQueryError(workbooks.error, "Could not load workbooks.")}</Alert>
       )}
 
-      {prefill && (workbooks.data?.data.length ?? 0) !== 1 && (
+      {!archived && prefill && (workbooks.data?.data.length ?? 0) !== 1 && (
         <Alert variant="default">
           {prefill.prospectIds.length} prospect{prefill.prospectIds.length === 1 ? "" : "s"} from Discover{" "}
           {(workbooks.data?.data.length ?? 0) === 0
@@ -188,10 +203,12 @@ export default function WorkbooksPage() {
               <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
                 Create your first workbook to define automated enrichment waterfalls with strict quality thresholds and credit budgets.
               </p>
-              <Button onClick={() => setCreateOpen(true)} className="mt-4 gap-1.5" size="sm">
-                <Plus className="h-3.5 w-3.5" />
-                Create Workbook
-              </Button>
+              {archived ? null : (
+                <Button onClick={() => setCreateOpen(true)} className="mt-4 gap-1.5" size="sm">
+                  <Plus className="h-3.5 w-3.5" />
+                  Create Workbook
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
@@ -277,9 +294,9 @@ export default function WorkbooksPage() {
 
       <CreateWorkbookDialog open={createOpen} onClose={() => setCreateOpen(false)} />
       {runsFor && (
-        <WorkbookRunsDialog workbook={runsFor} onClose={() => setRunsFor(null)} prefill={prefill} />
+        <WorkbookRunsDialog workbook={runsFor} onClose={() => setRunsFor(null)} prefill={archived ? null : prefill} archived={archived} />
       )}
-      {columnsFor && <WorkbookColumnsDialog workbook={columnsFor} onClose={() => setColumnsFor(null)} />}
+      {columnsFor && <WorkbookColumnsDialog workbook={columnsFor} onClose={() => setColumnsFor(null)} archived={archived} />}
     </PageShell>
   );
 }
@@ -389,7 +406,7 @@ function CreateWorkbookDialog({ open, onClose }: { open: boolean; onClose: () =>
  * apps/api/src/services/workbook-column.service.ts. */
 const FIXED_TEMPLATE_KEYS = ["company", "email", "phone", "email_status", "fullName", "title", "companyDomain"];
 
-function WorkbookColumnsDialog({ workbook, onClose }: { workbook: EnrichmentWorkbook; onClose: () => void }) {
+function WorkbookColumnsDialog({ workbook, onClose, archived }: { workbook: EnrichmentWorkbook; onClose: () => void; archived: boolean }) {
   const columnsApi = useWorkbookColumnsApi();
   const queryClient = useQueryClient();
   const [addOpen, setAddOpen] = useState(false);
@@ -413,10 +430,12 @@ function WorkbookColumnsDialog({ workbook, onClose }: { workbook: EnrichmentWork
           <p className="text-xs text-muted-foreground">
             Derived fields and AI research columns, computed after the fixed waterfall on every run.
           </p>
-          <Button size="sm" onClick={() => setAddOpen(true)} className="shrink-0 gap-1 text-xs">
-            <Plus className="h-3.5 w-3.5" />
-            Add column
-          </Button>
+          {archived ? null : (
+            <Button size="sm" onClick={() => setAddOpen(true)} className="shrink-0 gap-1 text-xs">
+              <Plus className="h-3.5 w-3.5" />
+              Add column
+            </Button>
+          )}
         </div>
 
         {columns.isLoading ? (
@@ -447,15 +466,17 @@ function WorkbookColumnsDialog({ workbook, onClose }: { workbook: EnrichmentWork
                     {"template" in col.config ? col.config.template : col.config.promptTemplate}
                   </p>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => remove.mutate(col.id)}
-                  disabled={remove.isPending}
-                  className="h-7 shrink-0 gap-1 text-xs text-destructive"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                {archived ? null : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => remove.mutate(col.id)}
+                    disabled={remove.isPending}
+                    className="h-7 shrink-0 gap-1 text-xs text-destructive"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </div>
             ))}
           </div>
@@ -598,10 +619,12 @@ function WorkbookRunsDialog({
   workbook,
   onClose,
   prefill,
+  archived,
 }: {
   workbook: EnrichmentWorkbook;
   onClose: () => void;
   prefill?: { listId: string; prospectIds: string[] } | null;
+  archived: boolean;
 }) {
   const workbooksApi = useWorkbooksApi();
   const enrichmentApi = useEnrichmentApi();
@@ -638,7 +661,7 @@ function WorkbookRunsDialog({
   return (
     <Dialog open onClose={onClose} title={`Runs — ${workbook.name}`}>
       <div className="space-y-4 pt-1">
-        {workbook.status === "draft" && (
+        {!archived && workbook.status === "draft" && (
           <Alert variant="default" className="flex items-center justify-between">
             <span className="text-xs">This workbook is a draft: only sample runs are allowed.</span>
             <Button
@@ -654,7 +677,7 @@ function WorkbookRunsDialog({
           </Alert>
         )}
 
-        {workbook.status === "active" && workbook.resultListId && (
+        {!archived && workbook.status === "active" && workbook.resultListId && (
           <Alert variant="default" className="flex items-center justify-between">
             <span className="text-xs">
               Full runs are on. Successfully enriched rows are kept in a linked results list.
@@ -671,17 +694,19 @@ function WorkbookRunsDialog({
 
         <div className="flex items-center justify-between">
           <p className="text-xs text-muted-foreground font-medium">Past runs</p>
-          <Button size="sm" onClick={() => setStartOpen(true)} className="gap-1 text-xs">
-            <Sparkles className="h-3.5 w-3.5" />
-            Run
-          </Button>
+          {archived ? null : (
+            <Button size="sm" onClick={() => setStartOpen(true)} className="gap-1 text-xs">
+              <Sparkles className="h-3.5 w-3.5" />
+              Run
+            </Button>
+          )}
         </div>
 
         {runs.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading runs…</p>
         ) : (runs.data?.data.length ?? 0) === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-            No runs yet. Choose &quot;Run&quot; to try this workbook.
+            {archived ? "This workbook was never run." : "No runs yet. Choose “Run” to try this workbook."}
           </div>
         ) : (
           <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
@@ -694,6 +719,7 @@ function WorkbookRunsDialog({
                 onRerunFailed={() => rerunFailed.mutate(run.id)}
                 onViewGrid={() => setViewGridFor(run)}
                 busy={pause.isPending || resume.isPending || rerunFailed.isPending}
+                archived={archived}
               />
             ))}
           </div>
@@ -723,7 +749,9 @@ function RunRow({
   onRerunFailed,
   onViewGrid,
   busy,
+  archived,
 }: {
+  archived: boolean;
   run: WorkbookRun;
   onPause: () => void;
   onResume: () => void;
@@ -745,19 +773,19 @@ function RunRow({
           </Badge>
         </div>
         <div className="flex items-center gap-2">
-          {run.status === "running" && (
+          {!archived && run.status === "running" && (
             <Button variant="outline" size="sm" onClick={onPause} disabled={busy} className="h-7 text-xs gap-1">
               <Pause className="h-3.5 w-3.5" />
               Pause
             </Button>
           )}
-          {run.status === "paused" && (
+          {!archived && run.status === "paused" && (
             <Button variant="outline" size="sm" onClick={onResume} disabled={busy} className="h-7 text-xs gap-1">
               <Play className="h-3.5 w-3.5" />
               Resume
             </Button>
           )}
-          {(run.status === "completed" || run.status === "partial" || run.status === "failed") && run.failedRows > 0 && (
+          {!archived && (run.status === "completed" || run.status === "partial" || run.status === "failed") && run.failedRows > 0 && (
             <Button variant="outline" size="sm" onClick={onRerunFailed} disabled={busy} className="h-7 text-xs gap-1">
               <RotateCcw className="h-3.5 w-3.5" />
               Rerun {run.failedRows} Failed
