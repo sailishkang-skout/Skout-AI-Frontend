@@ -28,6 +28,7 @@ import { useRuns } from "../run/use-runs";
 import { ColumnSettingsPanel } from "../settings/settings-panel";
 import { EmptyWorkbook } from "../start/empty-state";
 import { WorkbookTour } from "../start/tour";
+import { HelpLink } from "../help-link";
 import { WebhookCard } from "../webhook-card";
 import { WorkbookGrid, type GridContext } from "../workbook-grid";
 import { AddRowsMenu, WebhookStatusButton, type RowSourcePanel } from "./add-rows-menu";
@@ -191,6 +192,7 @@ function Workbook({ workbook, viewId, onViewId, runId, exportId, canEdit, canRun
             Export
           </Button>
         </span>
+        <HelpLink />
       </>
     );
   };

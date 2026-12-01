@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { HelpLink } from "@/components/workbooks-v2/help-link";
 import { WorkbookList } from "@/components/workbooks-v2/list/workbook-list";
 import { UnsavedChangesNotice } from "@/components/workbooks-v2/unsaved-changes-notice";
 import { RUN_ACCESS_MESSAGE, useWorkbookPermissions } from "@/lib/workbook-permissions";
@@ -38,6 +39,7 @@ export default function WorkbooksV2Page() {
           </span>
         }
         description="Live spreadsheets for building and enriching lists, one column at a time."
+        actions={<HelpLink />}
       />
       {known && !canRun ? <Alert variant="default">{RUN_ACCESS_MESSAGE}</Alert> : null}
       <UnsavedChangesNotice />

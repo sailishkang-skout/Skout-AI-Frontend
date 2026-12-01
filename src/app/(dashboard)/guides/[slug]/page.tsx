@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { GuideLayout, GuideNote, GuideSection, GuideSteps } from "@/components/guides/guide-layout";
 import { GUIDE_CONTENT } from "@/lib/guide-content";
 import { getGuide } from "@/lib/guides";
+import { GuideVideoPlayer } from "@/components/guides/guide-video";
 
 export default async function GuidePage({
   params,
@@ -16,6 +17,7 @@ export default async function GuidePage({
 
   return (
     <GuideLayout guide={guide}>
+      {content.video ? <GuideVideoPlayer video={content.video} /> : null}
       {content.sections.map((section) => (
         <GuideSection key={section.title} title={section.title} description={section.description}>
           {section.body?.map((p) => (
