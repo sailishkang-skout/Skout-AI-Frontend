@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NotificationBell } from "./notification-bell";
 
@@ -85,5 +85,23 @@ describe("NotificationBell — toast on new notification", () => {
         expect.objectContaining({ description: "Acme Corp just raised funding" })
       )
     );
+  });
+});
+
+describe("NotificationBell — links", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUnreadCount.mockResolvedValue({ data: { count: 0 } });
+  });
+  afterEach(() => cleanup());
+
+  it("opens a workbook export from its notification", async () => {
+    mockList.mockResolvedValue({
+      data: [{ id: "n-9", title: "Export ready: Leads", body: "20,000 rows.", entityType: "workbook_export", entityId: "w1:x1", readAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:00Z" }],
+    });
+    renderBell();
+    await waitFor(() => expect(mockList).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /notifications/i }));
+    expect((await screen.findByText("Export ready: Leads")).closest("a")?.getAttribute("href")).toBe("/enrichment/workbooks-v2/w1?export=x1");
   });
 });

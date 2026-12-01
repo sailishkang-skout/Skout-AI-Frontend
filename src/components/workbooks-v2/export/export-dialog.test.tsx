@@ -34,7 +34,7 @@ const scope = (name: RegExp) => screen.getByRole("radio", { name }) as HTMLInput
 describe("Export", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    routes = { [`POST ${W}`]: () => ({ data: item() }) };
+    routes = { [`POST ${W}`]: () => ({ data: item() }), [`GET ${W}`]: () => ({ data: [] }) };
     answerWith(routes);
     blob.mockResolvedValue(new Blob(["a"]));
     URL.createObjectURL = vi.fn(() => "blob:x");
@@ -59,7 +59,7 @@ describe("Export", () => {
     expect(screen.getByRole("status").textContent).toContain("Exported 40 rows");
   });
 
-  it("exports the filtered rows with exactly the filters, search and sort shown, in the workbook's column order", async () => {
+  it("exports the filtered rows with exactly the filters, search and sort shown, in the workbook's column order unless moved", async () => {
     show(NARROW);
     expect(scope(/^Filtered rows \(12\)/).checked).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: "Hidden" }));
@@ -67,6 +67,70 @@ describe("Export", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Name" }));
     await submit();
     expect(sent("POST", W)[0]).toEqual({ scope: "filtered", columnIds: ["n", "e", "h"], filters: NARROW.filters, search: "ann", sort: NARROW.sorts });
+  });
+
+  it("writes the columns in the order they are moved into", async () => {
+    show();
+    expect((screen.getByRole("button", { name: "Move Name up" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Move Email up" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Hidden" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Hidden up" }));
+    await submit();
+    expect(sent("POST", W)[0]).toEqual({ scope: "all", columnIds: ["e", "h", "n"] });
+  });
+
+  it("cancels an export being prepared, and stops following it", async () => {
+    routes[`POST ${W}`] = () => ({ data: item({ delivery: "email", status: "queued", rows: 50_000, rowsDone: 0 }) });
+    routes[`GET ${W}/x1`] = () => ({ data: item({ delivery: "email", status: "processing", rows: 50_000, rowsDone: 1_000 }) });
+    routes[`POST ${W}/x1/cancel`] = () => ({ data: item({ delivery: "email", status: "cancelled", rows: 50_000 }) });
+    show();
+    await submit();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Cancel export" })));
+    expect(sent("POST", `${W}/x1/cancel`)).toHaveLength(1);
+    expect(screen.getByRole("status").textContent).toContain("Export cancelled. Nothing was sent.");
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(blob).not.toHaveBeenCalled();
+  });
+
+  it("says when an export finished before it could be cancelled", async () => {
+    routes[`POST ${W}`] = () => ({ data: item({ delivery: "email", status: "queued", rows: 50_000, rowsDone: 0 }) });
+    routes[`GET ${W}/x1`] = () => ({ data: item({ delivery: "email", status: "processing", rows: 50_000 }) });
+    routes[`POST ${W}/x1/cancel`] = () => {
+      throw new ApiError("This export has already finished.", 409, { code: "EXPORT_FINISHED", message: "This export has already finished." });
+    };
+    show();
+    await submit();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Cancel export" })));
+    expect(screen.getByRole("alert").textContent).toContain("already finished");
+  });
+
+  it("keeps following a ready export until its email is settled", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      routes[`POST ${W}`] = () => ({ data: item({ delivery: "email", rows: 20_000, emailed: null }) });
+      let state = item({ delivery: "email", rows: 20_000, emailed: null });
+      routes[`GET ${W}/x1`] = () => ({ data: state });
+      show();
+      await submit();
+      expect(document.body.textContent).toContain("Emailing you the link");
+      state = item({ delivery: "email", rows: 20_000, emailed: true });
+      await act(async () => void (await vi.advanceTimersByTimeAsync(EXPORT_POLL_MS + 50)));
+      expect(await screen.findByText(/has been emailed to you/)).toBeTruthy();
+      expect(document.body.textContent).not.toContain("could not be sent");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lists earlier large exports, and opens one", async () => {
+    routes[`GET ${W}`] = () => ({ data: [item({ id: "old", delivery: "email", rows: 20_000, emailed: true, createdAt: "2026-11-30T10:00:00Z" }), item({ id: "small" })] });
+    show();
+    const list = await screen.findByRole("region", { name: "Your recent large exports" });
+    expect(list.querySelectorAll("li")).toHaveLength(1);
+    expect(list.textContent).toContain("20,000 rows · Ready");
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "View" })));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Download" })));
+    expect(blob).toHaveBeenCalledWith(`${W}/old/download`);
   });
 
   it("exports the ticked rows by id", async () => {
@@ -115,6 +179,7 @@ describe("Export", () => {
     [item({ delivery: "email", emailed: false }), /email could not be sent/],
     [item({ status: "failed", error: "The export was interrupted." }), /interrupted.*Try again/],
     [item({ status: "expired" }), /expired/],
+    [item({ status: "cancelled" }), /cancelled/],
   ])("says how an export ended", async (answer, words) => {
     routes[`POST ${W}`] = () => ({ data: answer });
     show();

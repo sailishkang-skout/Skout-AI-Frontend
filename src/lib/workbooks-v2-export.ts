@@ -19,7 +19,7 @@ export interface ExportRequest {
 
 export interface WorkbookExport {
   id: string;
-  status: "queued" | "processing" | "ready" | "failed" | "expired";
+  status: "queued" | "processing" | "ready" | "failed" | "cancelled" | "expired";
   /** `email`: too large to download at once; a link is sent when it is ready. */
   delivery: "download" | "email";
   rows: number;
@@ -33,6 +33,8 @@ export interface WorkbookExport {
 
 export const MAX_EXPORT_SELECTION = 10_000;
 export const isPreparing = (item: Pick<WorkbookExport, "status">) => item.status === "queued" || item.status === "processing";
+/** Still changing: being prepared, or ready with its email not yet sent or given up on. */
+export const isSettling = (item: Pick<WorkbookExport, "status" | "delivery" | "emailed">) => isPreparing(item) || (item.status === "ready" && item.delivery === "email" && item.emailed === null);
 
 export const exportsKey = (workbookId: string) => ["workbooks-v2", workbookId, "exports"] as const;
 
@@ -45,6 +47,7 @@ export function useExportsApi() {
       fetchApi<{ data: WorkbookExport }>(base(workbookId), { method: "POST", body: JSON.stringify(request), headers: { "Idempotency-Key": key } }).then((r) => r.data),
     get: (workbookId: string, exportId: string) => fetchApi<{ data: WorkbookExport }>(`${base(workbookId)}/${exportId}`).then((r) => r.data),
     list: (workbookId: string) => fetchApi<{ data: WorkbookExport[] }>(base(workbookId)).then((r) => r.data),
+    cancel: (workbookId: string, exportId: string) => fetchApi<{ data: WorkbookExport }>(`${base(workbookId)}/${exportId}/cancel`, { method: "POST" }).then((r) => r.data),
     download: (workbookId: string, exportId: string) => fetchBlob(`${base(workbookId)}/${exportId}/download`),
   };
 }
