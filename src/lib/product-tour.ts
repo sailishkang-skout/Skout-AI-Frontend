@@ -550,12 +550,24 @@ export const TOUR_STEPS: TourStep[] = [
     id: "integrations",
     target: "nav-integrations",
     href: "/settings/integrations",
-    title: "Integrations (BYOK)",
-    body: "Add your own enrichment provider API keys so workspace keys are preferred over platform defaults.",
+    title: "Integrations",
+    body: "Connect messaging, calendar and import tools. Your own enrichment provider keys are under Data providers.",
     details: [
-      "Hunter, Apollo, and other providers as configured",
+      "Unipile, Apollo, Google Calendar and Google Sheets",
       "Keys stay scoped to this workspace",
       "Use CRM settings for HubSpot — not this page",
+    ],
+  },
+  {
+    id: "data-providers",
+    target: "nav-data-providers",
+    href: "/settings/data-providers",
+    title: "Data providers (your own keys)",
+    body: "Add your own enrichment provider API keys so workspace keys are preferred over platform defaults.",
+    details: [
+      "Owners and admins connect, test and remove keys",
+      "A value found with your key costs fewer Skout credits",
+      "Keys are stored encrypted and never shown again",
     ],
   },
   {
