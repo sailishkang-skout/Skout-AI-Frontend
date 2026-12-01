@@ -1,3 +1,4 @@
+import { needsMessage } from "./workbooks-v2-errors";
 import { VERIFICATION, cellText } from "./workbooks-v2-grid";
 import type { WorkbookCell } from "./workbooks-v2-rows";
 
@@ -21,15 +22,15 @@ const TONE: Partial<Record<CellStateName, CellTone>> = { queued: "pending", runn
  * never says which of Skout's was asked.
  */
 const REASONS: Record<string, string> = {
-  no_match: "No result was found.",
-  quality_rule: "Results were found, but none passed this column’s quality rule.",
+  no_match: "No result was found. Check the values this row reads, or turn on another source in column settings.",
+  quality_rule: "Results were found, but none passed this column’s quality rule. Change the rule in column settings, or retry later.",
   provider_error: "The data source couldn’t answer. Try this row again later.",
   max_credits: "Finding this would cost more than the column’s maximum credits per row. Raise the maximum in column settings.",
   missing_inputs: "A value this column reads is missing. Fill it in, or map another column in column settings.",
   no_providers: "No data source is available for this column. Check its sources in column settings.",
   verification_unavailable: "The result couldn’t be verified. Try this row again later.",
-  condition: "This row doesn’t meet the column’s “Only run if” condition. Nothing was charged.",
-  suppressed: "This person is suppressed or has opted out, so this row is skipped.",
+  condition: "This row doesn’t meet the column’s “Only run if” condition, so nothing was charged. Change the condition in column settings if this row should run.",
+  suppressed: "This person is suppressed or has opted out, so this row is skipped. There is nothing to do.",
 };
 
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
@@ -37,11 +38,14 @@ const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 /** Why a cell was missed, skipped, flagged or failed. Never the raw code. */
 export function cellReason(cell: WorkbookCell | undefined): string | null {
   if (!cell || cell.state === "found" || cell.state === "queued" || cell.state === "running") return null;
-  if (cell.reason) return sentence(cell.reason);
+  if (cell.reason) {
+    const needs = needsMessage(cell.reason);
+    return needs === cell.reason ? `${sentence(cell.reason)} Check the column’s settings and the values it reads.` : needs;
+  }
   if (cell.errorCode && REASONS[cell.errorCode]) return REASONS[cell.errorCode]!;
   if (cell.state === "not_found") return REASONS.no_match!;
   if (cell.state === "needs_input") return REASONS.missing_inputs!;
-  if (cell.state === "skipped") return "This row was skipped.";
+  if (cell.state === "skipped") return "This row was skipped. Check the column’s settings, then retry it.";
   return "Something went wrong with this row. Try it again.";
 }
 

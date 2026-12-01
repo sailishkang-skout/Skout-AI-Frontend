@@ -34,6 +34,7 @@ import { useFeatureOn } from "@/lib/access";
 import { useWorkbookPermissions } from "@/lib/workbook-permissions";
 import { useWorkbookImportApi } from "@/lib/workbooks-v2-import";
 import { MAX_CHOSEN, additionSummary, useWorkbookProspectsApi } from "@/lib/workbooks-v2-prospects";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const VIEW_KEY = "skout.prospectSearch.view";
 
@@ -427,7 +428,7 @@ export default function ProspectSearchPage() {
       queryClient.invalidateQueries({ queryKey: ["workbooks-v2"] });
     },
     onError: (err) => {
-      const message = err instanceof ApiError ? formatQueryError(err, "Couldn't add prospects to that workbook.") : (err as Error).message;
+      const message = err instanceof ApiError ? explainError(err, "Couldn't add prospects to that workbook.") : (err as Error).message;
       setWorkbookNote({ tone: "error", text: message || "Couldn't add prospects to that workbook." });
     },
   });

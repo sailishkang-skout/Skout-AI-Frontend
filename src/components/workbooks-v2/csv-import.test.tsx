@@ -84,6 +84,9 @@ async function openPreview() {
   await screen.findByText("Map the columns");
 }
 
+/** Matches a message that holds these words among what else it says. */
+const containing = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+
 describe("CSV import", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -322,7 +325,7 @@ describe("CSV import", () => {
       const failed = item({ status: "failed", preview: null, progress: 20, error: { code: "IMPORT_FAILED", message: "The import stopped because of a problem on our side." }, report: { available: true, rows: 1 } });
       api.get.mockResolvedValue(failed);
       await openRunning(failed);
-      expect(await screen.findByText("The import stopped because of a problem on our side.")).toBeTruthy();
+      expect(await screen.findByText(containing("The import stopped because of a problem on our side."))).toBeTruthy();
       expect(screen.getByRole("button", { name: "Download skipped rows (1)" })).toBeTruthy();
       expect(screen.queryByText(/rows were added/)).toBeNull();
     });

@@ -128,7 +128,7 @@ describe("Export", () => {
     };
     show();
     await submit();
-    expect(screen.getByRole("alert").textContent).toContain("You may not export.");
+    expect(screen.getByRole("alert").textContent).toContain("You don’t have permission to do this. Ask a workspace owner or admin for access.");
     routes[`POST ${W}`] = () => ({ data: item() });
     blob.mockRejectedValue(new ApiError("Gone.", 404));
     await submit();
@@ -154,6 +154,6 @@ describe("Export", () => {
       throw new ApiError("Not found", 404);
     };
     linked();
-    expect((await screen.findByRole("alert")).textContent).toContain("isn’t available to you");
+    expect((await screen.findByRole("alert")).textContent).toContain("This export can’t be opened.");
   });
 });

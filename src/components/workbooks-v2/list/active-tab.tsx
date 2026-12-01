@@ -6,11 +6,12 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { LayoutTemplate, Plus } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { LIST_PAGE_SIZE, lastRunText, listKey, personName, useWorkbooksV2Api, when, workbooksKey, type WorkbookSummary } from "@/lib/workbooks-v2";
 import { TemplateDialog } from "../start/template-dialog";
 import { Pager } from "./pager";
 import { DeleteDialog, DuplicateDialog, NameDialog } from "./workbook-dialogs";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 type Asking = { what: "create" | "template" } | { what: "rename" | "duplicate" | "delete"; workbook: WorkbookSummary } | null;
 
@@ -49,7 +50,7 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
       ) : null}
       {list.isError ? (
         <Alert variant="error" onRetry={() => void list.refetch()}>
-          {formatQueryError(list.error, "Your workbooks could not be loaded.")}
+          {explainError(list.error, "Your workbooks could not be loaded.")}
         </Alert>
       ) : null}
       {!items ? (
@@ -65,7 +66,8 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
           {create}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        // `relative` keeps the visually hidden labels inside the scrolling box, not stretching the page.
+        <div className="relative overflow-x-auto rounded-lg border">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Workbooks</caption>
             <thead className="bg-muted">

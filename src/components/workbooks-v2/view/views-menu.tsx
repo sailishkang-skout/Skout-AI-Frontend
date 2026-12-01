@@ -6,9 +6,10 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { formatQueryError } from "@/lib/api-client";
+
 import { Popover } from "../popover";
 import type { WorkbookView } from "../use-workbook-view";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 type Asking = "new" | "rename" | "delete" | null;
 
@@ -33,7 +34,7 @@ export function ViewsMenu({ view, canEdit }: { view: WorkbookView; canEdit: bool
       await action();
       setAsking(null);
     } catch (failure) {
-      setError(formatQueryError(failure, "The view could not be saved."));
+      setError(explainError(failure, "The view could not be saved."));
     } finally {
       setBusy(false);
     }
@@ -53,7 +54,7 @@ export function ViewsMenu({ view, canEdit }: { view: WorkbookView; canEdit: bool
           <div className="space-y-2">
             {view.viewsError ? (
               <Alert variant="error" onRetry={view.retryViews}>
-                {formatQueryError(view.viewsError, "Saved views could not be loaded.")}
+                {explainError(view.viewsError, "Saved views could not be loaded.")}
               </Alert>
             ) : null}
             <ul className="max-h-56 overflow-y-auto">

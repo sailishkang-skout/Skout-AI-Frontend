@@ -140,7 +140,7 @@ export default function WorkbooksPage() {
               <Zap className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-xs text-muted-foreground font-medium">Active in Production</p>
+              <p className="text-xs text-muted-foreground font-medium">Full runs on</p>
               <p className="text-lg font-bold">{activeCount}</p>
             </div>
           </div>
@@ -152,8 +152,8 @@ export default function WorkbooksPage() {
               <ShieldCheck className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-xs text-muted-foreground font-medium">Quality Guardrails</p>
-              <p className="text-lg font-bold">Waterfall Enabled</p>
+              <p className="text-xs text-muted-foreground font-medium">Only run if</p>
+              <p className="text-lg font-bold">Quality rules are met</p>
             </div>
           </div>
         </Card>
@@ -167,8 +167,8 @@ export default function WorkbooksPage() {
         <Alert variant="default">
           {prefill.prospectIds.length} prospect{prefill.prospectIds.length === 1 ? "" : "s"} from Discover{" "}
           {(workbooks.data?.data.length ?? 0) === 0
-            ? "are ready — create a workbook, then Start Run to enrich them."
-            : "are ready — open a workbook's Execution Runs and Start Run to enrich them."}
+            ? "are ready — create a workbook, then choose Run to enrich them."
+            : "are ready — open a workbook's Runs and choose Run to enrich them."}
         </Alert>
       )}
 
@@ -208,7 +208,7 @@ export default function WorkbooksPage() {
                         <div className="flex items-center gap-2">
                           <p className="font-semibold text-base">{wb.name}</p>
                           <Badge tone={wb.status === "active" ? "success" : "muted"}>
-                            {wb.status === "active" ? "Active (Production)" : "Draft"}
+                            {wb.status === "active" ? "Full runs on" : "Draft"}
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground">
@@ -220,11 +220,11 @@ export default function WorkbooksPage() {
                     <div className="flex items-center gap-2">
                       <Button variant="outline" size="sm" onClick={() => setColumnsFor(wb)} className="gap-1 text-xs">
                         <Columns3 className="h-3.5 w-3.5" />
-                        Columns
+                        Column settings
                       </Button>
                       <Button variant="outline" size="sm" onClick={() => setRunsFor(wb)} className="gap-1 text-xs">
                         <Play className="h-3.5 w-3.5" />
-                        Execution Runs
+                        Runs
                       </Button>
                     </div>
                   </div>
@@ -406,7 +406,7 @@ function WorkbookColumnsDialog({ workbook, onClose }: { workbook: EnrichmentWork
   });
 
   return (
-    <Dialog open onClose={onClose} title={`Flexible Columns — ${workbook.name}`}>
+    <Dialog open onClose={onClose} title={`Column settings — ${workbook.name}`}>
       <div className="space-y-4 pt-1">
         {remove.isError && <Alert variant="error">{formatQueryError(remove.error, "Could not delete column.")}</Alert>}
         <div className="flex items-center justify-between gap-3">
@@ -415,7 +415,7 @@ function WorkbookColumnsDialog({ workbook, onClose }: { workbook: EnrichmentWork
           </p>
           <Button size="sm" onClick={() => setAddOpen(true)} className="shrink-0 gap-1 text-xs">
             <Plus className="h-3.5 w-3.5" />
-            Add Column
+            Add column
           </Button>
         </div>
 
@@ -423,7 +423,7 @@ function WorkbookColumnsDialog({ workbook, onClose }: { workbook: EnrichmentWork
           <p className="text-sm text-muted-foreground">Loading columns…</p>
         ) : (columns.data?.data.length ?? 0) === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-            No flexible columns yet. Add a derived field or an AI research column.
+            No extra columns yet. Choose “Add column” to add a derived field or an AI research column.
           </div>
         ) : (
           <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
@@ -508,7 +508,7 @@ function AddColumnDialog({
   const canCreate = !!key.trim() && !!label.trim() && !!template.trim() && !create.isPending;
 
   return (
-    <Dialog open onClose={onClose} title="Add Flexible Column">
+    <Dialog open onClose={onClose} title="Add column">
       <div className="space-y-4 pt-1">
         {create.isError && <Alert variant="error">{formatQueryError(create.error, "Could not create column.")}</Alert>}
 
@@ -586,7 +586,7 @@ function AddColumnDialog({
             Cancel
           </Button>
           <Button onClick={() => create.mutate()} disabled={!canCreate}>
-            {create.isPending ? "Adding..." : "Add Column"}
+            {create.isPending ? "Adding..." : "Add column"}
           </Button>
         </div>
       </div>
@@ -636,11 +636,11 @@ function WorkbookRunsDialog({
   const [viewGridFor, setViewGridFor] = useState<WorkbookRun | null>(null);
 
   return (
-    <Dialog open onClose={onClose} title={`Execution Runs — ${workbook.name}`}>
+    <Dialog open onClose={onClose} title={`Runs — ${workbook.name}`}>
       <div className="space-y-4 pt-1">
         {workbook.status === "draft" && (
           <Alert variant="default" className="flex items-center justify-between">
-            <span className="text-xs">This workbook is in Draft mode. Sample test runs are enabled.</span>
+            <span className="text-xs">This workbook is a draft: only sample runs are allowed.</span>
             <Button
               size="sm"
               variant="outline"
@@ -649,7 +649,7 @@ function WorkbookRunsDialog({
               disabled={activate.isPending}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Activate Production
+              Allow full runs
             </Button>
           </Alert>
         )}
@@ -657,7 +657,7 @@ function WorkbookRunsDialog({
         {workbook.status === "active" && workbook.resultListId && (
           <Alert variant="default" className="flex items-center justify-between">
             <span className="text-xs">
-              Active — successfully enriched rows are kept in a linked results list.
+              Full runs are on. Successfully enriched rows are kept in a linked results list.
             </span>
             <Link
               href={`/lists/${workbook.resultListId}`}
@@ -670,10 +670,10 @@ function WorkbookRunsDialog({
         )}
 
         <div className="flex items-center justify-between">
-          <p className="text-xs text-muted-foreground font-medium">History of automated waterfall runs</p>
+          <p className="text-xs text-muted-foreground font-medium">Past runs</p>
           <Button size="sm" onClick={() => setStartOpen(true)} className="gap-1 text-xs">
             <Sparkles className="h-3.5 w-3.5" />
-            Start Run
+            Run
           </Button>
         </div>
 
@@ -681,7 +681,7 @@ function WorkbookRunsDialog({
           <p className="text-sm text-muted-foreground">Loading runs…</p>
         ) : (runs.data?.data.length ?? 0) === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-            No execution runs triggered yet. Click &quot;Start Run&quot; to test or execute this workbook.
+            No runs yet. Choose &quot;Run&quot; to try this workbook.
           </div>
         ) : (
           <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
@@ -973,7 +973,7 @@ function StartRunDialog({
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="runMode" className="text-xs font-medium text-muted-foreground">Execution Mode</label>
+          <label htmlFor="runMode" className="text-xs font-medium text-muted-foreground">Run mode</label>
           <Select
             id="runMode"
             value={mode}
@@ -985,7 +985,7 @@ function StartRunDialog({
             {modeOptions.map((o) => (
               <option key={o.value} value={o.value} disabled={o.disabled}>
                 {o.label}
-                {o.disabled ? " — activate workbook first" : ""}
+                {o.disabled ? " — choose “Allow full runs” first" : ""}
               </option>
             ))}
           </Select>
@@ -1028,7 +1028,7 @@ function StartRunDialog({
             Cancel
           </Button>
           <Button onClick={() => start.mutate()} disabled={!canStart}>
-            {start.isPending ? "Starting..." : "Start Run"}
+            {start.isPending ? "Starting..." : "Run"}
           </Button>
         </div>
       </div>

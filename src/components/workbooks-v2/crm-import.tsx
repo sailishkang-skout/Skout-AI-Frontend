@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useFeatureOn } from "@/lib/access";
-import { ApiError, authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { ApiError, authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { useCrmApi } from "@/lib/crm";
 import { OBJECT_LABEL, importBody, selectionProblem, useWorkbookCrmApi, type CrmObject, type CrmProvider, type CrmSelection } from "@/lib/workbooks-v2-crm";
 import { isRunning, useWorkbookImportApi } from "@/lib/workbooks-v2-import";
@@ -16,6 +16,7 @@ import { POLL_MS } from "./csv-import";
 import { CrmFieldPicker, CrmSelectionPicker } from "./crm-selection";
 import { ImportConfirm } from "./import-confirm";
 import { ImportProgress } from "./import-progress";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const KEY = "workbooks-v2";
 
@@ -167,7 +168,7 @@ function CrmImportCard({ workbook, startOpen = false }: { workbook: { id: string
               {!item ? (
                 current.isError ? (
                   <Alert variant="error" onRetry={() => void current.refetch()}>
-                    {formatQueryError(current.error, "This import could not be loaded.")}
+                    {explainError(current.error, "This import could not be loaded.")}
                   </Alert>
                 ) : (
                   <p className="text-sm text-muted-foreground">Loading the import…</p>
@@ -193,7 +194,7 @@ function CrmImportCard({ workbook, startOpen = false }: { workbook: { id: string
                     item={item}
                     closeLabel="Import more"
                     downloading={download.isPending}
-                    downloadError={download.error ? formatQueryError(download.error, "The report could not be downloaded.") : null}
+                    downloadError={download.error ? explainError(download.error, "The report could not be downloaded.") : null}
                     onDownload={() => download.mutate(item.id)}
                     onClose={restart}
                   />
@@ -202,7 +203,7 @@ function CrmImportCard({ workbook, startOpen = false }: { workbook: { id: string
             </div>
           ) : sources.isError ? (
             <Alert variant="error" onRetry={() => void sources.refetch()}>
-              {formatQueryError(sources.error, "Your CRMs could not be loaded.")}
+              {explainError(sources.error, "Your CRMs could not be loaded.")}
             </Alert>
           ) : !sources.data ? (
             <p className="text-sm text-muted-foreground">Loading your CRMs…</p>
@@ -251,7 +252,7 @@ function CrmImportCard({ workbook, startOpen = false }: { workbook: { id: string
                   ) : null}
                 </Alert>
               ) : null}
-              {connect.error ? <Alert variant="error">{formatQueryError(connect.error, "The connection could not be started.")}</Alert> : null}
+              {connect.error ? <Alert variant="error">{explainError(connect.error, "The connection could not be started.")}</Alert> : null}
 
               {connected ? (
                 <>
@@ -278,7 +279,7 @@ function CrmImportCard({ workbook, startOpen = false }: { workbook: { id: string
                   {info.isError ? (
                     <div className="space-y-2">
                       <Alert variant="error" onRetry={() => void info.refetch()}>
-                        {formatQueryError(info.error, "These records could not be read.")}
+                        {explainError(info.error, "These records could not be read.")}
                       </Alert>
                       {reconnect && RECONNECT.has(codeOf(info.error) ?? "") ? connectButton(`Reconnect ${chosen!.label}`) : null}
                     </div>
@@ -304,7 +305,7 @@ function CrmImportCard({ workbook, startOpen = false }: { workbook: { id: string
                       />
                       {preview.error ? (
                         <div className="space-y-2">
-                          <Alert variant="error">{formatQueryError(preview.error, "The records could not be previewed.")}</Alert>
+                          <Alert variant="error">{explainError(preview.error, "The records could not be previewed.")}</Alert>
                           {reconnect && RECONNECT.has(codeOf(preview.error) ?? "") ? connectButton(`Reconnect ${chosen!.label}`) : null}
                         </div>
                       ) : null}

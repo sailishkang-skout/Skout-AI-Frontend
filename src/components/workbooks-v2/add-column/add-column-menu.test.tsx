@@ -97,7 +97,7 @@ describe("Add column", () => {
     show();
     pick("Company data");
     await submit();
-    expect(problem()).toContain("Needs: a company domain or a company name.");
+    expect(problem()).toContain("Needs a company domain or a company name — add the missing column or map an existing one in column settings.");
     expect(added()).toEqual([]);
     choose("Company domain", DOMAIN);
     fireEvent.click(dialog().getByRole("checkbox", { name: "Description" }));

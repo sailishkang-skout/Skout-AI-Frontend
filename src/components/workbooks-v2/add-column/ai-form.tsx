@@ -7,13 +7,14 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { authQueryOptions, formatQueryError } from "@/lib/api-client";
+import { authQueryOptions } from "@/lib/api-client";
 import { promptForEditing, promptForSaving, useColumnToolsApi, type AiOutput, type AiTemplate } from "@/lib/workbooks-v2-columns";
 import { refusalReasons } from "@/lib/workbooks-v2-import";
 import { cellText } from "@/lib/workbooks-v2-grid";
 import { useWorkbookPermissions } from "@/lib/workbook-permissions";
 import { ColumnForm, useColumnForm, type Built } from "./column-form";
 import { PromptEditor } from "./prompt-editor";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const OUTPUTS = [
   { value: "text", label: "Text" },
@@ -116,7 +117,7 @@ export function AiForm() {
         </Select>
         {template ? <span className="block text-muted-foreground">{template.description}</span> : null}
       </label>
-      {templates.isError ? <Alert variant="warning">{formatQueryError(templates.error, "Templates could not be loaded. You can write your own prompt.")}</Alert> : null}
+      {templates.isError ? <Alert variant="warning">{explainError(templates.error, "Templates could not be loaded. You can write your own prompt.")}</Alert> : null}
       <PromptEditor value={prompt} onChange={setPrompt} />
       <label className="block space-y-1">
         <span className="font-medium">Answers with</span>

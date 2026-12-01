@@ -140,7 +140,7 @@ describe("Add rows from lists and smart lists", () => {
     imports.get.mockResolvedValue(none);
     await choose();
     fireEvent.click(button("Add all 60"));
-    expect(await screen.findByText("No rows were added to the workbook.")).toBeTruthy();
+    expect(await screen.findByText(/No rows were added to the workbook\./)).toBeTruthy();
   });
 
   it("keeps the dialog and the selection when the server refuses", async () => {
@@ -148,7 +148,7 @@ describe("Add rows from lists and smart lists", () => {
     const dialog = await choose();
     fireEvent.click(within(dialog).getByLabelText("Select Person 3"));
     fireEvent.click(button("Add selected (1)"));
-    expect(await within(dialog).findByText("This workbook already holds its limit of 100,000 rows.")).toBeTruthy();
+    expect(await within(dialog).findByText(/This workbook already holds its limit of 100,000 rows\./)).toBeTruthy();
     expect(button("Add selected (1)").disabled).toBe(false);
   });
 

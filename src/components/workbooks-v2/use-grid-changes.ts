@@ -1,6 +1,6 @@
 import { useCallback, useEffect, type MutableRefObject, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiError, formatQueryError } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-client";
 import { columnsKey } from "@/lib/workbooks-v2";
 import { detectType, parseClipboard } from "@/lib/workbooks-v2-clipboard";
 import type { Cells, EditQueue } from "@/lib/workbooks-v2-edit-queue";
@@ -13,6 +13,7 @@ import type { CellView, Rect, SheetSelection } from "./sheet-types";
 import type { PickedCell } from "./use-cell-selection";
 import { rowsKey } from "./use-row-window";
 import { madeRow, type Undo } from "./use-undo";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const n = (value: number) => value.toLocaleString("en-US");
 const newKey = () => crypto.randomUUID();
@@ -113,7 +114,7 @@ export function useGridChanges({ grid, queue, undo, cell, unsavedEdits, selectio
           } else if (wrong?.length) {
             say("error", `Nothing was pasted. ${wrong.map((w) => incompatibleMessage(w, columns)).join(" ")} Check which cell you pasted into.`);
           } else {
-            say("error", formatQueryError(error, "Nothing was pasted."));
+            say("error", explainError(error, "Nothing was pasted."));
           }
           void client.invalidateQueries({ queryKey: rowsKey(workbookId) });
         },
@@ -193,7 +194,7 @@ export function useGridChanges({ grid, queue, undo, cell, unsavedEdits, selectio
       label: "Undoing…",
       run: async () => {
         step ??= undo.stack.pop();
-        if (!step) return say("warning", "There is nothing to undo.");
+        if (!step) return say("warning", "There is nothing to undo. Undo covers the changes you made in this tab.");
         const plan = await undo.apply(step);
         await client.invalidateQueries({ queryKey: rowsKey(workbookId) });
         refreshList();
@@ -201,7 +202,7 @@ export function useGridChanges({ grid, queue, undo, cell, unsavedEdits, selectio
         say(plan.kept ? "warning" : "success", `${plan.edits.length || plan.remove.length ? `Undid ${step.label}.` : "Nothing was undone."}${kept}`);
       },
       refused: (error) => {
-        say("error", formatQueryError(error, "That could not be undone."));
+        say("error", explainError(error, "That could not be undone."));
         void client.invalidateQueries({ queryKey: rowsKey(workbookId) });
       },
     });
@@ -223,11 +224,11 @@ export function useGridChanges({ grid, queue, undo, cell, unsavedEdits, selectio
 
   const paste = useCallback(
     (text: string) => {
-      if (!canEdit) return say("warning", "You can look at this workbook but not change it.");
+      if (!canEdit) return say("warning", "You can look at this workbook but not change it. Ask a workspace owner or admin for permission to edit workbooks.");
       if (loading) return say("warning", "The workbook is still loading. Paste again in a moment.");
       if (arranged) return say("warning", ARRANGED_NOTE);
       const block = parseClipboard(text);
-      if (!block.length) return say("warning", "There was nothing to paste.");
+      if (!block.length) return say("warning", "There was nothing to paste. Copy some cells, then paste again.");
       if (!editable) {
         const big = tooLarge(block);
         return big ? say("error", big) : ask({ kind: "columns", workbookId, values: block });

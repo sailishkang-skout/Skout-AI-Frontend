@@ -1,5 +1,4 @@
 import { ApiError, useApiFetch } from "./api-client";
-import { isRunPermissionError } from "./workbook-permissions";
 import type { WorkbookColumn } from "./workbooks-v2-import";
 
 /**
@@ -82,7 +81,6 @@ export function previewFrom(error: unknown): RunPreview | null {
   const preview = (error.body as { details?: { preview?: RunPreview } } | undefined)?.details?.preview;
   return preview?.previewToken ? preview : null;
 }
-export const isRunPermission = isRunPermissionError;
 export const errorCode = (error: unknown) => (error instanceof ApiError ? (error.body as { code?: string } | undefined)?.code : undefined);
 
 export const runsKey = (workbookId: string) => ["workbooks-v2", workbookId, "runs"] as const;

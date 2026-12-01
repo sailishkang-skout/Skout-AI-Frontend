@@ -5,10 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { ApiError, authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { ApiError, authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { MAX_EXPORT_SELECTION, exportFileName, exportsKey, isPreparing, saveFile, useExportsApi, type ExportScope, type WorkbookExport } from "@/lib/workbooks-v2-export";
 import type { WorkbookColumn } from "@/lib/workbooks-v2-import";
 import type { RowsQuery } from "@/lib/workbooks-v2-view";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const n = (value: number) => value.toLocaleString("en-US");
 export const EXPORT_POLL_MS = 2_000;
@@ -70,7 +71,7 @@ export function ExportDialog({
       saveFile(await api.download(workbook.id, ready.id), exportFileName(workbook.name));
       setSaved(true);
     } catch (error) {
-      setProblem(formatQueryError(error, "The file could not be downloaded."));
+      setProblem(explainError(error, "The file could not be downloaded."));
     } finally {
       setBusy(false);
     }
@@ -100,7 +101,7 @@ export function ExportDialog({
       if (made.delivery === "download" && made.status === "ready") await download(made);
     } catch (error) {
       if (error instanceof ApiError && error.status < 500) setAttempt({ body: "", key: "" });
-      setProblem(formatQueryError(error, "The export could not be started."));
+      setProblem(explainError(error, "The export could not be started."));
       setBusy(false);
     }
   };
@@ -221,7 +222,7 @@ export function LinkedExport({ workbook, exportId, onClose }: { workbook: { id: 
     try {
       saveFile(await api.download(workbook.id, exportId), exportFileName(workbook.name));
     } catch (error) {
-      setProblem(formatQueryError(error, "The file could not be downloaded."));
+      setProblem(explainError(error, "The file could not be downloaded."));
     } finally {
       setBusy(false);
     }
@@ -229,7 +230,7 @@ export function LinkedExport({ workbook, exportId, onClose }: { workbook: { id: 
   return (
     <section aria-label="Your export" className="space-y-2 rounded-lg border bg-background p-4 text-sm">
       {item.isError ? (
-        <Alert variant="error">This export isn’t available to you. Only the person who asked for it can download it.</Alert>
+        <Alert variant="error">{explainError(item.error, "This export can’t be opened.")} Only the person who asked for it can download it: ask them for the file, or export the workbook yourself.</Alert>
       ) : !item.data ? (
         <p role="status">Finding your export…</p>
       ) : item.data.status === "ready" ? (

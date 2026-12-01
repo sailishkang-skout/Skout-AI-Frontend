@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { useEnrichmentApi } from "@/lib/enrichment";
 import { useSmartListApi } from "@/lib/smart-lists";
 import { isRunning, useWorkbookImportApi, type WorkbookImport } from "@/lib/workbooks-v2-import";
@@ -19,6 +19,7 @@ import { SheetSources } from "./sheet-sources";
 import { SheetsPicker } from "./sheets-picker";
 import { ImportConfirm } from "./import-confirm";
 import { ImportProgress } from "./import-progress";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 type Kind = "list" | "smart_list" | "apollo" | "google_sheets";
 const TABS: Record<Kind, string> = { list: "Lists", smart_list: "Smart lists", apollo: "Apollo", google_sheets: "Google Sheets" };
@@ -114,7 +115,7 @@ function SourcePicker({
 
       {loadingSources.isError ? (
         <Alert variant="error" onRetry={() => void loadingSources.refetch()}>
-          {formatQueryError(loadingSources.error, "Your lists could not be loaded.")}
+          {explainError(loadingSources.error, "Your lists could not be loaded.")}
         </Alert>
       ) : !sources ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
@@ -137,7 +138,7 @@ function SourcePicker({
       {sourceId ? (
         members.isError ? (
           <Alert variant="error" onRetry={() => void members.refetch()}>
-            {formatQueryError(members.error, "These prospects could not be loaded.")}
+            {explainError(members.error, "These prospects could not be loaded.")}
           </Alert>
         ) : !members.data ? (
           <p className="text-sm text-muted-foreground">Loading prospects…</p>
@@ -302,7 +303,7 @@ export function AddProspects({ workbook, startKind }: { workbook: { id: string; 
         </div>
         {importId && current.isError && !item ? (
           <Alert variant="error" onRetry={() => void current.refetch()}>
-            {formatQueryError(current.error, "This addition could not be loaded.")}
+            {explainError(current.error, "This addition could not be loaded.")}
           </Alert>
         ) : null}
         {item?.status === "awaiting_confirmation" && item.preview ? (
@@ -321,7 +322,7 @@ export function AddProspects({ workbook, startKind }: { workbook: { id: string; 
             item={item}
             closeLabel="Done"
             downloading={download.isPending}
-            downloadError={download.error ? formatQueryError(download.error, "The report could not be downloaded.") : null}
+            downloadError={download.error ? explainError(download.error, "The report could not be downloaded.") : null}
             onDownload={() => download.mutate(item.id)}
             onClose={() => setImportId(null)}
           />
@@ -333,7 +334,7 @@ export function AddProspects({ workbook, startKind }: { workbook: { id: string; 
           startKind={startKind}
           workbookId={workbook.id}
           busy={add.isPending}
-          error={add.error ? formatQueryError(add.error, "The prospects could not be added.") : null}
+          error={add.error ? explainError(add.error, "The prospects could not be added.") : null}
           onAdd={(source, selection) => add.mutate({ source, selection })}
           onPreview={show}
         />

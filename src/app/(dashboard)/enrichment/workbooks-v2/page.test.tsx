@@ -101,7 +101,7 @@ describe("Workbooks V2 list", () => {
     await click("New workbook");
     fireEvent.change(dialog().getByLabelText("Workbook name"), { target: { value: "  Accounts " } });
     await click("Create workbook");
-    expect(dialog().getByRole("alert").textContent).toContain("Try again shortly.");
+    expect(dialog().getByRole("alert").textContent).toContain("The workbook could not be saved. Skout had a problem on its side. Try again in a moment.");
     await click("Create workbook");
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/enrichment/workbooks-v2/new"));
     const calls = sent("POST", "/api/v1/workbooks-v2");

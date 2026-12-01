@@ -7,9 +7,10 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import type { WorkbookColumn } from "@/lib/workbooks-v2-import";
-import { SCOPES, errorCode, isRunPermission, previewFrom, useRunsApi, willRun, type RunPreview, type RunScope, type WorkbookRun } from "@/lib/workbooks-v2-runs";
+import { SCOPES, errorCode, previewFrom, useRunsApi, willRun, type RunPreview, type RunScope, type WorkbookRun } from "@/lib/workbooks-v2-runs";
+import { explainError, needsMessage } from "@/lib/workbooks-v2-errors";
 
 const n = (value: number) => value.toLocaleString("en-US");
 /** Refusals that mean: look at the numbers again. */
@@ -87,7 +88,7 @@ export function RunDialog({
         else void preview.refetch();
         setProblem("Something changed since this preview, so nothing was started. Check the new numbers and confirm again.");
       } else {
-        setProblem(isRunPermission(error) ? "You don’t have access to run columns. Ask a workspace owner or admin." : formatQueryError(error, "The run could not be started."));
+        setProblem(explainError(error, "The run could not be started."));
       }
       setStarting(false);
     }
@@ -121,7 +122,7 @@ export function RunDialog({
         </label>
         {preview.isError ? (
           <Alert variant="error" onRetry={again}>
-            {isRunPermission(preview.error) ? "You don’t have access to run columns. Ask a workspace owner or admin." : formatQueryError(preview.error, "The cost preview could not be worked out.")}
+            {explainError(preview.error, "The cost preview could not be worked out.")}
           </Alert>
         ) : !data || preview.isFetching ? (
           <p role="status">Working out what this run would do…</p>
@@ -129,7 +130,7 @@ export function RunDialog({
           <>
             <Numbers preview={data} column={column} />
             {!data.sourcesAvailable ? <Alert variant="warning">No data source is available for this column. Check its sources in column settings.</Alert> : null}
-            {noAllowance ? <Alert variant="warning">This month’s AI actions are used up.</Alert> : null}
+            {noAllowance ? <Alert variant="warning">This month’s AI actions are used up. Wait until next month, or ask a workspace owner to change the plan in Settings → Workspace.</Alert> : null}
             {nothing ? <Alert variant="warning">No row can run with this choice. Choose other rows, or check the reasons above.</Alert> : null}
             {data.requiresConfirmation ? (
               <label className="flex items-start gap-2 rounded-md border p-3">
@@ -209,7 +210,7 @@ function Numbers({ preview, column }: { preview: RunPreview; column: WorkbookCol
         <ul className="list-inside list-disc text-muted-foreground" aria-label="Why rows are skipped">
           {reasons.map((r) => (
             <li key={r.reason}>
-              {r.reason}: {n(r.rows)}
+              {needsMessage(r.reason)} ({n(r.rows)} row{r.rows === 1 ? "" : "s"})
             </li>
           ))}
         </ul>

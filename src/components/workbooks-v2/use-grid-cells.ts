@@ -76,7 +76,7 @@ export function useGridCells({ columns, workbookColumns, canEdit, total, pending
     async (rect: Rect): Promise<CellView[][]> => {
       const height = Math.max(0, Math.min(rect.height, gridRows - rect.y));
       if (height > MAX_COPY_ROWS) {
-        say("warning", `Copy at most ${n(MAX_COPY_ROWS)} rows at a time.`);
+        say("warning", `Copy at most ${n(MAX_COPY_ROWS)} rows at a time. Select fewer rows, or use Export.`);
         throw new Error("Too many rows to copy");
       }
       const lines: CellView[][] = [];

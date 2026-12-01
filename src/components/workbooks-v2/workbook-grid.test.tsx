@@ -660,7 +660,7 @@ describe("Workbook grid", () => {
     await ready();
     select(0, 0);
     await paste("x");
-    expect((await screen.findByRole("alert")).textContent).toContain(error.message);
+    expect((await screen.findByRole("alert")).textContent).toContain(error.status === 403 ? "You don’t have permission to do this. Ask a workspace owner or admin for access." : error.message);
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(rowsApi.paste).toHaveBeenCalledTimes(1);
   });
@@ -927,7 +927,7 @@ describe("Workbook grid", () => {
     view.unmount();
     await act(async () => saving.resolve());
     show({ keep: true });
-    expect(await screen.findByText(/before leaving this workbook was not saved. You may no longer edit/)).toBeTruthy();
+    expect(await screen.findByText(/before leaving this workbook was not saved\. You don’t have permission to do this/)).toBeTruthy();
   });
 
   it("will not add a filter that is missing its value", async () => {
@@ -1046,7 +1046,7 @@ describe("Workbook grid", () => {
     expect(columnsApi.updateColumn).toHaveBeenCalledWith("wb-1", "e", { width: 1000 });
     columnsApi.updateColumn.mockRejectedValueOnce(new ApiError("No.", 403, { message: "You may not change this." }));
     await act(async () => sheet.props.onResize!(0, 400, true));
-    await said(/You may not change this/);
+    await said(/The column could not be changed\. You don’t have permission to do this/);
     await waitFor(() => expect(sheet.props.columns[0]!.width).toBe(180));
     await act(async () => sheet.props.onMove!(0, 1));
     expect(columnsApi.reorderColumns.mock.calls[0]![1]).toEqual(["e", "n", "d", "f"]);

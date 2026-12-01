@@ -1,8 +1,9 @@
 import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { formatQueryError } from "@/lib/api-client";
+
 import { COLUMN_WIDTH, columnsKey, useWorkbooksV2Api, type ColumnPatch } from "@/lib/workbooks-v2";
 import type { WorkbookColumn } from "@/lib/workbooks-v2-import";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 /**
  * Resizing, renaming, freezing, moving and hiding a workbook's columns (WB2-071). All are saved on the columns, which
@@ -21,7 +22,7 @@ export function useColumnActions(workbookId: string, columns: WorkbookColumn[], 
         client.setQueryData(columnsKey(workbookId), answer.columns);
         return true;
       } catch (error) {
-        onError(formatQueryError(error, "The column could not be changed."));
+        onError(explainError(error, "The column could not be changed."));
         void refresh();
         return false;
       }
@@ -54,7 +55,7 @@ export function useColumnActions(workbookId: string, columns: WorkbookColumn[], 
         // The order it was changed from, so that someone else's change in between is not written over.
         client.setQueryData(columnsKey(workbookId), (await api.reorderColumns(workbookId, after, before)).data);
       } catch (error) {
-        onError(formatQueryError(error, "The columns could not be moved."));
+        onError(explainError(error, "The columns could not be moved."));
         void refresh();
       }
     },

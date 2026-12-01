@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { columnsKey, detailKey } from "@/lib/workbooks-v2";
 import { FROM_SKOUT, SOURCE_COLUMN, SUPPRESSED_NOTE, VERIFICATION, cellProblem, gridColumns } from "@/lib/workbooks-v2-grid";
 import { useWorkbookImportApi, type WorkbookColumn } from "@/lib/workbooks-v2-import";
@@ -27,6 +27,7 @@ import { useRowSelection } from "./use-row-selection";
 import { useRowWindow } from "./use-row-window";
 import { useUndo } from "./use-undo";
 import { useWorkbookView } from "./use-workbook-view";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 export { CONFIRM_CLEAR_ABOVE } from "./use-grid-changes";
 
@@ -231,7 +232,7 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
 
         {failure ? (
           <Alert variant="error">
-            <p>A change couldn’t be saved. {formatQueryError(failure.error, "Check your connection.")}</p>
+            <p>{explainError(failure.error, "A change couldn’t be saved.")}</p>
             <span className="mt-2 flex gap-2">
               <Button type="button" size="sm" onClick={() => queue.retry()}>
                 Try again
@@ -267,7 +268,7 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
                 void columnsQuery.refetch();
               }}
             >
-              {formatQueryError(loadError, "The rows could not be loaded.")}
+              {explainError(loadError, "The rows could not be loaded.")}
             </Alert>
           ) : columnsQuery.data === undefined || rows.total === undefined ? (
             <p role="status" className="text-sm text-muted-foreground">

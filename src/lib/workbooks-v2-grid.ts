@@ -94,9 +94,11 @@ export const sourceText = (row: Pick<WorkbookRow, "source" | "suppressed">) => (
 export function cellProblem(cell: WorkbookCell | undefined, column: WorkbookColumn | undefined): string | null {
   if (cell?.state === "skipped" && cell.errorCode === "suppressed") return "Skipped because this person is suppressed or has opted out.";
   if (cell?.state !== "error") return null;
-  if (cell.reason) return `${cell.reason}.`;
+  if (cell.reason) return `${cell.reason}. Check the column’s settings and the values it reads.`;
   const type = column?.config.dataType;
-  return column?.type === "input" && type ? `Doesn't fit this ${dataTypeLabel(type)} column. Kept as entered.` : "This cell has an error.";
+  return column?.type === "input" && type
+    ? `Doesn't fit this ${dataTypeLabel(type)} column, so it is kept as entered. Type a valid value to fix it.`
+    : "This cell has an error. Retry the row from its details, or change the values it reads.";
 }
 
 export interface GridColumnInfo {

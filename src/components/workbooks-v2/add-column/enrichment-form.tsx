@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
-import { authQueryOptions, formatQueryError } from "@/lib/api-client";
+import { authQueryOptions } from "@/lib/api-client";
 import { COMPANY_FIELDS, ENRICHMENTS, PROFILE_FIELDS, ROLE_LABEL, inputsProblem, useColumnToolsApi, type ColumnRef, type EnrichmentOperation, type InputRole } from "@/lib/workbooks-v2-columns";
 import { ColumnForm, useColumnForm, type Built } from "./column-form";
 import { ColumnSelect } from "./column-picker";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 type Inputs = Partial<Record<InputRole, ColumnRef | null>>;
 
@@ -47,7 +48,7 @@ export function EnrichmentForm({ operation }: { operation: EnrichmentOperation }
   return (
     <ColumnForm suggestedName={spec.label} build={build}>
       <p className="text-muted-foreground">{spec.description}</p>
-      {suggestion.isError ? <Alert variant="warning">{formatQueryError(suggestion.error, "No columns could be suggested. Choose them yourself.")}</Alert> : null}
+      {suggestion.isError ? <Alert variant="warning">{explainError(suggestion.error, "No columns could be suggested. Choose them yourself.")}</Alert> : null}
       {suggestion.isLoading ? <p role="status">Finding likely columns…</p> : null}
       {spec.roles.map((role) => (
         <ColumnSelect key={role} label={ROLE_LABEL[role]} empty="Not used" value={valueOf(role)} onChange={(ref) => setChosen((c) => ({ ...c, [role]: ref ?? null }))} />

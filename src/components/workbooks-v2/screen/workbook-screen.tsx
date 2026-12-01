@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ApiError, authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { ApiError, authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { RUN_ACCESS_MESSAGE, useWorkbookPermissions } from "@/lib/workbook-permissions";
 import { columnsKey, detailKey, useWorkbooksV2Api } from "@/lib/workbooks-v2";
 import { useWorkbookImportApi, type WorkbookColumn } from "@/lib/workbooks-v2-import";
@@ -32,6 +32,7 @@ import { WebhookCard } from "../webhook-card";
 import { WorkbookGrid, type GridContext } from "../workbook-grid";
 import { AddRowsMenu, WebhookStatusButton, type RowSourcePanel } from "./add-rows-menu";
 import { ImportActivity } from "./import-activity";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const back = (
   <Link href="/enrichment/workbooks-v2" className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline">
@@ -74,10 +75,10 @@ export function WorkbookScreen(props: ScreenProps) {
       <div className="space-y-4">
         {back}
         {missing ? (
-          <Alert variant="warning">This workbook isn’t here. It may have been deleted, or belong to another workspace.</Alert>
+          <Alert variant="warning">This workbook isn’t here. It may have been deleted, or belong to another workspace. Go back to all workbooks, or look in “Recently deleted”.</Alert>
         ) : (
           <Alert variant="error" onRetry={() => void client.resetQueries({ queryKey: detailKey(workbookId) })}>
-            {formatQueryError(detail.error, "This workbook could not be loaded.")}
+            {explainError(detail.error, "This workbook could not be loaded.")}
           </Alert>
         )}
       </div>
@@ -148,7 +149,7 @@ function Workbook({ workbook, viewId, onViewId, runId, exportId, canEdit, canRun
             if (scope === "selected") return setProblem(ids);
           } else rowIds = ids.length ? ids : null;
         } catch (error) {
-          if (scope === "selected") return setProblem(formatQueryError(error, "The ticked rows could not be read."));
+          if (scope === "selected") return setProblem(explainError(error, "The ticked rows could not be read."));
         }
       }
     }
