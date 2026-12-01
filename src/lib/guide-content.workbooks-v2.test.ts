@@ -69,3 +69,29 @@ describe("Workbooks V2 help guide", () => {
     expect(code).toContain("Data Credits are charged only when a value is found. Misses, errors, skipped rows and values reused from your Skout data are free");
   });
 });
+
+describe("Workbooks V2 walkthrough video", () => {
+  const dir = path.join(__dirname, "../../public/guides/workbooks-v2");
+
+  it("is linked from the guide with captions and a transcript, and its files exist", () => {
+    expect(guide.video).toBeDefined();
+    for (const file of ["walkthrough.webm", "captions.vtt", "poster.png"]) expect(statSync(path.join(dir, file)).size, file).toBeGreaterThan(1000);
+    expect(guide.video!.src).toBe("/app/guides/workbooks-v2/walkthrough.webm");
+    expect(guide.video!.captions).toBe("/app/guides/workbooks-v2/captions.vtt");
+  });
+
+  it("has a transcript that says what the captions say, cue for cue, in order", () => {
+    const vtt = readFileSync(path.join(dir, "captions.vtt"), "utf8");
+    expect(vtt.startsWith("WEBVTT")).toBe(true);
+    const cues = vtt.split(/\n\n+/).slice(1).map((block) => block.split("\n").slice(2).join(" ").trim()).filter(Boolean);
+    expect(cues).toEqual(guide.video!.transcript);
+    const times = Array.from(vtt.matchAll(/(\d\d):(\d\d):(\d\d\.\d{3}) --> (\d\d):(\d\d):(\d\d\.\d{3})/g)).map((m) => [Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]), Number(m[4]) * 3600 + Number(m[5]) * 60 + Number(m[6])]);
+    for (const [start, end] of times) expect(end).toBeGreaterThan(start!);
+    for (let i = 1; i < times.length; i++) expect(times[i]![0]).toBeGreaterThanOrEqual(times[i - 1]![1]! - 0.001);
+  });
+
+  it("shows nothing it should not: no provider names, keys or real-looking addresses in the transcript", () => {
+    const all = guide.video!.transcript.join(" ").toLowerCase();
+    for (const word of ["hunter", "millionverifier", "api key", "apikey", "password", "@"]) expect(all, word).not.toContain(word);
+  });
+});

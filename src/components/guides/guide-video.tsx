@@ -4,7 +4,7 @@ import type { GuideVideo } from "@/lib/guide-content";
 /** A walkthrough video with captions, and its transcript for anyone who prefers to read. */
 export function GuideVideoPlayer({ video }: { video: GuideVideo }) {
   return (
-    <GuideSection title="Watch the walkthrough" description="About two minutes: the whole flow from CSV to export, with captions.">
+    <GuideSection title="Watch the walkthrough" description="Two minutes: the whole flow from CSV to export, with captions and a transcript. Made with made-up demo data.">
       <video controls preload="metadata" poster={video.poster} className="w-full rounded-md border" aria-label="Workbooks V2 walkthrough">
         <source src={video.src} />
         <track kind="captions" src={video.captions} srcLang="en" label="English" default />

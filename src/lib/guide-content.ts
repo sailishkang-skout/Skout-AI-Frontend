@@ -4,6 +4,7 @@ import { STATE_LABEL } from "@/lib/workbooks-v2-cells";
 import { DATA_TYPES, DEDUPE_OPTIONS } from "@/lib/workbooks-v2-import";
 import { SCOPES } from "@/lib/workbooks-v2-runs";
 import { MAX_EXPORT_SELECTION } from "@/lib/workbooks-v2-export";
+import { WALKTHROUGH_VIDEO } from "@/lib/workbooks-v2-walkthrough";
 
 /** A short screen recording of the main flow, with captions and a transcript. Only set once the files are published. */
 export type GuideVideo = { src: string; captions: string; poster?: string; transcript: string[] };
@@ -24,6 +25,7 @@ const n = (v: number) => v.toLocaleString("en-US");
  * with the product; guide-content.workbooks-v2.test.ts fails if a name used in the text no longer exists.
  */
 const WORKBOOKS_V2 = {
+  video: WALKTHROUGH_VIDEO,
   sections: [
     {
       title: "How it works",
