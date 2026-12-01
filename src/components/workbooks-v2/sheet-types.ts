@@ -18,8 +18,11 @@ export interface CellView {
   text: string;
   editable: boolean;
   loading?: boolean;
-  /** `invalid`: kept but flagged. `pending`: not saved yet. `suppressed`: a row columns will skip. */
-  tone?: "invalid" | "pending" | "suppressed";
+  /**
+   * `invalid`: flagged or failed. `pending`: not saved or not finished. `suppressed`: a row columns will skip.
+   * `attention`: needs a value filled in. `muted`: nothing found, or skipped.
+   */
+  tone?: "invalid" | "pending" | "suppressed" | "attention" | "muted";
   /** A label drawn under the value. */
   badge?: string;
 }

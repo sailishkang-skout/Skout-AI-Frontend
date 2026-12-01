@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { LayoutTemplate, Plus } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
 import { LIST_PAGE_SIZE, lastRunText, listKey, personName, useWorkbooksV2Api, when, workbooksKey, type WorkbookSummary } from "@/lib/workbooks-v2";
+import { TemplateDialog } from "../start/template-dialog";
 import { Pager } from "./pager";
 import { DeleteDialog, DuplicateDialog, NameDialog } from "./workbook-dialogs";
 
-type Asking = { what: "create" } | { what: "rename" | "duplicate" | "delete"; workbook: WorkbookSummary } | null;
+type Asking = { what: "create" | "template" } | { what: "rename" | "duplicate" | "delete"; workbook: WorkbookSummary } | null;
 
 /** The workspace's workbooks, a page at a time, and what can be done with each (WB2-070). */
 export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (workbookId: string) => void }) {
@@ -26,10 +27,16 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
 
   const items = list.data?.data;
   const create = canEdit ? (
-    <Button type="button" onClick={() => setAsking({ what: "create" })}>
-      <Plus aria-hidden />
-      New workbook
-    </Button>
+    <span className="flex flex-wrap justify-center gap-2">
+      <Button type="button" variant="outline" onClick={() => setAsking({ what: "template" })}>
+        <LayoutTemplate aria-hidden />
+        Start from a template
+      </Button>
+      <Button type="button" onClick={() => setAsking({ what: "create" })}>
+        <Plus aria-hidden />
+        New workbook
+      </Button>
+    </span>
   ) : null;
 
   return (
@@ -105,6 +112,16 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
       )}
       {list.data ? <Pager page={page} pageSize={LIST_PAGE_SIZE} total={list.data.total} busy={list.isFetching} onPage={setPage} /> : null}
 
+      {asking?.what === "template" ? (
+        <TemplateDialog
+          onClose={() => setAsking(null)}
+          onCreated={(workbookId) => {
+            setAsking(null);
+            void refresh();
+            onOpen(workbookId);
+          }}
+        />
+      ) : null}
       {asking?.what === "create" ? (
         <NameDialog
           title="New workbook"

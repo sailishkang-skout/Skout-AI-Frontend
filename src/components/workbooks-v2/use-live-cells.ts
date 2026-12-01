@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api-client";
 import { useWorkbookRowsApi, type WorkbookChanges, type WorkbookRowWindow } from "@/lib/workbooks-v2-rows";
+import { mergeRuns, runsKey, type WorkbookRun } from "@/lib/workbooks-v2-runs";
 import { rowsKey } from "./use-row-window";
 
 /** How long the API holds a request with nothing to say. */
@@ -58,6 +59,8 @@ async function follow(client: QueryClient, workbookId: string, cursor: string, a
 
 async function apply(client: QueryClient, workbookId: string, changes: WorkbookChanges) {
   const queryKey = rowsKey(workbookId);
+  // Runs' progress, for the runs panel and column headings.
+  if (changes.runs?.length) client.setQueryData<WorkbookRun[]>(runsKey(workbookId), (held) => mergeRuns(held, changes.runs as WorkbookRun[]));
   if (changes.resync) return void client.invalidateQueries({ queryKey });
   if (!changes.cells.length) return;
   // A window on its way may have been read before these changes, so it must land before they are written over it.

@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import type { Cells, EditQueue, QueueState } from "@/lib/workbooks-v2-edit-queue";
 import { FROM_SKOUT, MAX_COPY_ROWS, SOURCE_COLUMN, SUPPRESSED, cellText, sourceText, withFormulas } from "@/lib/workbooks-v2-grid";
 import type { WorkbookRow } from "@/lib/workbooks-v2-rows";
+import { resultCell } from "@/lib/workbooks-v2-cells";
 import type { GridShape, Say } from "./grid-types";
 import type { CellView, Rect } from "./sheet-types";
 
@@ -52,6 +53,13 @@ export function useGridCells({ columns, workbookColumns, canEdit, total, pending
       const edit = unsavedEdits.get(saved.id);
       if (edit && column.id in edit) return { text: edit[column.id] ?? "", editable: canType, tone: "pending" };
       const value = shown(saved).cells[column.id];
+      // A column that is run shows each cell's state as well as its value.
+      const kind = workbookColumns.find((c) => c.id === column.id)?.type;
+      if (kind === "enrichment" || kind === "ai" || kind === "action") {
+        const result = resultCell(value);
+        const marked = label ?? result.badge;
+        return { text: result.text, editable: false, ...(result.tone ? { tone: result.tone } : shade), ...(marked ? { badge: marked } : {}) };
+      }
       const badge = label ?? (value?.foundVia === "cache" ? FROM_SKOUT : null);
       return {
         text: cellText(value?.value),
@@ -61,7 +69,7 @@ export function useGridCells({ columns, workbookColumns, canEdit, total, pending
         ...(badge ? { badge } : {}),
       };
     },
-    [columns, canEdit, total, pending, rowAt, unsavedEdits, shown]
+    [columns, workbookColumns, canEdit, total, pending, rowAt, unsavedEdits, shown]
   );
 
   const loadCells = useCallback(

@@ -72,7 +72,11 @@ export function GridToolbar({ workbookId, canEdit, columns, view, columnActions,
             </Button>
           ) : null}
           {actions}
-          {canEdit ? <AddColumnMenu key={workbookId} workbookId={workbookId} columns={columns} onAdded={onColumnAdded} /> : null}
+          {canEdit ? (
+            <span data-tour="add-column">
+              <AddColumnMenu key={workbookId} workbookId={workbookId} columns={columns} onAdded={onColumnAdded} />
+            </span>
+          ) : null}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
