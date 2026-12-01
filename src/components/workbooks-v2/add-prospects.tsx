@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListPlus } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
@@ -27,12 +27,14 @@ const n = (value: number) => value.toLocaleString("en-US");
 
 /** Choose a list or smart list, look through who is in it, and pick who to add; or go to Apollo or Google Sheets. */
 function SourcePicker({
+  startKind,
   workbookId,
   busy,
   error,
   onAdd,
   onPreview,
 }: {
+  startKind?: Kind;
   workbookId: string;
   busy: boolean;
   error: string | null;
@@ -44,7 +46,7 @@ function SourcePicker({
   const smartApi = useSmartListApi();
   const api = useWorkbookProspectsApi();
   const authReady = useAuthReady();
-  const [kind, setKind] = useState<Kind>("list");
+  const [kind, setKind] = useState<Kind>(startKind ?? "list");
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -218,12 +220,12 @@ function SourcePicker({
 }
 
 /** "Add rows" from Skout lists, smart lists, Apollo and Google Sheets, and how that addition is going. */
-export function AddProspects({ workbook }: { workbook: { id: string; name: string } }) {
+export function AddProspects({ workbook, startKind }: { workbook: { id: string; name: string }; startKind?: Kind }) {
   const api = useWorkbookProspectsApi();
   const imports = useWorkbookImportApi();
   const client = useQueryClient();
   const authReady = useAuthReady();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startKind !== undefined);
   const [importId, setImportId] = useState<string | null>(null);
   const close = useCallback(() => setOpen(false), []);
 
@@ -269,7 +271,10 @@ export function AddProspects({ workbook }: { workbook: { id: string; name: strin
   }, [status, refresh]);
   // Another workbook has its own additions.
   const { reset: resetAdd } = add;
+  const shownFor = useRef(workbook.id);
   useEffect(() => {
+    if (shownFor.current === workbook.id) return;
+    shownFor.current = workbook.id;
     setImportId(null);
     setOpen(false);
     resetAdd();
@@ -291,7 +296,8 @@ export function AddProspects({ workbook }: { workbook: { id: string; name: strin
             }}
           >
             <ListPlus aria-hidden />
-            Add rows
+            {/* Opened from the workbook's own "Add rows", this only opens the chooser again. */}
+            {startKind ? "Choose again" : "Add rows"}
           </Button>
         </div>
         {importId && current.isError && !item ? (
@@ -324,6 +330,7 @@ export function AddProspects({ workbook }: { workbook: { id: string; name: strin
       </CardContent>
       <Dialog open={open} onClose={close} title={`Add rows to “${workbook.name}”`} className="max-w-2xl">
         <SourcePicker
+          startKind={startKind}
           workbookId={workbook.id}
           busy={add.isPending}
           error={add.error ? formatQueryError(add.error, "The prospects could not be added.") : null}

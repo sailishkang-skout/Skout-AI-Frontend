@@ -411,7 +411,7 @@ export default function ProspectSearchPage() {
     queryFn: () => workbookImportApi.workbooks(),
     enabled: authReady && canAddToWorkbook && selected.size > 0,
   });
-  const [workbookNote, setWorkbookNote] = useState<ReturnType<typeof additionSummary> | null>(null);
+  const [workbookNote, setWorkbookNote] = useState<(ReturnType<typeof additionSummary> & { workbookId?: string }) | null>(null);
   const addToWorkbook = useMutation({
     mutationFn: async (workbook: { id: string; name: string }) => {
       const ids = Array.from(selected);
@@ -421,7 +421,7 @@ export default function ProspectSearchPage() {
     },
     onMutate: () => setWorkbookNote(null),
     onSuccess: ({ item, chosen, workbook }) => {
-      setWorkbookNote(additionSummary(item, chosen, workbook.name));
+      setWorkbookNote({ ...additionSummary(item, chosen, workbook.name), workbookId: workbook.id });
       // A failed addition keeps the selection, so it can be sent again; nobody is added twice.
       if (item.status !== "failed") setSelected(new Set());
       queryClient.invalidateQueries({ queryKey: ["workbooks-v2"] });
@@ -703,7 +703,7 @@ export default function ProspectSearchPage() {
                 <p>{workbookNote.text}</p>
                 <span className="mt-1 flex gap-4">
                   {workbookNote.tone !== "error" ? (
-                    <Link href="/enrichment/workbooks-v2" className="font-medium underline underline-offset-4">
+                    <Link href={`/enrichment/workbooks-v2${workbookNote.workbookId ? `/${workbookNote.workbookId}` : ""}`} className="font-medium underline underline-offset-4">
                       Open Workbooks V2
                     </Link>
                   ) : null}

@@ -106,18 +106,23 @@ export interface GridColumnInfo {
   editable: boolean;
   dataType: DataType | null;
   width: number;
+  frozen?: boolean;
 }
 
-/** The columns the grid shows: the workbook's own, less hidden ones, and where each row came from. */
-export function gridColumns(columns: WorkbookColumn[]): GridColumnInfo[] {
+/**
+ * The columns the grid shows: the workbook's own, less hidden ones, and where each row came from. `hidden` says which
+ * are hidden where that differs from what the columns themselves say, as in a saved view.
+ */
+export function gridColumns(columns: WorkbookColumn[], hidden?: ReadonlySet<string>): GridColumnInfo[] {
   const shown = columns
-    .filter((c) => !c.hidden)
+    .filter((c) => !(hidden ? hidden.has(c.id) : c.hidden))
     .map((c) => ({
       id: c.id,
       name: c.name,
       editable: c.type === "input",
       dataType: c.type === "input" ? (c.config.dataType ?? "text") : null,
-      width: typeof (c as { width?: unknown }).width === "number" ? (c as unknown as { width: number }).width : 180,
+      width: c.width ?? 180,
+      ...(c.frozen ? { frozen: true } : {}),
     }));
   return shown.length ? [...shown, { id: SOURCE_COLUMN, name: "Source", editable: false, dataType: null, width: 170 }] : [];
 }

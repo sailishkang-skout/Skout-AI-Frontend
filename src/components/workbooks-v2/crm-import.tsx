@@ -32,21 +32,21 @@ const codeOf = (error: unknown) => (error instanceof ApiError ? (error.body as {
 const RECONNECT = new Set(["CRM_RECONNECT_REQUIRED", "CRM_SCOPE_MISSING", "CRM_NOT_CONNECTED"]);
 
 /** Shown where CRM is part of the workspace's plan; the API refuses it elsewhere. */
-export function CrmImport({ workbook }: { workbook: { id: string; name: string } }) {
-  return useFeatureOn("crm") ? <CrmImportCard workbook={workbook} /> : null;
+export function CrmImport({ workbook, startOpen }: { workbook: { id: string; name: string }; startOpen?: boolean }) {
+  return useFeatureOn("crm") ? <CrmImportCard workbook={workbook} startOpen={startOpen} /> : null;
 }
 
 /**
  * "Import from your CRM" (WB2-023): choose a connected CRM, contacts or companies, which records and which fields,
  * check the preview and mapping, confirm, and follow the import. The preview and progress are the CSV import's own.
  */
-function CrmImportCard({ workbook }: { workbook: { id: string; name: string } }) {
+function CrmImportCard({ workbook, startOpen = false }: { workbook: { id: string; name: string }; startOpen?: boolean }) {
   const api = useWorkbookCrmApi();
   const imports = useWorkbookImportApi();
   const crm = useCrmApi();
   const client = useQueryClient();
   const authReady = useAuthReady();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [provider, setProvider] = useState("");
   const [object, setObject] = useState<CrmObject>("contact");
   const [selection, setSelection] = useState<CrmSelection>({ kind: "all" });

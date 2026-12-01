@@ -1,56 +1,194 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api-client";
 import { RUN_ACCESS_MESSAGE } from "@/lib/workbook-permissions";
 import WorkbooksV2Page from "./page";
 
-const mockPermissions = vi.fn();
-// The import itself is tested with its component.
-vi.mock("@/components/workbooks-v2/csv-import", () => ({
-  CsvImport: ({ canEdit }: { canEdit: boolean }) => <div>{canEdit ? "import: may edit" : "import: view only"}</div>,
-}));
-vi.mock("@/lib/workspace-role", () => ({
-  useWorkspaceRole: () => {
-    const keys: string[] = mockPermissions();
-    return { permissions: new Set(keys), hasPermission: (key: string) => keys.includes(key), isLoading: false };
-  },
-}));
+/** The list page with its real parts, against a stand-in for the API. */
+let permissions = ["enrichment:read", "enrichment:capture", "enrichment.run"];
+vi.mock("@/lib/workspace-role", () => ({ useWorkspaceRole: () => ({ permissions: new Set(permissions), hasPermission: (k: string) => permissions.includes(k), isLoading: false }) }));
+const api = vi.fn();
+vi.mock("@/lib/api-client", async (original) => ({ ...(await original<typeof import("@/lib/api-client")>()), useApiFetch: () => api, useApiFetchBlob: () => vi.fn(), useAuthReady: () => true }));
+const router = { push: vi.fn(), replace: vi.fn() };
+let search = "";
+vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams(search) }));
 
-describe("Workbooks V2 entry page", () => {
-  beforeEach(() => mockPermissions.mockReturnValue(["enrichment:read", "enrichment:capture", "enrichment.run"]));
+const ID = "11111111-2222-3333-4444-555555555555";
+const workbook = (over: Record<string, unknown> = {}) => ({
+  id: ID,
+  name: "Leads",
+  rowCount: 12_000,
+  rowLimit: 100_000,
+  columnCount: 4,
+  lastRun: { id: "r1", columnId: "c", status: "completed", createdAt: "2026-11-30T10:00:00Z", startedAt: null, finishedAt: "2026-11-30T10:05:00Z" },
+  createdBy: { id: "u", name: "Asha", email: "asha@example.com" },
+  createdAt: "2026-11-01T10:00:00Z",
+  updatedAt: "2026-11-30T10:05:00Z",
+  ...over,
+});
+const page = (data: unknown[], total = data.length) => ({ data, total, page: 1, pageSize: 25 });
+/** Answers by "METHOD path"; anything else is a failure of the test. */
+let routes: Record<string, (body: unknown) => unknown>;
+const sent = (method: string, path: string) => api.mock.calls.filter(([p, init]) => p === path && (init?.method ?? "GET") === method);
+
+function show() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <WorkbooksV2Page />
+    </QueryClientProvider>
+  );
+}
+const click = (name: string | RegExp, within_ = screen as Pick<typeof screen, "getByRole">) => act(async () => void fireEvent.click(within_.getByRole("button", { name })));
+const dialog = () => within(screen.getByRole("dialog"));
+
+describe("Workbooks V2 list", () => {
+  beforeEach(() => {
+    permissions = ["enrichment:read", "enrichment:capture", "enrichment.run"];
+    search = "";
+    vi.clearAllMocks();
+    routes = { "GET /api/v1/workbooks-v2?page=1&pageSize=25": () => page([workbook()]) };
+    api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
+      const answer = routes[`${init?.method ?? "GET"} ${path}`];
+      if (!answer) throw new Error(`Unexpected ${init?.method ?? "GET"} ${path}`);
+      return answer(init?.body ? JSON.parse(init.body) : undefined);
+    });
+  });
   afterEach(() => cleanup());
 
-  it("explains the beta and links back to the existing workbooks", () => {
-    render(<WorkbooksV2Page />);
-    expect(screen.getByRole("heading", { name: /Workbooks V2/ })).toBeTruthy();
+  it("lists each workbook with its counts, last run, creator and last edit, linking to it", async () => {
+    show();
+    const row = (await screen.findByRole("link", { name: "Leads" })).closest("tr")!;
+    expect(screen.getByRole("link", { name: "Leads" }).getAttribute("href")).toBe(`/enrichment/workbooks-v2/${ID}`);
+    for (const words of ["12,000", "4", "Completed · Nov 30, 2026", "Asha"]) expect(row.textContent).toContain(words);
+    expect(screen.queryByText(RUN_ACCESS_MESSAGE)).toBeNull();
     expect(screen.getByText("Beta")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Go to your workbooks" }).getAttribute("href")).toBe("/enrichment/workbooks");
   });
 
-  it("says nothing about run access to someone who has it", () => {
-    render(<WorkbooksV2Page />);
-    expect(screen.queryByText(RUN_ACCESS_MESSAGE)).toBeNull();
+  it("loads, says when there is nothing, and retries a failure", async () => {
+    let fail = true;
+    routes["GET /api/v1/workbooks-v2?page=1&pageSize=25"] = () => {
+      if (fail) throw new ApiError("The service is unavailable.", 422);
+      return page([]);
+    };
+    show();
+    expect(screen.getByRole("status").textContent).toContain("Loading");
+    const alert = await screen.findByRole("alert", {}, { timeout: 5_000 });
+    expect(alert.textContent).toContain("The service is unavailable.");
+    fail = false;
+    await click(/try again/i, within(alert));
+    expect(await screen.findByText("No workbooks yet.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New workbook" })).toBeTruthy();
   });
 
-  it("tells a member without enrichment.run that running and CRM push are for owners and admins", () => {
-    mockPermissions.mockReturnValue(["enrichment:read", "enrichment:capture"]);
-    render(<WorkbooksV2Page />);
+  it("asks the API for each page", async () => {
+    routes["GET /api/v1/workbooks-v2?page=1&pageSize=25"] = () => page([workbook()], 60);
+    routes["GET /api/v1/workbooks-v2?page=2&pageSize=25"] = () => page([workbook({ id: "b", name: "Second page" })], 60);
+    show();
+    await screen.findByText("Page 1 of 3");
+    await click("Next");
+    expect(await screen.findByRole("link", { name: "Second page" })).toBeTruthy();
+  });
+
+  it("creates a workbook and opens it, sending the same key again after a failure", async () => {
+    let attempts = 0;
+    routes["POST /api/v1/workbooks-v2"] = () => {
+      if (++attempts === 1) throw new ApiError("Try again shortly.", 503);
+      return { data: workbook({ id: "new" }) };
+    };
+    show();
+    await screen.findByRole("link", { name: "Leads" });
+    await click("New workbook");
+    fireEvent.change(dialog().getByLabelText("Workbook name"), { target: { value: "  Accounts " } });
+    await click("Create workbook");
+    expect(dialog().getByRole("alert").textContent).toContain("Try again shortly.");
+    await click("Create workbook");
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/enrichment/workbooks-v2/new"));
+    const calls = sent("POST", "/api/v1/workbooks-v2");
+    expect(JSON.parse(calls[1]![1].body)).toEqual({ name: "Accounts" });
+    expect(calls[0]![1].headers["Idempotency-Key"]).toBe(calls[1]![1].headers["Idempotency-Key"]);
+  });
+
+  it("renames, duplicates with or without rows, and deletes", async () => {
+    routes[`PATCH /api/v1/workbooks-v2/${ID}`] = () => ({ data: workbook({ name: "Renamed" }) });
+    routes[`POST /api/v1/workbooks-v2/${ID}/duplicate`] = () => ({ data: workbook({ id: "copy", name: "Leads (copy)" }) });
+    routes[`DELETE /api/v1/workbooks-v2/${ID}`] = () => ({ data: { id: ID, restorableUntil: "2026-12-31T00:00:00Z" } });
+    show();
+    await screen.findByRole("link", { name: "Leads" });
+
+    await click("Rename Leads");
+    fireEvent.change(dialog().getByLabelText("Workbook name"), { target: { value: "Renamed" } });
+    await click("Rename", dialog());
+    expect(JSON.parse(sent("PATCH", `/api/v1/workbooks-v2/${ID}`)[0]![1].body)).toEqual({ name: "Renamed" });
+
+    await click("Duplicate Leads");
+    await click("Duplicate", dialog());
+    await click("Duplicate Leads");
+    fireEvent.click(dialog().getByRole("radio", { name: "Structure and rows" }));
+    await click("Duplicate", dialog());
+    expect(sent("POST", `/api/v1/workbooks-v2/${ID}/duplicate`).map(([, i]) => JSON.parse(i.body))).toEqual([{ includeRows: false }, { includeRows: true }]);
+
+    await click("Delete Leads");
+    expect(screen.getByRole("dialog").textContent).toContain("restored for 30 days");
+    expect(sent("DELETE", `/api/v1/workbooks-v2/${ID}`)).toHaveLength(0);
+    await click("Delete workbook");
+    await screen.findByText(/It can be restored from “Recently deleted”/);
+  });
+
+  it("restores a recently deleted workbook", async () => {
+    routes["GET /api/v1/workbooks-v2/deleted?page=1&pageSize=25"] = () => page([workbook({ deletedAt: "2026-11-20T00:00:00Z", restorableUntil: "2026-12-20T00:00:00Z" })]);
+    routes[`POST /api/v1/workbooks-v2/${ID}/restore`] = () => ({ data: workbook() });
+    show();
+    await screen.findByRole("link", { name: "Leads" });
+    await act(async () => void fireEvent.click(screen.getByRole("tab", { name: "Recently deleted" })));
+    expect(await screen.findByText(/can be restored until Dec/)).toBeTruthy();
+    await click("Restore Leads");
+    await waitFor(() => expect(screen.getByRole("link", { name: "Leads" }).getAttribute("href")).toBe(`/enrichment/workbooks-v2/${ID}`));
+  });
+
+  it("shows archived workbooks to look at only", async () => {
+    routes["GET /api/v1/workbooks"] = () => ({ data: [{ id: "old", name: "Old outreach", status: "active", fields: ["email"], updatedAt: "2026-10-01T00:00:00Z" }], total: 1 });
+    routes["GET /api/v1/workbooks/old/runs"] = () => ({ data: [{ id: "run", status: "partial", totalRows: 1, queuedAt: "2026-10-01T00:00:00Z" }], total: 1 });
+    routes["GET /api/v1/workbooks/old/columns"] = () => ({ data: [{ id: "k", key: "fit", label: "Fit" }], total: 1 });
+    routes["GET /api/v1/workbooks/old/runs/run/rows"] = () => ({ data: [{ prospectId: "p", fullName: "Ann", email: "ann@acme.com", columns: { fit: { status: "failed", value: null, error: "vendor-x refused" } } }], total: 1 });
+    show();
+    await screen.findByRole("link", { name: "Leads" });
+    await act(async () => void fireEvent.click(screen.getByRole("tab", { name: "Archived workbooks" })));
+    await screen.findByRole("button", { name: "Open Old outreach, read only" });
+    await click("Open Old outreach, read only");
+    expect(await screen.findByText("ann@acme.com")).toBeTruthy();
+    // A failure's own words may name an outside service.
+    expect(document.body.textContent).not.toContain("vendor-x");
+    expect(screen.getByText("Failed")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /run|resume|pause|activate|convert|delete|rename/i })).toBeNull();
+    expect(api.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
+
+  it("lets a viewer open workbooks and change nothing", async () => {
+    permissions = ["enrichment:read"];
+    show();
+    await screen.findByRole("link", { name: "Leads" });
+    expect(screen.queryByRole("button", { name: /new workbook|rename|duplicate|delete/i })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Recently deleted" })).toBeNull();
     expect(screen.getByText(RUN_ACCESS_MESSAGE)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Go to your workbooks" })).toBeTruthy();
   });
 
-  it("says nothing while permissions are unknown", () => {
-    mockPermissions.mockReturnValue([]);
-    render(<WorkbooksV2Page />);
-    expect(screen.queryByText(RUN_ACCESS_MESSAGE)).toBeNull();
-    expect(screen.queryByText(/^import:/)).toBeNull();
+  it("asks nothing while permissions are unknown", () => {
+    permissions = [];
+    show();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(api).not.toHaveBeenCalled();
   });
 
-  it("offers CSV import according to edit access", () => {
-    render(<WorkbooksV2Page />);
-    expect(screen.getByText("import: may edit")).toBeTruthy();
+  it("sends a notification's link on to its workbook, and ignores anything that isn't an id", async () => {
+    search = `workbook=${ID}&run=abc`;
+    show();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/enrichment/workbooks-v2/${ID}`));
     cleanup();
-    mockPermissions.mockReturnValue(["enrichment:read"]);
-    render(<WorkbooksV2Page />);
-    expect(screen.getByText("import: view only")).toBeTruthy();
+    router.replace.mockClear();
+    search = "workbook=../../settings";
+    show();
+    await screen.findByRole("link", { name: "Leads" });
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });

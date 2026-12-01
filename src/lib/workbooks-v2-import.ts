@@ -49,6 +49,9 @@ export interface WorkbookColumn {
   name: string;
   type: string;
   hidden?: boolean;
+  frozen?: boolean;
+  width?: number;
+  operation?: string | null;
   config: { dataType?: DataType } & Record<string, unknown>;
 }
 
