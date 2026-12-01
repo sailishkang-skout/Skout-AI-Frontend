@@ -153,7 +153,7 @@ describe("Add column", () => {
   });
 
   it("starts from a template, asks for its missing column, and tests on 3 rows without adding anything", async () => {
-    routes[`POST ${W}/ai-test`] = () => ({ data: { rows: [{ rowId: 9, status: "ok", output: "Makes pumps.", researched: true, sources: [] }], passedOver: {}, used: {}, remaining: {} } });
+    routes[`POST ${W}/ai-test`] = () => ({ data: { rows: [{ rowId: 9, status: "ok", output: "Makes pumps.", researched: true, sources: ["https://acme.com/about", "javascript:alert(1)"] }], passedOver: {}, used: {}, remaining: {} } });
     show();
     pick("AI column");
     await waitFor(() => expect(dialog().getByRole("option", { name: "Summarise company" })).toBeTruthy());
@@ -164,7 +164,9 @@ describe("Add column", () => {
     expect(problem()).toContain("Replace “[Company]”");
     fireEvent.change(prompt, { target: { value: "Describe «Website»" } });
     await act(async () => void fireEvent.click(dialog().getByRole("button", { name: "Test on 3 rows" })));
-    expect(await dialog().findByText("Makes pumps.")).toBeTruthy();
+    expect((await dialog().findByRole("list", { name: "Test answers" })).textContent).toContain("Makes pumps.");
+    expect(dialog().getByRole("link").getAttribute("href")).toBe("https://acme.com/about");
+    expect(dialog().getAllByRole("link")).toHaveLength(1);
     expect(added()).toEqual([]);
   });
 

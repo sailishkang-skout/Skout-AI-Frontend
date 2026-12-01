@@ -27,6 +27,24 @@ type Field = { name: string; type: "text" | "number" | "yes_no"; description?: s
 
 const FIELD_NAME = /^[a-zA-Z][a-zA-Z0-9_]{0,49}$/;
 
+/** Where a test answer came from, so nobody takes it for a checked fact. */
+function Source({ researched, sources }: { researched: boolean; sources: string[] }) {
+  // Only web addresses become links.
+  const links = sources.filter((s) => /^https?:\/\//i.test(s));
+  return (
+    <span className="block text-xs text-muted-foreground">
+      {researched && links.length ? "AI answer, using: " : researched ? "AI answer after looking on the web; no source was given." : "AI answer from this row’s values only; not checked against any source."}
+      {researched
+        ? links.map((link) => (
+            <a key={link} href={link} target="_blank" rel="noopener noreferrer" className="mr-2 break-all underline underline-offset-4">
+              {link}
+            </a>
+          ))
+        : null}
+    </span>
+  );
+}
+
 /**
  * An AI column: the prompt, what it answers with, and whether it may look on the web (WB2-060). The API renders the
  * prompt, asks the model and checks answers; nothing of that is done here.
@@ -160,6 +178,7 @@ export function AiForm() {
                   <li key={row.rowId} className="py-1">
                     <span className="font-medium">Test row {i + 1}: </span>
                     {row.status === "ok" ? cellText(row.output as Parameters<typeof cellText>[0]) : <span className="text-destructive">{row.error}</span>}
+                    {row.status === "ok" ? <Source researched={row.researched} sources={row.sources} /> : null}
                   </li>
                 ))}
               </ul>
