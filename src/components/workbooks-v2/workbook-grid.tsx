@@ -28,11 +28,13 @@ import {
   tooLargeToClear,
   type IncompatibleColumn,
   type PastePlan,
+  type RowSource,
 } from "@/lib/workbooks-v2-grid";
 import { useWorkbookImportApi, type DataType, type WorkbookColumn } from "@/lib/workbooks-v2-import";
 import { useWorkbookRowsApi, type PasteBody } from "@/lib/workbooks-v2-rows";
 import { AddColumnDialog, ChooseColumnDialog, ConfirmClearDialog, CreateColumnsDialog, type NewColumnSpec } from "./paste-dialogs";
 import type { CellView, Rect, SheetSelection } from "./sheet-types";
+import { SourceFilter } from "./source-filter";
 import { rowsKey, useRowCache, useRowWindow } from "./use-row-window";
 
 // Drawn on a canvas, so only ever in the browser.
@@ -42,6 +44,9 @@ const n = (value: number) => value.toLocaleString("en-US");
 /** Clearing more cells than this at once is confirmed first. */
 export const CONFIRM_CLEAR_ABOVE = 50;
 const newKey = () => crypto.randomUUID();
+/** Pasting and clearing blocks write to rows that sit next to each other, which filtered rows may not. */
+const FILTERED_NOTE = "Clear the source filter to paste or to clear several cells at once: rows it hides could be changed.";
+const NO_SOURCES: RowSource[] = [];
 
 interface Notice {
   workbookId: string;
@@ -64,7 +69,8 @@ function retryable(error: unknown): boolean {
 /**
  * The Workbooks V2 grid (WB2-022): rows fetched in windows, typing into cells and into the empty last row, and pasting
  * single values, lists and spreadsheet blocks. Changes are saved in order in the background, so the grid stays usable
- * while a large paste is on its way. Nothing here runs a column. Sorting, filtering, undo and column management beyond
+ * while a large paste is on its way. Rows can be filtered by where they came from (WB2-028); a filtered view edits one
+ * cell at a time and adds no rows. Nothing here runs a column. Sorting, other filters, undo and column management beyond
  * adding an input column belong to the full grid (WB2-071).
  */
 export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; name: string }; canEdit: boolean }) {
@@ -85,7 +91,11 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
   const workbookColumns: WorkbookColumn[] = useMemo(() => columnsQuery.data ?? [], [columnsQuery.data]);
   const columns = useMemo(() => gridColumns(workbookColumns), [workbookColumns]);
   const editable = columns.some((c) => c.editable);
-  const rows = useRowWindow(workbookId, visible);
+  // Tied to its workbook, so that opening another one never asks for its rows with this one's filter.
+  const [filter, setFilter] = useState<{ workbookId: string; sources: RowSource[] }>({ workbookId, sources: NO_SOURCES });
+  const sources = filter.workbookId === workbookId ? filter.sources : NO_SOURCES;
+  const filtered = sources.length > 0;
+  const rows = useRowWindow(workbookId, visible, sources);
   const { rowAt, fetchRow } = rows;
 
   // One queue per workbook, kept while another one is open so that its changes are still saved and reported.
@@ -118,7 +128,15 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
     setQuestion(null);
     setNotice(null);
     setVisible({ first: 0, last: 30 });
+    setFilter({ workbookId, sources: NO_SOURCES });
   }, [workbookId]);
+
+  const filterBy = (next: RowSource[]) => {
+    setSelection(null);
+    setNotice(null);
+    setVisible({ first: 0, last: 30 });
+    setFilter({ workbookId, sources: next });
+  };
 
   // Leaving the page would lose changes still on their way, whichever workbook they belong to.
   useEffect(() => {
@@ -130,10 +148,12 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
   }, []);
 
   const total = rows.total ?? 0;
-  const pending = saving.pendingRows;
+  /** Rows still being added show only in the unfiltered view, after all the others. */
+  const pending = useMemo(() => (filtered ? [] : saving.pendingRows), [filtered, saving.pendingRows]);
   /** Rows the grid holds, saved or not; the empty row comes after them. */
   const held = total + pending.length;
-  const gridRows = held + (canEdit && editable ? 1 : 0);
+  const canAdd = canEdit && editable && !filtered;
+  const gridRows = held + (canAdd ? 1 : 0);
 
   /** Edits to saved rows that have not been saved yet, by row id. */
   const unsavedEdits = useMemo(() => {
@@ -184,6 +204,7 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
       if (!canEdit || !column?.editable) return;
       const empty = text.trim() === "";
       if (row >= held) {
+        if (filtered) return;
         // Nothing typed, no row.
         if (!empty) queue.push({ kind: "add", key: newKey(), temp: newKey(), cells: { [column.id]: text } });
         return;
@@ -194,7 +215,7 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
       if (target === undefined) return;
       queue.push({ kind: "edit", key: newKey(), row: target, cells: { [column.id]: empty ? null : text } });
     },
-    [columns, canEdit, held, total, pending, cell, rowAt, queue]
+    [columns, canEdit, filtered, held, total, pending, cell, rowAt, queue]
   );
 
   /** Queues one paste. `start` is looked up now where the rows are saved, and when its turn comes where they are not. */
@@ -269,6 +290,7 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
     (text: string) => {
       if (!canEdit) return say("warning", "You can look at this workbook but not change it.");
       if (columnsQuery.data === undefined || rows.total === undefined) return say("warning", "The workbook is still loading. Paste again in a moment.");
+      if (filtered) return say("warning", FILTERED_NOTE);
       const block = parseClipboard(text);
       if (!block.length) return say("warning", "There was nothing to paste.");
       if (!editable) {
@@ -284,7 +306,7 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
       }
       submit(outcome.plan);
     },
-    [canEdit, columnsQuery.data, rows.total, editable, selection, columns, held, workbookId, say, submit]
+    [canEdit, columnsQuery.data, rows.total, filtered, editable, selection, columns, held, workbookId, say, submit]
   );
 
   // The paste event goes to whatever has focus; only one aimed at the grid is ours. A paste into the open cell editor,
@@ -305,6 +327,7 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
   const onClear = useCallback(
     (ranges: Rect[]) => {
       if (!canEdit) return;
+      if (filtered && ranges.some((r) => r.width * r.height > 1)) return say("warning", FILTERED_NOTE);
       const plans: PastePlan[] = [];
       for (const range of ranges) {
         if (range.width === 1 && range.height === 1) {
@@ -323,7 +346,7 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
       if (cells > CONFIRM_CLEAR_ABOVE) setQuestion({ kind: "clear", workbookId, cells, plans });
       else plans.forEach(submit);
     },
-    [canEdit, held, onEdit, columns, say, submit, workbookId]
+    [canEdit, filtered, held, onEdit, columns, say, submit, workbookId]
   );
 
   const loadCells = useCallback(
@@ -393,25 +416,32 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
           <div className="space-y-1">
             <h2 className="text-base font-semibold">Rows</h2>
             <p className="text-sm text-muted-foreground" data-testid="row-count">
-              {rows.total === undefined ? "Loading rows…" : `${n(total)} row${total === 1 ? "" : "s"}`}
+              {rows.total === undefined
+                ? "Loading rows…"
+                : filtered
+                  ? `${n(total)} of ${n(rows.all ?? total)} row${rows.all === 1 ? "" : "s"}`
+                  : `${n(total)} row${total === 1 ? "" : "s"}`}
               {pending.length ? ` · ${n(pending.length)} being added` : ""}
               {selection && selection.ranges.some((r) => r.width * r.height > 1) ? ` · ${n(selection.ranges.reduce((sum, r) => sum + r.width * r.height, 0))} cells selected` : ""}
             </p>
           </div>
-          {canEdit ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setAdding({ busy: false, error: null });
-                setQuestion({ kind: "add-column", workbookId });
-              }}
-            >
-              <Plus aria-hidden />
-              Add column
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <SourceFilter key={workbookId} chosen={sources} onChange={filterBy} />
+            {canEdit ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setAdding({ busy: false, error: null });
+                  setQuestion({ kind: "add-column", workbookId });
+                }}
+              >
+                <Plus aria-hidden />
+                Add column
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         {failure ? (
@@ -464,11 +494,18 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
             ) : (
               <p className="text-sm text-muted-foreground">This workbook has no columns yet.</p>
             )
+          ) : filtered && !total ? (
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <p>No rows match this source filter.</p>
+              <Button type="button" size="sm" variant="outline" onClick={() => filterBy(NO_SOURCES)}>
+                Clear filter
+              </Button>
+            </div>
           ) : !gridRows ? (
             <p className="text-sm text-muted-foreground">This workbook has no rows yet.</p>
           ) : (
             <GlideSheet
-              key={workbookId}
+              key={`${workbookId}|${sources.join(",")}`}
               columns={columns.map((c) => ({ id: c.id, title: c.name, width: c.width }))}
               rows={gridRows}
               cell={cell}
@@ -495,7 +532,8 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
             {chosenRow?.suppressed ? <span className="font-medium">{SUPPRESSED_NOTE}</span> : null}
           </p>
         ) : null}
-        {canEdit && editable ? (
+        {canEdit && filtered ? <p className="text-xs text-muted-foreground">Showing filtered rows. You can edit one cell at a time; clear the filter to add rows or paste.</p> : null}
+        {canAdd ? (
           <p className="text-xs text-muted-foreground">Type in the empty last row to add a row. To paste, select the first cell and press Ctrl+V (⌘V on a Mac).</p>
         ) : null}
       </CardContent>

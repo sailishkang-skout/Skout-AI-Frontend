@@ -7,6 +7,25 @@ export const MAX_PASTE_ROWS = 10_000;
 export const MAX_PASTE_CELLS = 100_000;
 export const MAX_COPY_ROWS = 10_000;
 export const SOURCE_COLUMN = "__source";
+
+/**
+ * The sources rows can be filtered by (WB2-028). The API also knows `salesforce` and `pipedrive`, which nothing imports
+ * from yet. "unknown": rows whose source is missing or not one the API writes.
+ */
+export const SOURCE_FILTERS = [
+  { value: "csv", label: "CSV" },
+  { value: "list", label: "List" },
+  { value: "smart_list", label: "Smart list" },
+  { value: "search", label: "Search" },
+  { value: "manual", label: "Added by hand" },
+  { value: "paste", label: "Pasted" },
+  { value: "hubspot", label: "HubSpot" },
+  { value: "apollo", label: "Apollo" },
+  { value: "google_sheets", label: "Google Sheets" },
+  { value: "webhook", label: "Webhook" },
+  { value: "unknown", label: "Unknown source" },
+] as const;
+export type RowSource = (typeof SOURCE_FILTERS)[number]["value"];
 export const FROM_SKOUT = "From your Skout data";
 export const SUPPRESSED = "Suppressed";
 export const SUPPRESSED_NOTE = "This person is on your suppression list or has opted out. Enrichment, AI and action columns skip this row.";
@@ -32,7 +51,7 @@ export function sourceLabel(source: WorkbookRow["source"]): string {
   if (source.type === "webhook") return "Webhook";
   if (source.type === "paste") return "Pasted";
   if (source.type === "manual") return "Added by hand";
-  return source.type;
+  return "Unknown source";
 }
 
 export function cellText(value: WorkbookCell["value"] | undefined): string {

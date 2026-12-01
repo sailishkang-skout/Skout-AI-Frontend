@@ -21,7 +21,7 @@ vi.mock("next/dynamic", () => ({
 }));
 vi.mock("@/lib/api-client", async (original) => ({ ...(await original<typeof import("@/lib/api-client")>()), useAuthReady: () => true }));
 
-const rowsApi = vi.hoisted(() => ({ window: vi.fn(), addRow: vi.fn(), editRow: vi.fn(), paste: vi.fn(), addColumn: vi.fn() }));
+const rowsApi = vi.hoisted(() => ({ window: vi.fn(), windowFrom: vi.fn(), addRow: vi.fn(), editRow: vi.fn(), paste: vi.fn(), addColumn: vi.fn() }));
 vi.mock("@/lib/workbooks-v2-rows", () => ({ useWorkbookRowsApi: () => rowsApi }));
 const listColumns = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/workbooks-v2-import", async (original) => ({ ...(await original<typeof import("@/lib/workbooks-v2-import")>()), useWorkbookImportApi: () => ({ columns: listColumns }) }));
@@ -95,6 +95,10 @@ describe("Workbook grid", () => {
       data: server.rows.slice(offset, offset + limit),
       window: { total: server.rows.length, hasMore: offset + limit < server.rows.length },
     }));
+    rowsApi.windowFrom.mockImplementation(async (_wb: string, sources: string[], offset: number, limit: number) => {
+      const matching = server.rows.filter((r) => sources.includes(r.source.type));
+      return { data: matching.slice(offset, offset + limit), window: { total: server.rows.length, matched: matching.length, hasMore: offset + limit < matching.length } };
+    });
     rowsApi.addRow.mockImplementation(async (_wb: string, cells: Record<string, string>) => {
       const made = row(server.nextId++, toCells(cells));
       server.rows = [...server.rows, made];
@@ -133,6 +137,84 @@ describe("Workbook grid", () => {
     expect([text(0, 0), text(1, 0), text(4, 0), text(4, 1)]).toEqual(["Ann", "ann@acme.com", "Added by hand", "Pasted"]);
     expect([0, 1, 2, 3, 4].map((c) => sheet.props.cell(c, 3).editable)).toEqual([true, true, true, false, false]);
     expect(sheet.props.cell(3, 0).editable).toBe(false);
+  });
+
+  // ── Filtering by source ────────────────────────────────────────────────────
+
+  const choose = async (label: string) => {
+    if (!screen.queryByRole("group", { name: "Show rows from" })) fireEvent.click(screen.getByRole("button", { name: /^Source/ }));
+    await act(async () => void fireEvent.click(screen.getByRole("checkbox", { name: label })));
+  };
+  const counted = (value: string) => waitFor(() => expect(screen.getByTestId("row-count").textContent).toBe(value));
+
+  it("shows only the rows from the chosen sources, counted, and every row again when cleared", async () => {
+    server.rows = [row(1, { n: cell("Ann") }), row(2, { n: cell("Bo") }, "paste"), row(3, { n: cell("Cy") }, "csv")];
+    show();
+    await ready();
+    expect(rowsApi.windowFrom).not.toHaveBeenCalled();
+    await choose("Pasted");
+    await counted("1 of 3 rows");
+    await ready();
+    expect(rowsApi.windowFrom).toHaveBeenLastCalledWith("wb-1", ["paste"], 0, 100);
+    expect([text(0, 0), text(4, 0), sheet.props.rows]).toEqual(["Bo", "Pasted", 1]);
+
+    await choose("CSV");
+    await counted("2 of 3 rows");
+    await ready();
+    // In the list's order, however they were chosen.
+    expect(rowsApi.windowFrom).toHaveBeenLastCalledWith("wb-1", ["csv", "paste"], 0, 100);
+    expect([text(0, 0), text(0, 1)]).toEqual(["Bo", "Cy"]);
+    expect(screen.getByRole("button", { name: "Source (2)" })).toBeTruthy();
+
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Clear" })));
+    await counted("3 rows");
+    await ready();
+    expect(sheet.props.rows).toBe(4);
+  });
+
+  it("edits one cell of a filtered row by its id, and adds, pastes and clears no blocks", async () => {
+    show();
+    await ready();
+    await choose("Pasted");
+    await counted("1 of 3 rows");
+    await ready();
+    await type(0, 0, "Bob");
+    await waitFor(() => expect(rowsApi.editRow).toHaveBeenCalledWith("wb-1", 2, { n: "Bob" }));
+    await type(0, 1, "New");
+    select(0, 0);
+    await paste("x\ny");
+    expect(screen.getByText(/Clear the source filter to paste/)).toBeTruthy();
+    await act(async () => sheet.props.onClear([{ x: 0, y: 0, width: 2, height: 1 }]));
+    expect(rowsApi.addRow).not.toHaveBeenCalled();
+    expect(rowsApi.paste).not.toHaveBeenCalled();
+  });
+
+  it("says when no row matches, and clears the filter from there", async () => {
+    show();
+    await ready();
+    await choose("Webhook");
+    await screen.findByText("No rows match this source filter.");
+    expect(screen.getByTestId("row-count").textContent).toBe("0 of 3 rows");
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Clear filter" })));
+    await counted("3 rows");
+  });
+
+  it("windows a large filtered result, and starts another workbook unfiltered", async () => {
+    server.rows = Array.from({ length: 1_000 }, (_, i) => row(i + 1, { n: cell(`p${i}`) }, i % 2 ? "csv" : "manual"));
+    const view = show();
+    await ready();
+    await choose("CSV");
+    await counted("500 of 1,000 rows");
+    await ready();
+    await act(async () => sheet.props.onVisibleRows(300, 330));
+    await waitFor(() => expect(rowsApi.windowFrom).toHaveBeenCalledWith("wb-1", ["csv"], 300, 100));
+    await waitFor(() => expect(text(0, 300)).toBe("p601"));
+    // Only the windows near what is on screen are asked for.
+    expect(rowsApi.windowFrom.mock.calls.map((c) => c[2]).sort((a, b) => a - b)).not.toContain(200);
+    rowsApi.windowFrom.mockClear();
+    view.another("wb-2");
+    await counted("1,000 rows");
+    expect(rowsApi.windowFrom).not.toHaveBeenCalled();
   });
 
   it("marks reused values and flagged ones, and says why on selection", async () => {
