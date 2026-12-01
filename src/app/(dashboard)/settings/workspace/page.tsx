@@ -8,13 +8,13 @@ import { DemoBanner } from "@/components/layout/demo-banner";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { PlanCard } from "@/components/settings/plan-card";
+import { CreditPackPicker } from "@/components/billing/credit-pack-picker";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { formatQueryError, useAuthReady, useApiFetchBlob } from "@/lib/api-client";
 import { useWorkspaceRole, isForbiddenError } from "@/lib/workspace-role";
-import { openRazorpayCheckout } from "@/lib/billing";
 import {
   WORKSPACE_CURRENT_QUERY_KEY,
   refreshCredits,
@@ -22,7 +22,6 @@ import {
 import { useWorkspaceApi } from "@/lib/workspace";
 
 const TRANSACTIONS_QUERY_KEY = ["credits", "transactions"] as const;
-const BILLING_CONFIG_KEY = ["billing", "config"] as const;
 const INVOICES_KEY = ["billing", "invoices"] as const;
 const TRANSACTIONS_PAGE_SIZE = 15;
 
@@ -36,9 +35,6 @@ export default function WorkspaceSettingsPage() {
   const [saved, setSaved] = useState(false);
   const [threshold, setThreshold] = useState("80");
   const [thresholdSaved, setThresholdSaved] = useState(false);
-  const [topUpMsg, setTopUpMsg] = useState<string | null>(null);
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [checkoutPackId, setCheckoutPackId] = useState<string | null>(null);
   const [txPage, setTxPage] = useState(1);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
@@ -59,11 +55,6 @@ export default function WorkspaceSettingsPage() {
   const txTotalPages = Math.max(1, Math.ceil(txTotal / TRANSACTIONS_PAGE_SIZE));
   const txRows = transactions.data?.data ?? [];
 
-  const billingConfig = useQuery({
-    queryKey: BILLING_CONFIG_KEY,
-    queryFn: async () => (await workspaceApi.getBillingConfig()).data,
-    enabled: authReady,
-  });
 
   const invoices = useQuery({
     queryKey: INVOICES_KEY,
@@ -115,44 +106,7 @@ export default function WorkspaceSettingsPage() {
     },
   });
 
-  const buyPack = useMutation({
-    mutationFn: async (packId: string) => {
-      setCheckoutError(null);
-      setTopUpMsg(null);
-      setCheckoutPackId(packId);
-      const res = await workspaceApi.createRazorpayOrder(packId);
-      await openRazorpayCheckout(res.data, {
-        onSuccess: (result) => {
-          void (async () => {
-            try {
-              await workspaceApi.verifyRazorpayPayment(result);
-              setTopUpMsg(`Payment confirmed — ${res.data.credits.toLocaleString()} credits added.`);
-            } catch {
-              // Verification failed client-side; the webhook is the backstop, so
-              // credits may still arrive shortly.
-              setTopUpMsg(
-                `Payment received — ${res.data.credits.toLocaleString()} credits will appear shortly.`
-              );
-            } finally {
-              refreshCredits(queryClient);
-              queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY });
-              queryClient.invalidateQueries({ queryKey: INVOICES_KEY });
-              setTxPage(1);
-            }
-          })();
-        },
-      });
-    },
-    onError: () => {
-      setCheckoutError(
-        "Couldn't start checkout. Razorpay may not be fully configured yet — please try again or contact support."
-      );
-    },
-    onSettled: () => setCheckoutPackId(null),
-  });
-
   const balance = ws?.balance;
-  const packs = billingConfig.data?.packs ?? [];
 
   return (
     <PageShell width="narrow">
@@ -280,53 +234,15 @@ export default function WorkspaceSettingsPage() {
           <p className="text-3xl font-semibold tabular-nums">
             {balance != null ? balance.toLocaleString() : workspace.isLoading ? "…" : "—"}
           </p>
-          {topUpMsg && <Alert variant="success">{topUpMsg}</Alert>}
-          {checkoutError && (
-            <Alert variant="error" dismissible>
-              {checkoutError}
-            </Alert>
-          )}
-
           <div className="space-y-3">
             <p className="text-sm font-medium">Buy credits</p>
-            {billingConfig.isLoading ? (
-              <p className="text-sm text-muted-foreground">Loading credit packs…</p>
-            ) : packs.length > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-3">
-                {packs.map((pack) => (
-                  <button
-                    key={pack.id}
-                    type="button"
-                    disabled={buyPack.isPending}
-                    onClick={() => buyPack.mutate(pack.id)}
-                    className="flex flex-col rounded-lg border border-border bg-card p-4 text-left transition-colors hover:border-primary/50 hover:bg-muted/30 disabled:opacity-60"
-                  >
-                    <span className="font-semibold">{pack.label}</span>
-                    <span className="mt-1 text-2xl font-bold tabular-nums">
-                      {pack.credits.toLocaleString()}
-                    </span>
-                    <span className="text-xs text-muted-foreground">credits</span>
-                    <span className="mt-3 text-sm font-medium">
-                      ₹{pack.amountInr.toLocaleString("en-IN")}
-                    </span>
-                    {checkoutPackId === pack.id && buyPack.isPending && (
-                      <span className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                        Opening checkout…
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Credit packs are unavailable right now. Please try again shortly.
-              </p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              Secure payments powered by Razorpay. Credits are added automatically once payment is
-              confirmed.
-            </p>
+            <CreditPackPicker
+              onPurchased={() => {
+                queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY });
+                queryClient.invalidateQueries({ queryKey: INVOICES_KEY });
+                setTxPage(1);
+              }}
+            />
           </div>
         </CardContent>
       </Card>

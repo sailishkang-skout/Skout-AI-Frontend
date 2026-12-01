@@ -61,6 +61,7 @@ import {
   CodeXml,
   Linkedin,
   Table2,
+  KeyRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useApiFetch, useAuthReady } from "@/lib/api-client";
@@ -319,6 +320,7 @@ export const settingsNav: NavGroup[] = [
       { href: "/settings/icp", label: "ICP Settings", icon: Target, tourId: "nav-icp-settings" },
       { href: "/settings/crm", label: "CRM sync", icon: Settings, tourId: "nav-crm" },
       { href: "/settings/integrations", label: "Integrations", icon: Zap, tourId: "nav-integrations" },
+      { href: "/settings/data-providers", label: "Data providers", icon: KeyRound, tourId: "nav-data-providers" },
       { href: "/settings/developers", label: "Developers", icon: CodeXml, tourId: "nav-developers" },
       { href: "/settings/regional-brief", label: "Regional Brief", icon: Globe, tourId: "nav-regional-brief" },
       { href: "/settings/numbers", label: "Phone numbers", icon: Hash, tourId: "nav-phone-numbers" },

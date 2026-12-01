@@ -24,6 +24,7 @@ import {
   type RotationGraceHours,
 } from "@/lib/developer-api";
 import { useWorkspaceMembers } from "@/lib/team";
+import { isStepUpCancelled } from "@/hooks/use-step-up";
 import { CreateKeyDialog } from "./create-key-dialog";
 import { NewKeyDialog } from "./new-key-dialog";
 
@@ -34,15 +35,16 @@ const STATUS_TONE: Record<ApiKeyStatus, "success" | "warning" | "muted" | "dange
   grace: "warning",
   expired: "muted",
   revoked: "danger",
+  suspended: "danger",
 };
-const STATUS_LABEL: Record<ApiKeyStatus, string> = { active: "Active", grace: "Grace period", expired: "Expired", revoked: "Revoked" };
+const STATUS_LABEL: Record<ApiKeyStatus, string> = { active: "Active", grace: "Grace period", expired: "Expired", revoked: "Revoked", suspended: "Suspended by Skout" };
 
 function formatDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : "Never";
 }
 
 function ExpiresIn({ k }: { k: ApiKeyView }) {
-  if (k.status === "revoked" || k.status === "expired") return <span className="text-muted-foreground">—</span>;
+  if (k.status === "revoked" || k.status === "expired" || k.status === "suspended") return <span className="text-muted-foreground">—</span>;
   const days = daysUntil(k.expires_at);
   const soon = days <= KEY_EXPIRY_WARNING_DAYS;
   return (
@@ -56,16 +58,17 @@ function ExpiresIn({ k }: { k: ApiKeyView }) {
  * PAPI-081 (UI-2): list, create, rotate and revoke API keys. Owners and admins only; the page
  * doesn't render this card for members, and the API refuses them too (403).
  *
- * `withStepUp` wraps the live-key create and rotate calls (PAPI-082); test keys never need it.
+ * Live keys: `requireStepUp` asks for the password before a live key is created or rotated
+ * (PAPI-082, D7); test keys never need it. Closing that prompt cancels quietly.
  */
 export function ApiKeysCard({
   addon,
   currentUserId,
-  withStepUp = (action) => action(),
+  requireStepUp = (action) => action(""),
 }: {
   addon: ApiAddonStatus;
   currentUserId?: string;
-  withStepUp?: <T>(action: (reauthToken?: string) => Promise<T>) => Promise<T>;
+  requireStepUp?: <T>(action: (reauthToken: string) => Promise<T>) => Promise<T>;
 }) {
   const api = useDeveloperApi();
   const qc = useQueryClient();
@@ -83,7 +86,7 @@ export function ApiKeysCard({
 
   const create = useMutation({
     mutationFn: (input: CreateApiKeyInput) =>
-      input.type === "live" ? withStepUp((token) => api.createKey(input, token)) : api.createKey(input),
+      input.type === "live" ? requireStepUp((token) => api.createKey(input, token)) : api.createKey(input),
     onSuccess: (res) => {
       setCreateOpen(false);
       setRevealed({ key: res.data.key, title: `API key created: ${res.data.name}` });
@@ -93,7 +96,7 @@ export function ApiKeysCard({
 
   const rotate = useMutation({
     mutationFn: ({ k, hours }: { k: ApiKeyView; hours: RotationGraceHours }) =>
-      k.type === "live" ? withStepUp((token) => api.rotateKey(k.id, hours, token)) : api.rotateKey(k.id, hours),
+      k.type === "live" ? requireStepUp((token) => api.rotateKey(k.id, hours, token)) : api.rotateKey(k.id, hours),
     onSuccess: (res) => {
       setRotating(null);
       setRevealed({ key: res.data.replacement.key, title: `New key for ${res.data.replacement.name}` });
@@ -177,6 +180,9 @@ export function ApiKeysCard({
                       <td className="py-2 pr-3 text-xs">{creatorName(k.created_by)}</td>
                       <td className="py-2 pr-3">
                         <Badge tone={STATUS_TONE[k.status]}>{STATUS_LABEL[k.status]}</Badge>
+                        {k.status === "suspended" && k.suspended_reason ? (
+                          <div className="mt-1 max-w-[14rem] text-xs text-muted-foreground">{k.suspended_reason}. Contact support to restore it.</div>
+                        ) : null}
                       </td>
                       <td className="py-2 text-right">
                         {usable ? (
@@ -207,7 +213,7 @@ export function ApiKeysCard({
         }}
         onSubmit={(input) => create.mutate(input)}
         submitting={create.isPending}
-        error={create.isError ? formatQueryError(create.error, "Could not create the key.") : null}
+        error={create.isError && !isStepUpCancelled(create.error) ? formatQueryError(create.error, "Could not create the key.") : null}
         canCreateLiveKeys={addon.canCreateLiveKeys}
         liveKeyBlock={addon.liveKeyBlock}
       />
@@ -226,7 +232,7 @@ export function ApiKeysCard({
               </option>
             ))}
           </Select>
-          {rotate.isError ? <Alert variant="error">{formatQueryError(rotate.error, "Could not rotate the key.")}</Alert> : null}
+          {rotate.isError && !isStepUpCancelled(rotate.error) ? <Alert variant="error">{formatQueryError(rotate.error, "Could not rotate the key.")}</Alert> : null}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setRotating(null)}>
               Cancel
