@@ -25,6 +25,17 @@ export interface WorkbookRowWindow {
   data: WorkbookRow[];
   /** `total`: every row of the workbook. `matched`: those a filter lets through. */
   window: { total: number; matched?: number; hasMore: boolean };
+  /** Where following changes made after this window starts from. */
+  cursor?: string;
+}
+
+/** What runs changed since a cursor (WB2-055). */
+export interface WorkbookChanges {
+  cursor: string;
+  /** What changed is not all here: read the rows again. */
+  resync: boolean;
+  cells: Array<{ rowId: number; columnId: string; cell: WorkbookCell | null }>;
+  runs: Array<{ id: string; columnId: string; status: string }>;
 }
 
 export interface PasteBody {
@@ -56,6 +67,9 @@ export function useWorkbookRowsApi() {
     /** A window of the rows from these sources only; the database does the filtering. */
     windowFrom: (workbookId: string, sources: string[], offset: number, limit: number) =>
       fetchApi<WorkbookRowWindow>(`${base(workbookId)}/rows/query`, { method: "POST", body: JSON.stringify({ offset, limit, filters: [{ type: "source", sources }] }) }),
+    /** Answers when there is news after `cursor`, or after `wait` seconds without any. */
+    changes: (workbookId: string, cursor: string, wait: number, signal?: AbortSignal) =>
+      fetchApi<{ data: WorkbookChanges }>(`${base(workbookId)}/changes?cursor=${encodeURIComponent(cursor)}&wait=${wait}`, { signal }),
     /** A row typed into the empty row. */
     addRow: (workbookId: string, cells: Record<string, string>, key: string) =>
       fetchApi<{ data: WorkbookRow; rowCount: number }>(`${base(workbookId)}/rows`, keyed(key, { cells })),

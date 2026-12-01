@@ -21,7 +21,7 @@ vi.mock("next/dynamic", () => ({
 }));
 vi.mock("@/lib/api-client", async (original) => ({ ...(await original<typeof import("@/lib/api-client")>()), useAuthReady: () => true }));
 
-const rowsApi = vi.hoisted(() => ({ window: vi.fn(), windowFrom: vi.fn(), addRow: vi.fn(), editRow: vi.fn(), paste: vi.fn(), addColumn: vi.fn() }));
+const rowsApi = vi.hoisted(() => ({ window: vi.fn(), windowFrom: vi.fn(), changes: vi.fn(), addRow: vi.fn(), editRow: vi.fn(), paste: vi.fn(), addColumn: vi.fn() }));
 vi.mock("@/lib/workbooks-v2-rows", () => ({ useWorkbookRowsApi: () => rowsApi }));
 const listColumns = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/workbooks-v2-import", async (original) => ({ ...(await original<typeof import("@/lib/workbooks-v2-import")>()), useWorkbookImportApi: () => ({ columns: listColumns }) }));
@@ -684,5 +684,19 @@ describe("Workbook grid", () => {
     await act(async () => creating.resolve());
     await waitFor(() => expect(rowsApi.editRow).toHaveBeenCalledWith("wb-1", 100, { e: "dee@x.com" }));
     expect(rowsApi.addRow.mock.calls[0]![0]).toBe("wb-1");
+  });
+
+  it("shows a cell a run changes without reloading", async () => {
+    server.rows = [row(1, { n: cell("Ada") })];
+    const answer = rowsApi.window.getMockImplementation()!;
+    rowsApi.window.mockImplementation(async (...args: unknown[]) => ({ ...(await answer(...args)), cursor: "c0" }));
+    rowsApi.changes
+      .mockResolvedValueOnce({ data: { cursor: "c1", resync: false, cells: [{ rowId: 1, columnId: "f", cell: cell("+14155550100") }], runs: [] } })
+      .mockImplementation(() => new Promise(() => {}));
+    show();
+    await ready();
+    await waitFor(() => expect(text(3, 0)).toBe("+14155550100"));
+    expect(rowsApi.window).toHaveBeenCalledTimes(1);
+    expect(rowsApi.changes).toHaveBeenCalledWith("wb-1", "c0", 25, expect.any(AbortSignal));
   });
 });

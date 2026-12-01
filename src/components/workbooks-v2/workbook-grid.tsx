@@ -35,6 +35,7 @@ import { useWorkbookRowsApi, type PasteBody } from "@/lib/workbooks-v2-rows";
 import { AddColumnDialog, ChooseColumnDialog, ConfirmClearDialog, CreateColumnsDialog, type NewColumnSpec } from "./paste-dialogs";
 import type { CellView, Rect, SheetSelection } from "./sheet-types";
 import { SourceFilter } from "./source-filter";
+import { useLiveCells } from "./use-live-cells";
 import { rowsKey, useRowCache, useRowWindow } from "./use-row-window";
 
 // Drawn on a canvas, so only ever in the browser.
@@ -96,6 +97,7 @@ export function WorkbookGrid({ workbook, canEdit }: { workbook: { id: string; na
   const sources = filter.workbookId === workbookId ? filter.sources : NO_SOURCES;
   const filtered = sources.length > 0;
   const rows = useRowWindow(workbookId, visible, sources);
+  useLiveCells(workbookId, rows.cursor);
   const { rowAt, fetchRow } = rows;
 
   // One queue per workbook, kept while another one is open so that its changes are still saved and reported.
