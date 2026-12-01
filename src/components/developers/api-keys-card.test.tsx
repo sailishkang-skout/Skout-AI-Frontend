@@ -99,6 +99,15 @@ describe("API keys card (PAPI-081)", () => {
     expect(within(old).queryByRole("button", { name: /Rotate/ })).toBeNull(); // no actions on a revoked key
   });
 
+  it("PAPI-092: a key Skout suspended shows why, and can't be rotated or revoked here", async () => {
+    api.listKeys.mockResolvedValue({ data: [key({ id: "s", name: "Paused", status: "suspended", suspended_reason: "Unusual traffic" })] });
+    renderCard();
+    const row = (await screen.findByText("Paused")).closest("tr")!;
+    expect(within(row).getByText("Suspended by Skout")).toBeTruthy();
+    expect(within(row).getByText(/Unusual traffic. Contact support/)).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: /Rotate|Revoke/ })).toBeNull();
+  });
+
   it("creates a key, shows the full key once with a copy button and warning, and removes it from the DOM when the dialog closes", async () => {
     api.createKey.mockResolvedValue({ data: { ...key({ name: "New" }), key: FULL_KEY }, notice: "" });
     const { qc } = renderCard();

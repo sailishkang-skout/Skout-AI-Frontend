@@ -35,15 +35,16 @@ const STATUS_TONE: Record<ApiKeyStatus, "success" | "warning" | "muted" | "dange
   grace: "warning",
   expired: "muted",
   revoked: "danger",
+  suspended: "danger",
 };
-const STATUS_LABEL: Record<ApiKeyStatus, string> = { active: "Active", grace: "Grace period", expired: "Expired", revoked: "Revoked" };
+const STATUS_LABEL: Record<ApiKeyStatus, string> = { active: "Active", grace: "Grace period", expired: "Expired", revoked: "Revoked", suspended: "Suspended by Skout" };
 
 function formatDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : "Never";
 }
 
 function ExpiresIn({ k }: { k: ApiKeyView }) {
-  if (k.status === "revoked" || k.status === "expired") return <span className="text-muted-foreground">—</span>;
+  if (k.status === "revoked" || k.status === "expired" || k.status === "suspended") return <span className="text-muted-foreground">—</span>;
   const days = daysUntil(k.expires_at);
   const soon = days <= KEY_EXPIRY_WARNING_DAYS;
   return (
@@ -179,6 +180,9 @@ export function ApiKeysCard({
                       <td className="py-2 pr-3 text-xs">{creatorName(k.created_by)}</td>
                       <td className="py-2 pr-3">
                         <Badge tone={STATUS_TONE[k.status]}>{STATUS_LABEL[k.status]}</Badge>
+                        {k.status === "suspended" && k.suspended_reason ? (
+                          <div className="mt-1 max-w-[14rem] text-xs text-muted-foreground">{k.suspended_reason}. Contact support to restore it.</div>
+                        ) : null}
                       </td>
                       <td className="py-2 text-right">
                         {usable ? (

@@ -75,7 +75,8 @@ export const ROTATION_GRACE_HOURS = [
 ] as const;
 export type RotationGraceHours = (typeof ROTATION_GRACE_HOURS)[number]["hours"];
 
-export type ApiKeyStatus = "active" | "grace" | "expired" | "revoked";
+/** `suspended`: Skout suspended the key (requests get key_suspended); only Skout can lift it. */
+export type ApiKeyStatus = "active" | "grace" | "expired" | "revoked" | "suspended";
 
 /** One key as GET /api/v1/developer/keys lists it. Never contains the full key. */
 export interface ApiKeyView {
@@ -97,6 +98,8 @@ export interface ApiKeyView {
   revoked_at: string | null;
   revoke_reason: string | null;
   replaced_by: string | null;
+  suspended_at?: string | null;
+  suspended_reason?: string | null;
 }
 
 /** Create and rotate responses carry the full key exactly once. */
