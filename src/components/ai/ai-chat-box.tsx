@@ -14,7 +14,9 @@ import {
   type ChatContext,
   type ChatExportArtifact,
   type ChatMode,
+  type ToolActionPreview,
 } from "@/lib/ai-chat";
+import { ToolActionPreviewPanel } from "@/components/vision/tool-action-preview-panel";
 import { createClientLogger } from "@/lib/logger";
 
 const log = createClientLogger("ai-chat");
@@ -29,6 +31,10 @@ interface ChatTurn {
   segregated?: boolean;
   exports?: ChatExportArtifact[];
   failed?: boolean;
+  /** A Copilot action waiting for the person to confirm it. */
+  toolPreview?: ToolActionPreview | null;
+  toolPreviewDone?: boolean;
+  toolPreviewMessage?: string;
 }
 
 interface AiChatBoxProps {
@@ -258,6 +264,36 @@ export function AiChatBox({
     },
   });
 
+  // Only the person can confirm a previewed action; the server runs exactly what was previewed.
+  const confirmTool = useMutation({
+    mutationFn: (preview: ToolActionPreview) => {
+      if (!preview.previewId) throw new Error("This preview can no longer be confirmed. Ask again.");
+      return api.executeTool(preview.previewId);
+    },
+    onSuccess: (res, preview) => {
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.toolPreview?.previewId === preview.previewId
+            ? { ...t, toolPreviewDone: true, toolPreviewMessage: res.applied ? "Done." : "Action completed.", sequenceId: res.sequenceId ?? t.sequenceId }
+            : t
+        )
+      );
+      if (res.sequenceId) {
+        onSequenceCreated?.(res.sequenceId);
+        router.push(`/sequences/${res.sequenceId}`);
+      }
+    },
+    onError: (err, preview) => {
+      log.error("ai tool confirm failed", err, { toolName: preview.toolName });
+      const message = err instanceof Error && err.message ? err.message : "Could not run this action.";
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.toolPreview?.previewId === preview.previewId ? { ...t, toolPreviewDone: true, toolPreviewMessage: message } : t
+        )
+      );
+    },
+  });
+
   const send = useMutation({
     mutationFn: (history: ChatTurn[]) =>
       api.chat({
@@ -286,6 +322,7 @@ export function AiChatBox({
           draftId: res.draftId,
           segregated: res.segregated,
           exports: res.exports,
+          toolPreview: res.toolPreview ?? null,
         },
       ]);
       // Auto mode: apply immediately (AI content is marked as applied, not staged).
@@ -490,6 +527,15 @@ export function AiChatBox({
                 {t.exports && t.exports.length > 0 && (
                   <ExportLinks exports={t.exports} onDownload={(a) => api.downloadExport(a)} />
                 )}
+                {t.toolPreview && !t.toolPreviewDone && (
+                  <ToolActionPreviewPanel
+                    preview={t.toolPreview}
+                    compact
+                    confirming={confirmTool.isPending}
+                    onConfirm={t.toolPreview.previewId ? () => confirmTool.mutate(t.toolPreview!) : undefined}
+                  />
+                )}
+                {t.toolPreviewMessage && <p className="mt-1 text-[11px] text-muted-foreground">{t.toolPreviewMessage}</p>}
                 {t.failed && i === turns.length - 1 && (
                   <Button
                     type="button"

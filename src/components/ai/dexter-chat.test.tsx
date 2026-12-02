@@ -123,6 +123,7 @@ describe("DexterChat — §8.13 SP-13 tool response rendering", () => {
       creditCost: 25,
       externalSideEffects: [],
       args: { workbookId: "wb-1", listId: "l-1", mode: "sample" },
+      previewId: "11111111-1111-4111-8111-111111111111",
     };
     mockChat.mockResolvedValue({
       reply: "Ready to start the enrichment run.",
@@ -149,6 +150,8 @@ describe("DexterChat — §8.13 SP-13 tool response rendering", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm and run" }));
 
     await waitFor(() => screen.getByText("Enrichment run started — processing 25 row(s)."));
+    // R2: Confirm sends only the server-issued preview id, never the arguments.
+    expect(mockExecuteTool).toHaveBeenCalledWith("11111111-1111-4111-8111-111111111111");
     expect(screen.getByRole("button", { name: /Open Enrichment Run/ })).toBeTruthy();
   });
 
@@ -224,6 +227,7 @@ describe("DexterChat — §8.13 SP-13 tool response rendering", () => {
       creditCost: 0,
       externalSideEffects: [],
       args: { prospectId: "p-1", prompt: "follow up" },
+      previewId: "22222222-2222-4222-8222-222222222222",
     };
     mockChat.mockResolvedValue({
       reply: "I'll draft that for review.",

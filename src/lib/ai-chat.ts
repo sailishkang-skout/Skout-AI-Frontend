@@ -114,6 +114,8 @@ export interface ToolActionPreview {
   creditCost: number;
   externalSideEffects: string[];
   args: Record<string, unknown>;
+  /** Server-issued id; the only thing Confirm sends. Absent when the preview cannot be confirmed. */
+  previewId?: string;
 }
 
 export type ChatMode = "auto" | "ask";
@@ -191,12 +193,13 @@ export function useAiChatApi() {
         signal,
       }),
 
-    executeTool: (toolName: string, args: Record<string, unknown>) =>
+    /** Confirms a previewed action. The server runs the arguments it stored with the preview. */
+    executeTool: (previewId: string) =>
       fetchApi<{ result: Record<string, unknown>; sequenceId?: string; applied: boolean }>(
         "/api/v1/ai/execute-tool",
         {
           method: "POST",
-          body: JSON.stringify({ toolName, args }),
+          body: JSON.stringify({ previewId }),
         }
       ),
 
