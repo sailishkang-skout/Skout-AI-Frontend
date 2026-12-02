@@ -46,6 +46,9 @@ vi.mock("@/lib/workbook-columns", () => ({
 }));
 
 const mockListLists = vi.fn();
+const mockPermissions = vi.fn(() => ({ canEdit: true, canRun: true, known: true }));
+vi.mock("@/lib/workbook-permissions", () => ({ useWorkbookPermissions: () => mockPermissions() }));
+
 vi.mock("@/lib/enrichment", () => ({
   useEnrichmentApi: () => ({ listLists: mockListLists }),
 }));
@@ -329,5 +332,36 @@ describe("WorkbooksPage once Workbooks V2 is on", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: /^runs$/i }))[1]!);
     await screen.findByRole("button", { name: /view grid/i });
     expect(screen.queryByRole("button", { name: /^run$|resume|rerun|allow full runs/i })).toBeNull();
+  });
+});
+
+describe("WorkbooksPage — runs without the run permission (WB2-112)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSearchParams.mockReturnValue(new URLSearchParams());
+    mockList.mockResolvedValue({ data: [ACTIVE_WORKBOOK], total: 1 });
+    mockListRuns.mockResolvedValue({ data: [{ ...RUN, status: "paused", failedRows: 1 }, { ...RUN, id: "run-2", status: "partial", failedRows: 1 }], total: 2 });
+  });
+  afterEach(() => cleanup());
+
+  const openRuns = async () => {
+    renderPage();
+    await screen.findByText("Test Workbook");
+    fireEvent.click(screen.getByRole("button", { name: /^runs$/i }));
+    await screen.findAllByRole("button", { name: /view grid/i });
+  };
+  const spending = () => [/^run$/i, /resume/i, /rerun \d+ failed/i].flatMap((name) => screen.queryAllByRole("button", { name }));
+
+  it("offers starting, resuming and re-running to someone who may run", async () => {
+    mockPermissions.mockReturnValue({ canEdit: true, canRun: true, known: true });
+    await openRuns();
+    expect(spending().length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("shows the runs and says why, offering none of those, to someone who may not", async () => {
+    mockPermissions.mockReturnValue({ canEdit: true, canRun: false, known: true });
+    await openRuns();
+    expect(spending()).toEqual([]);
+    screen.getByText(/needs permission to run enrichment/);
   });
 });
