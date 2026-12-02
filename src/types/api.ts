@@ -199,6 +199,8 @@ export interface SearchProspectsResponse {
   cached: boolean;
   creditsUsed?: number;
   filters?: ProspectSearchFilters;
+  /** The typed text was fully turned into `filters` and was not also searched as free text. */
+  queryConsumed?: boolean;
 }
 
 export interface ProspectList {
