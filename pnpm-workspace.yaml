@@ -10,3 +10,13 @@ allowBuilds:
 
 patchedDependencies:
   '@glideapps/glide-data-grid@6.0.3': patches/@glideapps__glide-data-grid@6.0.3.patch
+# Patched releases for dependency advisories (WB2-112).
+overrides:
+  "brace-expansion@2": "^2.1.6"
+  "brace-expansion@5": "^5.0.11"
+  "fast-uri@3": "^3.1.7"
+  "nanoid@3": "^3.3.18"
+  "postcss@8": "^8.5.18"
+  "browserslist@4": "^4.28.7"
+  "source-map-js@1": "^1.2.2"
+  "prosemirror-view@1": "^1.42.3"
