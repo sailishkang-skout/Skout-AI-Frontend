@@ -26,11 +26,21 @@ interface EnrichmentConfig {
   condition?: Condition;
 }
 
-/** An enrichment column's settings (WB2-075), saved through the columns API, which checks every one of them. */
+/** The kinds of column whose settings open here: all of them can have an "Only run if" condition (PRD WF-7, D8). */
+export const hasSettings = (column: Pick<WorkbookColumn, "type">) => column.type === "enrichment" || column.type === "ai" || column.type === "action";
+
+/**
+ * A column's settings (WB2-075), saved through the columns API, which checks every one of them. An enrichment column has
+ * its inputs, sources and limits as well as its condition; an AI or action column has its condition.
+ */
 export function ColumnSettingsPanel({ workbookId, column, columns, canEdit, onClose }: { workbookId: string; column: WorkbookColumn; columns: WorkbookColumn[]; canEdit: boolean; onClose: () => void }) {
   return (
     <Sheet open onClose={onClose} title={`Settings: ${column.name}`}>
-      <SettingsForm key={column.id} workbookId={workbookId} column={column} columns={columns} canEdit={canEdit} onClose={onClose} />
+      {column.type === "ai" || column.type === "action" ? (
+        <ConditionForm key={column.id} workbookId={workbookId} column={column} columns={columns} canEdit={canEdit} onClose={onClose} />
+      ) : (
+        <SettingsForm key={column.id} workbookId={workbookId} column={column} columns={columns} canEdit={canEdit} onClose={onClose} />
+      )}
     </Sheet>
   );
 }
@@ -218,5 +228,65 @@ function SettingsForm({ workbookId, column, columns, canEdit, onClose }: { workb
         {canEdit ? <p className="text-xs text-muted-foreground">Saving runs nothing.</p> : null}
       </form>
     </ColumnFormContext.Provider>
+  );
+}
+
+/** "Only run if" for an AI or action column. Saving changes the condition and nothing else about the column. */
+function ConditionForm({ workbookId, column, columns, canEdit, onClose }: { workbookId: string; column: WorkbookColumn; columns: WorkbookColumn[]; canEdit: boolean; onClose: () => void }) {
+  const config = column.config as { condition?: Condition } & Record<string, unknown>;
+  const api = useWorkbooksV2Api();
+  const client = useQueryClient();
+  // A column can't read itself.
+  const options = useMemo(() => refOptions(columns).filter((o) => o.columnId !== column.id), [columns, column.id]);
+  const [condition, setCondition] = useState(() => conditionDraft(config.condition));
+  const [busy, setBusy] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
+  const built = toCondition(condition, options, (ref: ColumnRef) => refKind(columns.find((c) => c.id === ref.columnId), ref.field));
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy || !canEdit) return;
+    if ("problem" in built) return setProblems([built.problem]);
+    const { condition: _old, ...kept } = config;
+    setBusy(true);
+    setProblems([]);
+    try {
+      const answer = await api.updateColumn(workbookId, column.id, { config: { ...kept, ...(built.condition ? { condition: built.condition } : {}) } });
+      client.setQueryData(columnsKey(workbookId), answer.columns);
+      onClose();
+    } catch (error) {
+      setProblems(refusalReasons(error, "The settings could not be saved."));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="space-y-6 text-sm" onSubmit={save} noValidate aria-label="Column settings">
+      {canEdit ? null : <Alert>You can look at these settings. Changing them needs permission to edit workbooks.</Alert>}
+      <fieldset disabled={!canEdit} className="space-y-2">
+        <ConditionBuilder draft={condition} options={options} onChange={setCondition} />
+        <p data-testid="condition-summary" className="rounded-md bg-muted px-3 py-2">
+          {"problem" in built ? built.problem : describeCondition(built.condition, options)}
+        </p>
+      </fieldset>
+      {problems.length ? (
+        <Alert variant="error">
+          {problems.map((problem) => (
+            <p key={problem}>{problem}</p>
+          ))}
+        </Alert>
+      ) : null}
+      <div className="flex gap-2">
+        {canEdit ? (
+          <Button type="submit" disabled={busy}>
+            {busy ? "Saving…" : "Save settings"}
+          </Button>
+        ) : null}
+        <Button type="button" variant="ghost" onClick={onClose}>
+          {canEdit ? "Cancel" : "Close"}
+        </Button>
+      </div>
+      {canEdit ? <p className="text-xs text-muted-foreground">Saving runs nothing.</p> : null}
+    </form>
   );
 }
