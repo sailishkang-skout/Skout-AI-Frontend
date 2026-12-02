@@ -19,6 +19,7 @@ import { useEnrichmentApi, syncCreditsAfterEnrich, upsertJobFromEnrichResponse }
 import { useIcpApi, useRedirectToIcpSetup } from "@/lib/icp";
 import { EMPTY_FILTER_DRAFT, type FilterDraft } from "@/lib/search-constants";
 import { buildApiFilters } from "@/lib/build-api-filters";
+import { mergeServerFilters } from "@/lib/search-sync";
 import { clearFilterField, type SearchChip } from "@/lib/search-summary";
 import { isIcpConfigured } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
@@ -69,6 +70,8 @@ export default function ProspectSearchPage() {
   // Filters the server inferred from the free-text query and mirrored into the filters. They are
   // part of the search that already ran, so they must not count as unapplied edits.
   const [syncedFilters, setSyncedFilters] = useState<string | null>(null);
+  // The submitted text the API fully turned into filters; it no longer counts as pending text.
+  const [consumedQuery, setConsumedQuery] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [enriched, setEnriched] = useState<Record<string, RevealState | undefined>>({});
   const [page, setPage] = useState(1);
@@ -99,6 +102,7 @@ export default function ProspectSearchPage() {
     setSearched(true);
     setSubmitted({ query: nextQuery.trim(), filters: nextFilters });
     setSyncedFilters(null);
+    setConsumedQuery(null);
     setPage(1);
   };
   const submitSearch = () => runSearch(query, draftFilters);
@@ -107,6 +111,7 @@ export default function ProspectSearchPage() {
     setDraftFilters(EMPTY_FILTER_DRAFT);
     setSubmitted({ query: "", filters: EMPTY_FILTER_DRAFT });
     setSyncedFilters(null);
+    setConsumedQuery(null);
     setPage(1);
     setSearched(false);
   };
@@ -122,7 +127,7 @@ export default function ProspectSearchPage() {
     runSearch(query, next);
   };
   const isDirty =
-    query.trim() !== submitted.query ||
+    query.trim() !== (consumedQuery === submitted.query ? "" : submitted.query) ||
     JSON.stringify(draftFilters) !== (syncedFilters ?? JSON.stringify(submitted.filters));
 
   const sections = buildFilterSections(draftFilters, setDraftFilters);
@@ -204,43 +209,29 @@ export default function ProspectSearchPage() {
     staleTime: 5 * 60_000,
   });
 
-  // Mirror filters the server inferred from free text back into the filters (display only: the
-  // search that produced them already ran, so this must not trigger another one).
+  // Mirror the filters the search ran with (including any the API read from typed text) back into
+  // the filters (display only: the search that produced them already ran, so this must not run
+  // another one).
   useEffect(() => {
     const parsed = search.data?.filters;
     if (!parsed) return;
-
-    const next = { ...draftFilters };
-    let changed = false;
-
-    for (const [key, val] of Object.entries(parsed)) {
-      if (val == null) continue;
-
-      const frontendKey = key === "employeeBuckets" ? "companySizes" : (key as keyof FilterDraft);
-      if (!(frontendKey in EMPTY_FILTER_DRAFT)) continue;
-
-      const defaultValue = EMPTY_FILTER_DRAFT[frontendKey];
-      if (Array.isArray(defaultValue) && Array.isArray(val)) {
-        const currArr = next[frontendKey] as string[];
-        if (val.length !== currArr.length || !val.every((item) => currArr.includes(item))) {
-          (next[frontendKey] as string[]) = [...val];
-          changed = true;
-        }
-      } else {
-        const normalized = typeof defaultValue === "boolean" ? Boolean(val) : String(val);
-        if (next[frontendKey] !== normalized) {
-          (next as any)[frontendKey] = normalized;
-          changed = true;
-        }
-      }
-    }
-
-    if (changed) {
+    const next = mergeServerFilters(draftFilters, parsed as Record<string, unknown>);
+    if (next) {
       setDraftFilters(next);
       setSyncedFilters(JSON.stringify(next));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search.data?.filters]);
+
+  // When the API turned the whole sentence into filters, the tokens now say everything it said, so
+  // the box is cleared. Keeping the text would read it again on the next search and bring back a
+  // token the user had just removed.
+  useEffect(() => {
+    if (!search.data?.queryConsumed || !submitted.query) return;
+    setQuery((q) => (q.trim() === submitted.query ? "" : q));
+    setConsumedQuery(submitted.query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.data]);
 
   const lists = useQuery({
     queryKey: ["lists"],
