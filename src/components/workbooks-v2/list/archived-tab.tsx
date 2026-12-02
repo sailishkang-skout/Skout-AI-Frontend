@@ -5,12 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { LIST_PAGE_SIZE, when } from "@/lib/workbooks-v2";
 import { WORKBOOKS_QUERY_KEY, useWorkbooksApi, workbookRunsQueryKey } from "@/lib/workbooks";
 import { useWorkbookColumnsApi, workbookColumnsQueryKey, workbookRunRowsQueryKey } from "@/lib/workbook-columns";
 import type { EnrichmentWorkbook, WorkbookRun } from "@/types/api";
 import { Pager } from "./pager";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const FIELDS = [
   { key: "fullName", label: "Name" },
@@ -40,7 +41,7 @@ export function ArchivedTab() {
       <Alert>These workbooks were made before Workbooks V2. You can look at them here; nothing is changed or run. Converting one to V2 isn’t available yet.</Alert>
       {list.isError ? (
         <Alert variant="error" onRetry={() => void list.refetch()}>
-          {formatQueryError(list.error, "Archived workbooks could not be loaded.")}
+          {explainError(list.error, "Archived workbooks could not be loaded.")}
         </Alert>
       ) : null}
       {!items ? (
@@ -91,7 +92,7 @@ function ArchivedWorkbook({ workbook, onBack }: { workbook: EnrichmentWorkbook; 
       </div>
       {runs.isError ? (
         <Alert variant="error" onRetry={() => void runs.refetch()}>
-          {formatQueryError(runs.error, "This workbook’s past runs could not be loaded.")}
+          {explainError(runs.error, "This workbook’s past runs could not be loaded.")}
         </Alert>
       ) : !runs.data ? (
         <p role="status" className="text-muted-foreground">
@@ -134,7 +135,7 @@ function ArchivedRows({ workbookId, run }: { workbookId: string; run: WorkbookRu
           void columns.refetch();
         }}
       >
-        {formatQueryError(error, "The results could not be loaded.")}
+        {explainError(error, "The results could not be loaded.")}
       </Alert>
     );
   }

@@ -1,4 +1,5 @@
-import { ApiError, formatQueryError, useApiFetch, useApiFetchBlob } from "./api-client";
+import { ApiError, useApiFetch, useApiFetchBlob } from "./api-client";
+import { explainError, needsMessage } from "./workbooks-v2-errors";
 
 /**
  * CSV import for Workbooks V2 (WB2-020). The API checks everything; the checks here only let a person fix a problem
@@ -133,15 +134,15 @@ export function refusalReasons(error: unknown, fallback: string): string[] {
   if (error instanceof ApiError) {
     const details = (error.body as { details?: { errors?: Array<{ message?: string }> } } | undefined)?.details;
     const listed = details?.errors?.flatMap((e) => (e.message ? [e.message] : []));
-    if (listed?.length) return Array.from(new Set(listed));
+    if (listed?.length) return [...Array.from(new Set(listed.map(needsMessage))), "Fix this, then try again."];
   }
-  return [formatQueryError(error, fallback)];
+  return [explainError(error, fallback)];
 }
 
 /** Why a chosen file cannot be uploaded, or null. */
 export function fileProblem(file: { name: string; size: number }): string | null {
   if (!/\.csv$/i.test(file.name)) return "Only CSV files can be imported. Choose a file ending in .csv.";
-  if (file.size === 0) return "This file is empty.";
+  if (file.size === 0) return "This file is empty. Choose a CSV file with a line of column names and at least one row.";
   if (file.size > IMPORT_MAX_BYTES) return "This file is larger than 50 MB. Split it into smaller files.";
   return null;
 }

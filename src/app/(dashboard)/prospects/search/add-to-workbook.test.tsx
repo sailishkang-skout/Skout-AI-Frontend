@@ -91,7 +91,7 @@ describe("Search — Add to workbook", () => {
     await show();
     pick(2);
     await addTo(/Leads/);
-    expect(await screen.findByText("This workbook already holds its limit of 100,000 rows.")).toBeTruthy();
+    expect(await screen.findByText(/This workbook already holds its limit of 100,000 rows\. Delete rows you don’t need/)).toBeTruthy();
     expect(screen.getByTestId("selection-dock")).toBeTruthy();
     expect((screen.getByLabelText("Select Person 2") as HTMLInputElement).checked).toBe(true);
   });

@@ -48,7 +48,7 @@ describe("Column settings", () => {
 
   it("says what is missing, suggests mappings by name, keeps the person's own choices, and saves ids", async () => {
     await show();
-    expect(screen.getAllByRole("alert")[0]!.textContent).toBe("Needs: a LinkedIn URL, or a name and a company domain.");
+    expect(screen.getAllByRole("alert")[0]!.textContent).toBe("Needs a LinkedIn URL, or a name and a company domain — add the missing column or map an existing one in column settings.");
     await click("Save settings");
     expect(saved()).toBeUndefined();
     choose("First name", LAST);

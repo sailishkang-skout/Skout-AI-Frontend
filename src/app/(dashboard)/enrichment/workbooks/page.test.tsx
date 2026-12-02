@@ -145,7 +145,7 @@ describe("WorkbooksPage — flexible columns (ADI-12)", () => {
     renderPage();
     await screen.findByText("Test Workbook");
 
-    fireEvent.click(screen.getByRole("button", { name: /columns/i }));
+    fireEvent.click(screen.getByRole("button", { name: /column settings/i }));
 
     await waitFor(() => expect(mockColumnsList).toHaveBeenCalledWith("wb-1"));
     await screen.findByText("Summary");
@@ -156,18 +156,18 @@ describe("WorkbooksPage — flexible columns (ADI-12)", () => {
     mockColumnsCreate.mockResolvedValue({ ...COLUMN, id: "col-2", key: "new_col" });
     renderPage();
     await screen.findByText("Test Workbook");
-    fireEvent.click(screen.getByRole("button", { name: /columns/i }));
+    fireEvent.click(screen.getByRole("button", { name: /column settings/i }));
     await screen.findByText("Summary");
 
     fireEvent.click(screen.getByRole("button", { name: /add column/i }));
-    await screen.findByText(/add flexible column/i);
+    await screen.findByRole("heading", { name: "Add column" });
     fireEvent.change(screen.getByLabelText(/key/i), { target: { value: "New Col" } });
     fireEvent.change(screen.getByLabelText(/label/i), { target: { value: "New Column" } });
     fireEvent.change(screen.getByLabelText(/template/i), { target: { value: "{{company}} v2" } });
 
     // The trigger button and the dialog's submit button share the exact label "Add Column" —
     // the submit button is the one rendered last (dialogs portal-append to document.body in order).
-    const addColumnButtons = screen.getAllByRole("button", { name: "Add Column" });
+    const addColumnButtons = screen.getAllByRole("button", { name: "Add column" });
     fireEvent.click(addColumnButtons[addColumnButtons.length - 1]!);
 
     await waitFor(() =>
@@ -184,7 +184,7 @@ describe("WorkbooksPage — flexible columns (ADI-12)", () => {
     mockColumnsRemove.mockResolvedValue(undefined);
     renderPage();
     await screen.findByText("Test Workbook");
-    fireEvent.click(screen.getByRole("button", { name: /columns/i }));
+    fireEvent.click(screen.getByRole("button", { name: /column settings/i }));
     await screen.findByText("Summary");
 
     const deleteButtons = screen.getAllByRole("button", { name: "" });
@@ -198,7 +198,7 @@ describe("WorkbooksPage — flexible columns (ADI-12)", () => {
     renderPage();
     await screen.findByText("Test Workbook");
 
-    fireEvent.click(screen.getByRole("button", { name: /execution runs/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^runs$/i }));
     await screen.findByText(/sample/i);
 
     const viewGridButton = await screen.findByRole("button", { name: /view grid/i });
@@ -215,7 +215,7 @@ describe("WorkbooksPage — flexible columns (ADI-12)", () => {
     renderPage();
     await screen.findByText("Test Workbook");
 
-    fireEvent.click(screen.getByRole("button", { name: /execution runs/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^runs$/i }));
     await screen.findByText(/sample/i);
 
     expect(screen.queryByRole("button", { name: /view grid/i })).toBeNull();
@@ -236,8 +236,8 @@ describe("WorkbooksPage — activation results list (ADI-13)", () => {
     renderPage();
     await screen.findByText("Test Workbook");
 
-    fireEvent.click(screen.getByRole("button", { name: /execution runs/i }));
-    await screen.findByText(/draft mode/i);
+    fireEvent.click(screen.getByRole("button", { name: /^runs$/i }));
+    await screen.findByText(/this workbook is a draft/i);
 
     expect(screen.queryByRole("link", { name: /view results list/i })).toBeNull();
   });
@@ -247,7 +247,7 @@ describe("WorkbooksPage — activation results list (ADI-13)", () => {
     renderPage();
     await screen.findByText("Test Workbook");
 
-    fireEvent.click(screen.getByRole("button", { name: /execution runs/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^runs$/i }));
 
     const link = await screen.findByRole("link", { name: /view results list/i });
     expect(link.getAttribute("href")).toBe("/lists/list-1");

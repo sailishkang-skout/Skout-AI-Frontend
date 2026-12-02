@@ -53,7 +53,7 @@ describe("Run preview and start", () => {
     expect(sent("POST", `${W}/preview`)).toEqual([{ columnId: "c1", scope: "all" }]);
     expect([figure("Rows that will run"), figure("Skipped: condition not met"), figure("Skipped: missing inputs"), figure("Skipped: suppressed or opted out"), figure("Skipped: already filled")]).toEqual(["80", "4", "7", "3", "1"]);
     expect([figure("Most Data Credits this could cost"), figure("Typical, from recent results"), figure("Your Data Credit balance")]).toEqual(["160", "90", "500"]);
-    expect(screen.getByRole("list", { name: "Why rows are skipped" }).textContent).toContain("Needs: company domain: 7");
+    expect(screen.getByRole("list", { name: "Why rows are skipped" }).textContent).toContain("Needs a company domain — add a Company domain column or map one in column settings. (7 rows)");
     expect(document.body.textContent).toContain("Misses, errors, skipped rows and values reused from your Skout data are free");
     expect(screen.queryByText("AI actions used")).toBeNull();
     expect(sent("POST", W)).toEqual([]);
@@ -167,7 +167,7 @@ describe("Run preview and start", () => {
       throw new ApiError("no", 403, { details: { requiredPermission: "enrichment.run" } });
     };
     show();
-    expect((await screen.findByRole("alert", {}, { timeout: 5_000 })).textContent).toContain("don’t have access to run");
+    expect((await screen.findByRole("alert", {}, { timeout: 5_000 })).textContent).toContain("You don’t have permission to run columns. Ask a workspace owner or admin");
     expect(button("Start run").disabled).toBe(true);
   });
 

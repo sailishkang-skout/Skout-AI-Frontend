@@ -31,9 +31,10 @@ import { ProspectResults, type RevealKind, type RevealState } from "@/components
 import { SelectionDock } from "@/components/prospects/search/selection-dock";
 import type { ProspectSnapshotInput, ProspectSummary, SearchProspectsResponse } from "@/types/api";
 import { useFeatureOn } from "@/lib/access";
-import { useWorkbookPermissions } from "@/lib/workbook-permissions";
+import { useWorkbookAccess } from "@/lib/workbook-access";
 import { useWorkbookImportApi } from "@/lib/workbooks-v2-import";
 import { MAX_CHOSEN, additionSummary, useWorkbookProspectsApi } from "@/lib/workbooks-v2-prospects";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const VIEW_KEY = "skout.prospectSearch.view";
 
@@ -402,7 +403,7 @@ export default function ProspectSearchPage() {
 
   // WB2-021 — "Add to workbook": offered when the workspace has Workbooks V2 and this person may edit it.
   const workbooksV2 = useFeatureOn("workbooks_v2");
-  const { canEdit: canEditWorkbooks } = useWorkbookPermissions();
+  const { canEdit: canEditWorkbooks } = useWorkbookAccess();
   const canAddToWorkbook = workbooksV2 && canEditWorkbooks;
   const workbookImportApi = useWorkbookImportApi();
   const workbookProspectsApi = useWorkbookProspectsApi();
@@ -427,7 +428,7 @@ export default function ProspectSearchPage() {
       queryClient.invalidateQueries({ queryKey: ["workbooks-v2"] });
     },
     onError: (err) => {
-      const message = err instanceof ApiError ? formatQueryError(err, "Couldn't add prospects to that workbook.") : (err as Error).message;
+      const message = err instanceof ApiError ? explainError(err, "Couldn't add prospects to that workbook.") : (err as Error).message;
       setWorkbookNote({ tone: "error", text: message || "Couldn't add prospects to that workbook." });
     },
   });

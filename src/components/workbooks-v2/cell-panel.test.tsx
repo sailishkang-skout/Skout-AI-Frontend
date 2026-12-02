@@ -58,7 +58,7 @@ describe("cell details", () => {
     [{ state: "not_found", errorCode: "quality_rule" }, "none passed this column’s quality rule"],
     [{ state: "error", errorCode: "provider_error" }, "The data source couldn’t answer. Try this row again later."],
     [{ state: "skipped", errorCode: "condition" }, "doesn’t meet the column’s “Only run if” condition"],
-    [{ state: "needs_input", errorCode: "needs_company_domain", reason: "Needs: company domain" }, "Needs: company domain."],
+    [{ state: "needs_input", errorCode: "needs_company_domain", reason: "Needs: company domain" }, "Needs a company domain — add a Company domain column or map one in column settings."],
     [{ state: "error", errorCode: "vendor_x_timeout" }, "Something went wrong with this row. Try it again."],
   ])("explains %o in plain words, never the raw code", (over, words) => {
     const text = show(row(cell({ value: null, ...over })));

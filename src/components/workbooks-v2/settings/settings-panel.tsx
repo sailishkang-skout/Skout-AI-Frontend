@@ -6,7 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { columnsKey, useWorkbooksV2Api } from "@/lib/workbooks-v2";
 import { ENRICHMENTS, ROLE_LABEL, inputsProblem, refKind, refOptions, useColumnToolsApi, type ColumnRef, type EnrichmentOperation, type InputRole } from "@/lib/workbooks-v2-columns";
 import { refusalReasons, type WorkbookColumn } from "@/lib/workbooks-v2-import";
@@ -15,6 +15,8 @@ import { ColumnFormContext } from "../add-column/column-form";
 import { ColumnSelect } from "../add-column/column-picker";
 import { ConditionBuilder } from "./condition-builder";
 import { WaterfallEditor } from "./waterfall-editor";
+import { explainError } from "@/lib/workbooks-v2-errors";
+import { useEditHint } from "@/lib/workbook-access";
 
 interface EnrichmentConfig {
   inputs?: Partial<Record<InputRole, ColumnRef>>;
@@ -38,6 +40,7 @@ function SettingsForm({ workbookId, column, columns, canEdit, onClose }: { workb
   const spec = ENRICHMENTS.find((e) => e.operation === operation);
   const config = column.config as EnrichmentConfig;
   const api = useWorkbooksV2Api();
+  const editHint = useEditHint("Changing them needs permission to edit workbooks.");
   const tools = useColumnToolsApi();
   const sources = useDataSourcesApi();
   const client = useQueryClient();
@@ -77,7 +80,7 @@ function SettingsForm({ workbookId, column, columns, canEdit, onClose }: { workb
       setInputs({ ...inputs, ...Object.fromEntries(added.map((role) => [role, found[role]!])) });
       setSuggested(added.length ? `Filled in: ${added.map((r) => ROLE_LABEL[r]).join(", ")}. Check them, then save.` : "No further columns could be suggested.");
     } catch (error) {
-      setSuggested(formatQueryError(error, "No columns could be suggested. Choose them yourself."));
+      setSuggested(explainError(error, "No columns could be suggested. Choose them yourself."));
     } finally {
       setSuggesting(false);
     }
@@ -119,7 +122,7 @@ function SettingsForm({ workbookId, column, columns, canEdit, onClose }: { workb
   return (
     <ColumnFormContext.Provider value={{ workbookId, columns, options, onDone: onClose, onBack: onClose }}>
       <form className="space-y-6 text-sm" onSubmit={save} noValidate aria-label="Column settings">
-        {canEdit ? null : <Alert>You can look at these settings. Changing them needs permission to edit workbooks.</Alert>}
+        {canEdit ? null : <Alert>You can look at these settings. {editHint}</Alert>}
         <fieldset disabled={!canEdit} className="space-y-6">
           <fieldset className="space-y-2">
             <legend className="font-medium">Which columns to read</legend>
@@ -149,7 +152,7 @@ function SettingsForm({ workbookId, column, columns, canEdit, onClose }: { workb
 
           {connected.isError ? (
             <Alert variant="error" onRetry={() => void connected.refetch()}>
-              {formatQueryError(connected.error, "Your provider keys could not be loaded.")}
+              {explainError(connected.error, "Your provider keys could not be loaded.")}
             </Alert>
           ) : connected.data ? (
             <WaterfallEditor steps={steps} connected={own} onChange={setOrdered} />

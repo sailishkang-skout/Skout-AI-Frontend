@@ -7,9 +7,10 @@ import { PageShell } from "@/components/layout/page-shell";
 import { ProviderCard } from "@/components/settings/provider-card";
 import { Alert } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatQueryError, useAuthReady } from "@/lib/api-client";
+import { useAuthReady } from "@/lib/api-client";
 import { useIntegrationsApi } from "@/lib/integrations";
 import { useWorkspaceRole } from "@/lib/workspace-role";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 /** Settings → Data providers (WB2-043): the workspace's own enrichment provider keys. */
 export default function DataProvidersSettingsPage() {
@@ -33,7 +34,7 @@ export default function DataProvidersSettingsPage() {
       ) : null}
       {integrations.error && (
         <Alert variant="error" title="Couldn't load data providers" onRetry={() => integrations.refetch()}>
-          {formatQueryError(integrations.error, "Please try again.")}
+          {explainError(integrations.error, "Your data providers could not be loaded.")}
         </Alert>
       )}
       {integrations.isLoading && (

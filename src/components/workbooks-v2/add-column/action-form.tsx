@@ -7,11 +7,12 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { authQueryOptions, formatQueryError } from "@/lib/api-client";
+import { authQueryOptions } from "@/lib/api-client";
 import { ACTIONS, useColumnToolsApi, type ActionOperation, type ColumnRef, type Named } from "@/lib/workbooks-v2-columns";
 import { useWorkbookPermissions } from "@/lib/workbook-permissions";
 import { ColumnForm, useColumnForm, type Built } from "./column-form";
 import { ColumnChecklist, ColumnSelect } from "./column-picker";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 /** An action column. It is only set up here: running it is a separate, confirmed step. */
 export function ActionForm({ operation }: { operation: ActionOperation }) {
@@ -37,7 +38,7 @@ function TargetForm({ operation, label }: { operation: "add_to_sequence" | "add_
     <ColumnForm suggestedName={label} build={build}>
       {targets.isError ? (
         <Alert variant="error" onRetry={() => void targets.refetch()}>
-          {formatQueryError(targets.error, `Your ${what}s could not be loaded.`)}
+          {explainError(targets.error, `Your ${what}s could not be loaded.`)}
         </Alert>
       ) : targets.data && !targets.data.length ? (
         <Alert variant="warning">You have no {what}s yet. Create one first.</Alert>
@@ -77,7 +78,7 @@ function CrmForm({ label }: { label: string }) {
   return (
     <ColumnForm suggestedName={label} build={build}>
       <p className="text-muted-foreground">HubSpot only. Salesforce and Pipedrive aren’t available yet.</p>
-      {canRun ? null : <Alert variant="warning">Setting up a CRM push is for workspace owners and admins.</Alert>}
+      {canRun ? null : <Alert variant="warning">Setting up a CRM push is for workspace owners and admins. Ask one of them to add this column.</Alert>}
       <label className="block space-y-1">
         <span className="font-medium">Records</span>
         <Select
@@ -93,7 +94,7 @@ function CrmForm({ label }: { label: string }) {
       </label>
       {target.isError ? (
         <Alert variant="error" onRetry={() => void target.refetch()}>
-          {formatQueryError(target.error, "HubSpot’s fields could not be loaded.")}
+          {explainError(target.error, "HubSpot’s fields could not be loaded.")}
         </Alert>
       ) : null}
       {target.isFetching ? <p role="status">Loading HubSpot’s fields…</p> : null}

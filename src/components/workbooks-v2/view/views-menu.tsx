@@ -6,14 +6,17 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { formatQueryError } from "@/lib/api-client";
+
 import { Popover } from "../popover";
 import type { WorkbookView } from "../use-workbook-view";
+import { explainError } from "@/lib/workbooks-v2-errors";
+import { useEditHint } from "@/lib/workbook-access";
 
 type Asking = "new" | "rename" | "delete" | null;
 
 /** Saved views: filters, sorting and hidden columns under a name, shared with the workspace (WB2-072). */
 export function ViewsMenu({ view, canEdit }: { view: WorkbookView; canEdit: boolean }) {
+  const editHint = useEditHint("Saving views needs permission to edit workbooks.");
   const [asking, setAsking] = useState<Asking>(null);
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
@@ -33,7 +36,7 @@ export function ViewsMenu({ view, canEdit }: { view: WorkbookView; canEdit: bool
       await action();
       setAsking(null);
     } catch (failure) {
-      setError(formatQueryError(failure, "The view could not be saved."));
+      setError(explainError(failure, "The view could not be saved."));
     } finally {
       setBusy(false);
     }
@@ -53,7 +56,7 @@ export function ViewsMenu({ view, canEdit }: { view: WorkbookView; canEdit: bool
           <div className="space-y-2">
             {view.viewsError ? (
               <Alert variant="error" onRetry={view.retryViews}>
-                {formatQueryError(view.viewsError, "Saved views could not be loaded.")}
+                {explainError(view.viewsError, "Saved views could not be loaded.")}
               </Alert>
             ) : null}
             <ul className="max-h-56 overflow-y-auto">
@@ -100,7 +103,7 @@ export function ViewsMenu({ view, canEdit }: { view: WorkbookView; canEdit: bool
                 ) : null}
               </div>
             ) : (
-              <p className="border-t pt-2 text-xs text-muted-foreground">Saving views needs permission to edit workbooks.</p>
+              <p className="border-t pt-2 text-xs text-muted-foreground">{editHint}</p>
             )}
             {error && !asking ? <Alert variant="error">{error}</Alert> : null}
           </div>

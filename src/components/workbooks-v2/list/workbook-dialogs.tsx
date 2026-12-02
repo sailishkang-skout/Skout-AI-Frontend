@@ -5,8 +5,9 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ApiError, formatQueryError } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-client";
 import { MAX_WORKBOOK_NAME } from "@/lib/workbooks-v2";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 /**
  * A question about one workbook, asked until the API has answered. The same request sent again after a failure carries
@@ -49,7 +50,7 @@ function Ask({
       onClose();
     } catch (caught) {
       if (caught instanceof ApiError && caught.status < 500) setAttempt({ fingerprint: "", key: "" });
-      setError(formatQueryError(caught, failure));
+      setError(explainError(caught, failure));
       setBusy(false);
     }
   };

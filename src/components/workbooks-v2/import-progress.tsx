@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge, statusTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { STATUS_LABEL, importTitle, isRecordImport, isRunning, type WorkbookImport } from "@/lib/workbooks-v2-import";
+import { importFailure } from "@/lib/workbooks-v2-errors";
 
 /** How an import is going, straight from the server's counts, and its report of rows that were not added. */
 export function ImportProgress({
@@ -72,7 +73,7 @@ export function ImportProgress({
           </div>
         ))}
       </dl>
-      {item.error ? <Alert variant={status === "failed" ? "error" : "default"}>{item.error.message}</Alert> : null}
+      {item.error ? <Alert variant={status === "failed" ? "error" : "default"}>{status === "failed" ? importFailure(importTitle(item), item.error) : item.error.message}</Alert> : null}
       {item.truncated ? (
         <Alert variant="warning">
           {item.truncated.reason === "source_limit"
@@ -86,7 +87,7 @@ export function ImportProgress({
         sheet?.pull && counts.duplicates + counts.failed + counts.skipped === 0 ? (
           <Alert variant="success">No new rows: everything in the tab has already been added.</Alert>
         ) : (
-          <Alert variant="warning">No rows were added to the workbook.</Alert>
+          <Alert variant="warning">No rows were added to the workbook. {item.report.available ? "Download the skipped rows to see why, fix them, then import again." : "Check that the source has rows the workbook doesn’t already hold."}</Alert>
         )
       ) : null}
       {status === "completed" && counts.imported > 0 ? (

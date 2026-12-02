@@ -2,9 +2,10 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { refusalReasons, useWorkbookImportApi, type confirmBody, type WorkbookImport } from "@/lib/workbooks-v2-import";
 import { MappingStep } from "./mapping-step";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 /** The step between a CRM or Apollo preview and its import: map the fields, then confirm or cancel. */
 export function ImportConfirm({
@@ -49,7 +50,7 @@ export function ImportConfirm({
   }
   return columns.isError ? (
     <Alert variant="error" onRetry={() => void columns.refetch()}>
-      {formatQueryError(columns.error, "The workbook’s columns could not be loaded.")}
+      {explainError(columns.error, "The workbook’s columns could not be loaded.")}
     </Alert>
   ) : (
     <p className="text-sm text-muted-foreground">Loading the workbook’s columns…</p>

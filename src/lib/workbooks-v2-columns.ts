@@ -1,4 +1,5 @@
 import { useApiFetch } from "./api-client";
+import { needsMessage } from "./workbooks-v2-errors";
 import type { WorkbookColumn } from "./workbooks-v2-import";
 
 /**
@@ -57,13 +58,13 @@ export function inputsProblem(operation: EnrichmentOperation, inputs: Partial<Re
   if (Boolean(inputs.firstName) !== Boolean(inputs.lastName)) return "Choose both a first name and a last name.";
   const company = Boolean(inputs.companyDomain || inputs.companyName);
   if (operation === "find_email" || operation === "find_phone") {
-    if (hasName && !inputs.companyDomain && !inputs.linkedinUrl) return "Needs: company domain.";
-    return inputs.linkedinUrl || (hasName && inputs.companyDomain) ? null : "Needs: a LinkedIn URL, or a name and a company domain.";
+    if (hasName && !inputs.companyDomain && !inputs.linkedinUrl) return needsMessage("Needs: company domain.");
+    return inputs.linkedinUrl || (hasName && inputs.companyDomain) ? null : needsMessage("Needs: a LinkedIn URL, or a name and a company domain.");
   }
-  if (operation === "linkedin_profile") return inputs.linkedinUrl || (hasName && company) ? null : "Needs: a LinkedIn URL, or a name and a company.";
-  if (operation === "company_data") return company ? null : "Needs: a company domain or a company name.";
-  if (operation === "verify_email") return inputs.email ? null : "Needs: email.";
-  return inputs.companyName ? null : "Needs: company name.";
+  if (operation === "linkedin_profile") return inputs.linkedinUrl || (hasName && company) ? null : needsMessage("Needs: a LinkedIn URL, or a name and a company.");
+  if (operation === "company_data") return company ? null : needsMessage("Needs: a company domain or a company name.");
+  if (operation === "verify_email") return inputs.email ? null : needsMessage("Needs: email.");
+  return inputs.companyName ? null : needsMessage("Needs: company name.");
 }
 
 /** What a column's cells hold, for reading a value typed to compare them with. "unknown" is left to the API to judge. */

@@ -232,7 +232,9 @@ describe("webhook card", () => {
   it("offers to try again when it can't be loaded", async () => {
     fail.get = new ApiError("x", 500, { message: "The database is unavailable." });
     show();
-    expect(await screen.findByText("The database is unavailable.")).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toContain("This workbook’s webhook could not be loaded. Skout had a problem on its side.");
+    // What the server said about its own failure is not for people.
+    expect(document.body.textContent).not.toContain("database");
     expect(screen.queryByRole("button", { name: "Create webhook" })).toBeNull();
     fail = {};
     press(/retry|try again/i);
@@ -253,7 +255,7 @@ describe("webhook card", () => {
     fail = { update: new ApiError("x", 403, { message: "You can't edit this workbook." }) };
     press("Disable");
     press("Disable webhook");
-    expect(await screen.findByText("You can't edit this workbook.")).toBeTruthy();
+    expect(await screen.findByText(/You don’t have permission to do this\. Ask a workspace owner or admin for access\./)).toBeTruthy();
     expect(screen.queryByText(/already has a webhook/)).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Enabled")).toBeTruthy();

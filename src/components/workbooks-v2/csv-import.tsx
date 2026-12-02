@@ -7,10 +7,12 @@ import { Alert } from "@/components/ui/alert";
 import { Badge, statusTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { STATUS_LABEL, fileProblem, importTitle, isRunning, refusalReasons, useWorkbookImportApi, type confirmBody } from "@/lib/workbooks-v2-import";
 import { ImportProgress } from "./import-progress";
 import { MappingStep } from "./mapping-step";
+import { explainError } from "@/lib/workbooks-v2-errors";
+import { useEditHint } from "@/lib/workbook-access";
 
 export const POLL_MS = 1_500;
 const KEY = ["workbooks-v2"] as const;
@@ -20,6 +22,7 @@ const KEY = ["workbooks-v2"] as const;
  * and follow the import. Imports are read back from the server, so leaving and returning shows where each one is.
  */
 export function CsvImport({ workbook, canEdit }: { workbook: { id: string; name: string }; canEdit: boolean }) {
+  const editHint = useEditHint("Importing needs permission to edit workbooks.");
   const api = useWorkbookImportApi();
   const client = useQueryClient();
   const authReady = useAuthReady();
@@ -125,7 +128,7 @@ export function CsvImport({ workbook, canEdit }: { workbook: { id: string; name:
     else upload.mutate(file);
   };
 
-  const uploadError = localError ?? (upload.error ? formatQueryError(upload.error, "The file could not be uploaded.") : null);
+  const uploadError = localError ?? (upload.error ? explainError(upload.error, "The file could not be uploaded.") : null);
 
   return (
     <Card>
@@ -135,11 +138,11 @@ export function CsvImport({ workbook, canEdit }: { workbook: { id: string; name:
           <p className="text-sm text-muted-foreground">Up to 100,000 rows and 50 MB. UTF-8, with the column names on the first line.</p>
         </div>
 
-        {!canEdit ? <Alert>You can follow imports and download their reports. Importing needs permission to edit workbooks.</Alert> : null}
+        {!canEdit ? <Alert>You can follow imports and download their reports. {editHint}</Alert> : null}
 
         {importId && current.isError && !item ? (
           <Alert variant="error" onRetry={() => void current.refetch()}>
-            {formatQueryError(current.error, "This import could not be loaded.")}
+            {explainError(current.error, "This import could not be loaded.")}
           </Alert>
         ) : null}
         {importId && !item && !current.isError ? <p className="text-sm text-muted-foreground">Loading the import…</p> : null}
@@ -159,7 +162,7 @@ export function CsvImport({ workbook, canEdit }: { workbook: { id: string; name:
               />
             ) : columns.isError ? (
               <Alert variant="error" onRetry={() => void columns.refetch()}>
-                {formatQueryError(columns.error, "The workbook’s columns could not be loaded.")}
+                {explainError(columns.error, "The workbook’s columns could not be loaded.")}
               </Alert>
             ) : (
               <p className="text-sm text-muted-foreground">Loading the workbook’s columns…</p>
@@ -179,7 +182,7 @@ export function CsvImport({ workbook, canEdit }: { workbook: { id: string; name:
             <ImportProgress
               item={item}
               downloading={download.isPending}
-              downloadError={download.error ? formatQueryError(download.error, "The report could not be downloaded.") : null}
+              downloadError={download.error ? explainError(download.error, "The report could not be downloaded.") : null}
               onDownload={() => download.mutate(item.id)}
               onClose={reset}
             />
@@ -236,7 +239,7 @@ export function CsvImport({ workbook, canEdit }: { workbook: { id: string; name:
             </ul>
           </section>
         ) : null}
-        {imports.isError ? <Alert variant="warning">{formatQueryError(imports.error, "Recent imports could not be loaded.")}</Alert> : null}
+        {imports.isError ? <Alert variant="warning">{explainError(imports.error, "Recent imports could not be loaded.")}</Alert> : null}
       </CardContent>
     </Card>
   );

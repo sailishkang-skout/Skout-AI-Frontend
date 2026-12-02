@@ -30,7 +30,7 @@ export function PasteRowsDialog({
   const block = text.trim() ? parseClipboard(text) : [];
   const width = block.reduce((most, line) => Math.max(most, line.length), 0);
   const into = editable.slice(start, start + width);
-  const problem = !block.length ? null : (tooLarge(block) ?? (editable.length && width > editable.length - start ? `This has ${width} columns, but only ${editable.length - start} can be filled from “${editable[start]?.name}”.` : null));
+  const problem = !block.length ? null : (tooLarge(block) ?? (editable.length && width > editable.length - start ? `This has ${width} columns, but only ${editable.length - start} can be filled from “${editable[start]?.name}”. Remove the extra columns, or start at an earlier column.` : null));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

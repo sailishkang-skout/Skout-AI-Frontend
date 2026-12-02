@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { columnsKey, detailKey } from "@/lib/workbooks-v2";
 import { FROM_SKOUT, SOURCE_COLUMN, SUPPRESSED_NOTE, VERIFICATION, cellProblem, gridColumns } from "@/lib/workbooks-v2-grid";
 import { useWorkbookImportApi, type WorkbookColumn } from "@/lib/workbooks-v2-import";
@@ -27,6 +27,8 @@ import { useRowSelection } from "./use-row-selection";
 import { useRowWindow } from "./use-row-window";
 import { useUndo } from "./use-undo";
 import { useWorkbookView } from "./use-workbook-view";
+import { explainError } from "@/lib/workbooks-v2-errors";
+import { useEditHint } from "@/lib/workbook-access";
 
 export { CONFIRM_CLEAR_ABOVE } from "./use-grid-changes";
 
@@ -127,6 +129,7 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
   /** Rows still being added show only in the workbook's own order, after all the others. */
   const pending = useMemo(() => (arranged ? [] : saving.pendingRows), [arranged, saving.pendingRows]);
   const held = total + pending.length;
+  const editHint = useEditHint("Changing it needs permission to edit workbooks.");
   const canAdd = canEdit && editable && !arranged;
   const gridRows = held + (canAdd ? 1 : 0);
   const shape: GridShape = { workbookId, columns, workbookColumns, canEdit, arranged, editable, total, pending, held, gridRows, rows };
@@ -148,6 +151,11 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
     clearNotice,
     refreshList,
   });
+
+  // A question left open when editing stops being offered (the window narrowed) is dropped, not left to act later.
+  useEffect(() => {
+    if (!canEdit) setQuestion(null);
+  }, [canEdit]);
 
   // A different workbook starts clean.
   const openWorkbook = useRef(workbookId);
@@ -231,9 +239,9 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
 
         {failure ? (
           <Alert variant="error">
-            <p>A change couldn’t be saved. {formatQueryError(failure.error, "Check your connection.")}</p>
+            <p>{explainError(failure.error, "A change couldn’t be saved.")}</p>
             <span className="mt-2 flex gap-2">
-              <Button type="button" size="sm" onClick={() => queue.retry()}>
+              <Button type="button" size="sm" disabled={!canEdit} title={canEdit ? undefined : editHint} onClick={() => queue.retry()}>
                 Try again
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => queue.discard()}>
@@ -267,7 +275,7 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
                 void columnsQuery.refetch();
               }}
             >
-              {formatQueryError(loadError, "The rows could not be loaded.")}
+              {explainError(loadError, "The rows could not be loaded.")}
             </Alert>
           ) : columnsQuery.data === undefined || rows.total === undefined ? (
             <p role="status" className="text-sm text-muted-foreground">
@@ -378,13 +386,13 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
           </p>
         ) : null}
         {canEdit && arranged ? <p className="text-xs text-muted-foreground">Rows are filtered, searched or sorted. You can edit one cell at a time; clear these to add rows or paste.</p> : null}
-        {!canEdit ? <p className="text-xs text-muted-foreground">You can look at this workbook. Changing it needs permission to edit workbooks.</p> : null}
+        {!canEdit ? <p className="text-xs text-muted-foreground">You can look at this workbook. {editHint}</p> : null}
         {canAdd ? (
           <p className="text-xs text-muted-foreground">Type in the empty last row to add a row. To paste, select the first cell and press Ctrl+V (⌘V on a Mac).</p>
         ) : null}
       </CardContent>
 
-      {open?.kind === "paste-rows" ? (
+      {canEdit && open?.kind === "paste-rows" ? (
         <PasteRowsDialog
           columns={columns}
           onAdd={(columnIds, values) => append(values, { columnIds })}
@@ -392,7 +400,7 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
           onClose={() => setQuestion(null)}
         />
       ) : null}
-      {open?.kind === "choose" ? (
+      {canEdit && open?.kind === "choose" ? (
         <ChooseColumnDialog
           reason={open.reason}
           values={open.values}
@@ -404,10 +412,10 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
           onClose={() => setQuestion(null)}
         />
       ) : null}
-      {open?.kind === "columns" ? (
+      {canEdit && open?.kind === "columns" ? (
         <CreateColumnsDialog values={open.values} taken={workbookColumns.map((c) => c.name)} onCreate={(specs) => append(open.values, { create: specs })} onClose={() => setQuestion(null)} />
       ) : null}
-      {open?.kind === "clear" ? (
+      {canEdit && open?.kind === "clear" ? (
         <ConfirmClearDialog
           cells={open.cells}
           undoable={open.plans.every((p) => p.overlap <= UNDO_PASTE_ROWS)}

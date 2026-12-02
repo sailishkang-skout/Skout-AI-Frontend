@@ -6,11 +6,12 @@ import { Alert } from "@/components/ui/alert";
 import { Badge, statusTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { formatQueryError } from "@/lib/api-client";
+
 import { when } from "@/lib/workbooks-v2";
-import { RUN_STATUS, isRunPermission, percent, processed, type WorkbookRun } from "@/lib/workbooks-v2-runs";
+import { RUN_STATUS, percent, processed, type WorkbookRun } from "@/lib/workbooks-v2-runs";
 import type { WorkbookColumn } from "@/lib/workbooks-v2-import";
 import type { Runs } from "./use-runs";
+import { explainError, pauseHelp } from "@/lib/workbooks-v2-errors";
 
 const n = (value: number) => value.toLocaleString("en-US");
 
@@ -34,7 +35,7 @@ export function RunsPanel({ runs, columns, canRun, highlight, onClose }: { runs:
       {runs.error ? (
         <Alert variant="warning" onRetry={runs.retry}>
           {runs.runs ? "Progress may be out of date. " : ""}
-          {formatQueryError(runs.error, "Runs could not be loaded.")}
+          {explainError(runs.error, "Runs could not be loaded.")}
         </Alert>
       ) : null}
       {!runs.runs ? (
@@ -73,7 +74,9 @@ export function RunsPanel({ runs, columns, canRun, highlight, onClose }: { runs:
                   {n(run.creditsUsed)} of at most {n(run.maxCredits)} Data Credits used
                   {run.aiActionsUsed ? ` · ${n(run.aiActionsUsed)} AI actions used` : ""}
                 </p>
-                {run.status === "paused" && run.pauseReason ? <Alert variant="warning">Paused: {run.pauseReason}</Alert> : null}
+                {run.status === "paused" && run.pauseReason ? <Alert variant="warning">
+                    Paused: {run.pauseReason} {pauseHelp(run.pauseReason)}
+                  </Alert> : null}
                 {canRun && (run.status === "queued" || run.status === "running" || run.status === "paused") ? (
                   <div className="flex gap-2">
                     {run.status === "paused" ? (
@@ -92,7 +95,7 @@ export function RunsPanel({ runs, columns, canRun, highlight, onClose }: { runs:
                 ) : null}
                 {runs.failed?.runId === run.id ? (
                   <Alert variant="error">
-                    {isRunPermission(runs.failed.error) ? "You no longer have access to run columns." : formatQueryError(runs.failed.error, "The run could not be changed.")}
+                    {explainError(runs.failed.error, "The run could not be changed.")}
                   </Alert>
                 ) : null}
               </li>

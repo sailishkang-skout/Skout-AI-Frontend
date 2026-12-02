@@ -5,12 +5,13 @@ import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { LIST_PAGE_SIZE, deletedKey, useWorkbooksV2Api, when, workbooksKey } from "@/lib/workbooks-v2";
 import { Pager } from "./pager";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 /** Workbooks deleted in the last 30 days, each restorable (WB2-070). */
-export function DeletedTab() {
+export function DeletedTab({ canRestore = true }: { canRestore?: boolean }) {
   const api = useWorkbooksV2Api();
   const client = useQueryClient();
   const authReady = useAuthReady();
@@ -36,10 +37,10 @@ export function DeletedTab() {
           .
         </p>
       ) : null}
-      {restore.error ? <Alert variant="error">{formatQueryError(restore.error, "The workbook could not be restored.")}</Alert> : null}
+      {restore.error ? <Alert variant="error">{explainError(restore.error, "The workbook could not be restored.")}</Alert> : null}
       {list.isError ? (
         <Alert variant="error" onRetry={() => void list.refetch()}>
-          {formatQueryError(list.error, "Deleted workbooks could not be loaded.")}
+          {explainError(list.error, "Deleted workbooks could not be loaded.")}
         </Alert>
       ) : null}
       {!items ? (
@@ -60,9 +61,11 @@ export function DeletedTab() {
                   {workbook.rowCount.toLocaleString("en-US")} rows · deleted {when(workbook.deletedAt)} · can be restored until {when(workbook.restorableUntil)}
                 </span>
               </span>
+              {canRestore ? (
               <Button type="button" size="sm" variant="outline" disabled={restore.isPending} aria-label={`Restore ${workbook.name}`} onClick={() => restore.mutate(workbook.id)}>
                 Restore
               </Button>
+              ) : null}
             </li>
           ))}
         </ul>

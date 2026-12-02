@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiError, formatQueryError } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-client";
 import { EditQueue } from "@/lib/workbooks-v2-edit-queue";
 import { useWorkbookRowsApi } from "@/lib/workbooks-v2-rows";
 import { typed } from "@/lib/workbooks-v2-undo";
@@ -8,6 +8,7 @@ import type { Say } from "./grid-types";
 import { missedChange, queuesOf, takeMissed } from "./unsaved-changes";
 import { rowsKey, useRowCache } from "./use-row-window";
 import { madeRow, type Undo } from "./use-undo";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 /** Sending the same request again can only help when the failure was not the API's answer to it. */
 function retryable(error: unknown): boolean {
@@ -53,9 +54,9 @@ export function useEditQueue(workbookId: string, undo: Undo, say: Say, refreshLi
     },
     retryable,
     refused: (change, error) => {
-      if (!shown.current) missedChange(client, workbookId, `A change you made before leaving this workbook was not saved. ${formatQueryError(error, "")}`.trim());
+      if (!shown.current) missedChange(client, workbookId, explainError(error, "A change you made before leaving this workbook was not saved."));
       if (change.kind === "task" && change.refused) return change.refused(error);
-      say("error", formatQueryError(error, "That change could not be saved."));
+      say("error", explainError(error, "That change could not be saved."));
       void client.invalidateQueries({ queryKey: rowsKey(workbookId) });
     },
   };
