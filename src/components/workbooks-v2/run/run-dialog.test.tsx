@@ -182,3 +182,118 @@ describe("Run preview and start", () => {
     expect(onStarted).not.toHaveBeenCalled();
   });
 });
+
+describe("Confirming a large action (WB2-065, WB2-066)", () => {
+  const webhook = { ...column, type: "action", operation: "send_to_webhook" };
+  const free = { dataCredits: { max: 0, typical: 0, available: 0 } };
+  const confirmation = (token: string | undefined, rows = 101) => ({
+    required: true,
+    summary: `Send ${rows} rows to the configured webhook.`,
+    rows,
+    exact: true,
+    skipped: [{ code: "suppressed", reason: "Skipped: this person is suppressed or opted out", rows: 4 }],
+    ...(token ? { token } : {}),
+  });
+  const large = (token: string | undefined, previewToken = "a", rows = 101) => preview({ ...free, actionTarget: "https://hooks.example.com:8443", previewToken: previewToken.repeat(64), confirmation: confirmation(token, rows) }, { toRun: rows });
+  const tick = () => fireEvent.click(screen.getByRole("checkbox", { name: /to the configured webhook/ }));
+  const ticked = () => (screen.getByRole("checkbox", { name: /to the configured webhook/ }) as HTMLInputElement).checked;
+  const tokens = () => (sent("POST", W) as Array<{ confirmationToken?: string }>).map((b) => b.confirmationToken);
+  let issued: number;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    issued = 0;
+    // As the API does: each preview asked for carries a new token.
+    routes = { [`POST ${W}/preview`]: () => ({ data: large(`token-${++issued}`.padEnd(43, "x")) }), [`POST ${W}`]: () => ({ data: run }) };
+    answerWith(routes);
+  });
+  afterEach(() => cleanup());
+
+  it("shows where the rows go, what will happen and what is skipped, and starts only once ticked", async () => {
+    show({}, webhook);
+    await loaded();
+    expect(screen.getByText("https://hooks.example.com:8443").parentElement!.textContent).toContain("Rows are sent to");
+    expect(screen.getByLabelText("Why rows are skipped").textContent).toContain("suppressed or opted out");
+    expect(button("Start run").disabled).toBe(true);
+    expect(sent("POST", W)).toEqual([]);
+    tick();
+    await click("Start run");
+    expect(tokens()).toEqual(["token-1".padEnd(43, "x")]);
+  });
+
+  it("shows a destination only for a webhook", async () => {
+    routes[`POST ${W}/preview`] = () => ({ data: preview({ ...free, actionTarget: "Q1 Founders" }) });
+    show({}, { ...column, type: "action", operation: "add_to_list" });
+    await loaded();
+    expect(document.body.textContent).not.toContain("Rows are sent to");
+  });
+
+  it.each([
+    ["CONFIRMATION_EXPIRED", 422, "had expired, or a newer preview replaced it, so nothing was started"],
+    ["CONFIRMATION_INVALID", 422, "wasn’t accepted, so nothing was started"],
+    ["CONFIRMATION_STALE", 409, "Something changed since this preview, so nothing was started"],
+    ["CONFIRMATION_REQUIRED", 422, "has to be confirmed, so nothing was started"],
+    ["CONFIRMATION_USED", 409, "had already started a run, so nothing new was started. Open Runs"],
+  ])("on %s says so, asks for a new preview, and sends nothing until it is confirmed", async (code, status, words) => {
+    let attempts = 0;
+    routes[`POST ${W}`] = () => {
+      if (++attempts === 1) throw new ApiError("refused", status, { code });
+      return { data: run };
+    };
+    show({}, webhook);
+    await loaded();
+    tick();
+    await click("Start run");
+    await waitFor(() => expect(document.body.textContent).toContain(words));
+    await waitFor(() => expect(issued).toBe(2));
+    await loaded();
+    await waitFor(() => expect(ticked()).toBe(false));
+    expect(button("Start run").disabled).toBe(true);
+    expect(sent("POST", W)).toHaveLength(1);
+    tick();
+    await click("Start run");
+    expect(tokens()).toEqual(["token-1".padEnd(43, "x"), "token-2".padEnd(43, "x")]);
+  });
+
+  it("does not confirm against the preview inside a refusal, which has no token, but asks for one", async () => {
+    let attempts = 0;
+    routes[`POST ${W}`] = () => {
+      if (++attempts === 1) throw new ApiError("stale", 409, { code: "PREVIEW_STALE", details: { preview: large(undefined, "b", 120) } });
+      return { data: run };
+    };
+    show({}, webhook);
+    await loaded();
+    tick();
+    await click("Start run");
+    await waitFor(() => expect(issued).toBe(2));
+    await loaded();
+    tick();
+    await click("Start run");
+    expect(tokens()).toEqual(["token-1".padEnd(43, "x"), "token-2".padEnd(43, "x")]);
+    expect(onStarted).toHaveBeenCalledTimes(1);
+  });
+
+  it("cannot be started while the preview asks for a confirmation it gave no token for", async () => {
+    routes[`POST ${W}/preview`] = () => ({ data: large(undefined) });
+    show({}, webhook);
+    await loaded();
+    tick();
+    expect(button("Start run").disabled).toBe(true);
+  });
+
+  it("takes the tick away when a different preview arrives", async () => {
+    const client = newClient();
+    render(
+      <QueryClientProvider client={client}>
+        <RunDialog workbookId="w1" column={webhook} initial={{ columnId: webhook.id, scope: "all", rowIds: null }} onStarted={onStarted} onClose={() => {}} />
+      </QueryClientProvider>
+    );
+    await loaded();
+    tick();
+    expect(button("Start run").disabled).toBe(false);
+    await act(() => client.refetchQueries());
+    await loaded();
+    await waitFor(() => expect(ticked()).toBe(false));
+    expect(button("Start run").disabled).toBe(true);
+  });
+});
