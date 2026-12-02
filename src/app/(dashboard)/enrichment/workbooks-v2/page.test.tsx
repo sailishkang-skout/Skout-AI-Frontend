@@ -146,14 +146,21 @@ describe("Workbooks V2 list", () => {
     await waitFor(() => expect(screen.getByRole("link", { name: "Leads" }).getAttribute("href")).toBe(`/enrichment/workbooks-v2/${ID}`));
   });
 
-  it("shows archived workbooks to look at only", async () => {
-    routes["GET /api/v1/workbooks"] = () => ({ data: [{ id: "old", name: "Old outreach", status: "active", fields: ["email"], updatedAt: "2026-10-01T00:00:00Z" }], total: 1 });
+  const ARCHIVE = "GET /api/v1/workbooks-v2/archive?page=1&pageSize=25";
+  const archivedBook = (over: Record<string, unknown> = {}) => ({ id: "old", name: "Old outreach", fields: ["email"], runs: 2, lastRunAt: "2026-10-01T00:00:00Z", createdAt: "2026-09-01T00:00:00Z", conversion: null, ...over });
+  const conversion = (over: Record<string, unknown> = {}) => ({ status: "completed", workbookId: ID, totalRows: 40, doneRows: 40, error: null, notes: [], excluded: 0, ...over });
+  const toArchive = async () => {
+    await screen.findByRole("link", { name: "Leads" });
+    await act(async () => void fireEvent.click(screen.getByRole("tab", { name: "Archived workbooks" })));
+  };
+
+  it("opens an archived workbook to look at only", async () => {
+    routes[ARCHIVE] = () => page([archivedBook()]);
     routes["GET /api/v1/workbooks/old/runs"] = () => ({ data: [{ id: "run", status: "partial", totalRows: 1, queuedAt: "2026-10-01T00:00:00Z" }], total: 1 });
     routes["GET /api/v1/workbooks/old/columns"] = () => ({ data: [{ id: "k", key: "fit", label: "Fit" }], total: 1 });
     routes["GET /api/v1/workbooks/old/runs/run/rows"] = () => ({ data: [{ prospectId: "p", fullName: "Ann", email: "ann@acme.com", columns: { fit: { status: "failed", value: null, error: "vendor-x refused" } } }], total: 1 });
     show();
-    await screen.findByRole("link", { name: "Leads" });
-    await act(async () => void fireEvent.click(screen.getByRole("tab", { name: "Archived workbooks" })));
+    await toArchive();
     await screen.findByRole("button", { name: "Open Old outreach, read only" });
     await click("Open Old outreach, read only");
     expect(await screen.findByText("ann@acme.com")).toBeTruthy();
@@ -162,6 +169,62 @@ describe("Workbooks V2 list", () => {
     expect(screen.getByText("Failed")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /run|resume|pause|activate|convert|delete|rename/i })).toBeNull();
     expect(api.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
+
+  it("converts an archived workbook, follows it, and links to the new one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let state: unknown = null;
+      routes[ARCHIVE] = () => page([archivedBook({ conversion: state })]);
+      routes["POST /api/v1/workbooks-v2/archive/old/convert"] = () => {
+        state = conversion({ status: "processing", workbookId: null, doneRows: 10 });
+        return { data: state };
+      };
+      show();
+      await toArchive();
+      await screen.findByRole("button", { name: "Convert to new workbook" });
+      await click("Convert to new workbook");
+      expect((await screen.findByText(/Converting: 10 of 40 rows/)).textContent).toContain("close this page");
+      expect(screen.queryByRole("button", { name: "Convert to new workbook" })).toBeNull();
+      state = conversion({ notes: ["The email quality threshold has no equivalent."], excluded: 1 });
+      await act(async () => void (await vi.advanceTimersByTimeAsync(3_100)));
+      expect((await screen.findByRole("link", { name: "Open the new workbook" })).getAttribute("href")).toBe(`/enrichment/workbooks-v2/${ID}`);
+      expect(document.body.textContent).toContain("1 people were left out");
+      expect(document.body.textContent).toContain("quality threshold");
+      expect(sent("POST", "/api/v1/workbooks-v2/archive/old/convert")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("offers another try after a failure, or after the new workbook is deleted, and says why a request failed", async () => {
+    routes[ARCHIVE] = () => page([archivedBook({ conversion: conversion({ status: "failed", workbookId: null, error: "The conversion stopped part-way." }) }), archivedBook({ id: "two", name: "Second", conversion: conversion({ workbookId: null }) })]);
+    routes["POST /api/v1/workbooks-v2/archive/old/convert"] = () => {
+      throw new ApiError("Down.", 503, { code: "CONVERSION_UNAVAILABLE", message: "Workbooks can't be converted right now." });
+    };
+    show();
+    await toArchive();
+    expect(await screen.findByText("The conversion stopped part-way.")).toBeTruthy();
+    expect(screen.getByText(/converted workbook was deleted/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Convert to new workbook" })).toBeTruthy();
+    await click("Try converting again");
+    expect(document.body.textContent).toContain("“Old outreach” could not be converted.");
+  });
+
+  it("lets a viewer open archived workbooks but not export or convert them", async () => {
+    permissions = ["enrichment:read"];
+    routes[ARCHIVE] = () => page([archivedBook()]);
+    show();
+    await toArchive();
+    await screen.findByRole("button", { name: "Open Old outreach, read only" });
+    expect(screen.queryByRole("button", { name: /export|convert/i })).toBeNull();
+  });
+
+  it("opens on the archive tab when linked there", async () => {
+    search = "tab=archived";
+    routes[ARCHIVE] = () => page([]);
+    show();
+    expect(await screen.findByText("There are no archived workbooks.")).toBeTruthy();
   });
 
   it("lets a viewer open workbooks and change nothing", async () => {

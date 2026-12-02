@@ -24,6 +24,7 @@ export const SOURCE_FILTERS = [
   { value: "apollo", label: "Apollo" },
   { value: "google_sheets", label: "Google Sheets" },
   { value: "webhook", label: "Webhook" },
+  { value: "archive", label: "Archived workbook" },
   { value: "unknown", label: "Unknown source" },
 ] as const;
 export type RowSource = (typeof SOURCE_FILTERS)[number]["value"];
@@ -34,7 +35,7 @@ export const SUPPRESSED_NOTE = "This person is on your suppression list or has o
 const n = (value: number) => value.toLocaleString("en-US");
 const plural = (count: number, word: string) => `${n(count)} ${word}${count === 1 ? "" : "s"}`;
 
-export const VERIFICATION: Record<string, string> = { valid: "Verified", catch_all: "Catch-all", risky: "Risky", unknown: "Unknown", unverified: "Not verified" };
+export const VERIFICATION: Record<string, string> = { valid: "Verified", catch_all: "Catch-all", risky: "Risky", unknown: "Unknown", unverified: "Not verified", invalid: "Invalid" };
 
 export function sourceLabel(source: WorkbookRow["source"]): string {
   const named = (kind: string, name: unknown) => (typeof name === "string" && name ? `${kind}: ${name}` : kind);
@@ -50,6 +51,7 @@ export function sourceLabel(source: WorkbookRow["source"]): string {
     return named("Google Sheets", tab);
   }
   if (source.type === "webhook") return "Webhook";
+  if (source.type === "archive") return "Archived workbook";
   if (source.type === "paste") return "Pasted";
   if (source.type === "manual") return "Added by hand";
   return "Unknown source";

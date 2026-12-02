@@ -24,6 +24,8 @@ const TONE: Partial<Record<CellStateName, CellTone>> = { queued: "pending", runn
 const REASONS: Record<string, string> = {
   no_match: "No result was found. Check the values this row reads, or turn on another source in column settings.",
   quality_rule: "Results were found, but none passed this column’s quality rule. Change the rule in column settings, or retry later.",
+  archived_skipped: "The old workbook skipped this row. Run the column to look it up.",
+  column_failed: "The old workbook’s column failed for this row. Run the column to try again.",
   provider_error: "The data source couldn’t answer. Try this row again later.",
   max_credits: "Finding this would cost more than the column’s maximum credits per row. Raise the maximum in column settings.",
   missing_inputs: "A value this column reads is missing. Fill it in, or map another column in column settings.",

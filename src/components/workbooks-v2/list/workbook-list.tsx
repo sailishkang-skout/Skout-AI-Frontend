@@ -5,13 +5,13 @@ import { ActiveTab } from "./active-tab";
 import { ArchivedTab } from "./archived-tab";
 import { DeletedTab } from "./deleted-tab";
 
-type Tab = "active" | "archived" | "deleted";
+export type Tab = "active" | "archived" | "deleted";
 
-/** The Workbooks V2 list (WB2-070): live workbooks, the older ones read only, and recently deleted ones. */
-export function WorkbookList({ canEdit, mayEdit = canEdit, onOpen }: { canEdit: boolean; mayEdit?: boolean; onOpen: (workbookId: string) => void }) {
+/** The Workbooks V2 list (WB2-070): live workbooks, the older ones archived, and recently deleted ones. */
+export function WorkbookList({ canEdit, mayEdit = canEdit, onOpen, initialTab = "active" }: { canEdit: boolean; mayEdit?: boolean; onOpen: (workbookId: string) => void; initialTab?: Exclude<Tab, "deleted"> }) {
   // Restoring needs edit access, so the deleted ones are listed only for those who have it.
   const tabs: Array<{ id: Tab; label: string }> = [{ id: "active", label: "Workbooks" }, { id: "archived", label: "Archived workbooks" }, ...(mayEdit ? [{ id: "deleted" as const, label: "Recently deleted" }] : [])];
-  const [tab, setTab] = useState<Tab>("active");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const move = (event: KeyboardEvent, from: number) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -43,7 +43,7 @@ export function WorkbookList({ canEdit, mayEdit = canEdit, onOpen }: { canEdit: 
         ))}
       </div>
       <div role="tabpanel" id="workbooks-panel" aria-labelledby={`tab-${tab}`}>
-        {tab === "active" ? <ActiveTab canEdit={canEdit} onOpen={onOpen} /> : tab === "archived" ? <ArchivedTab /> : <DeletedTab canRestore={canEdit} />}
+        {tab === "active" ? <ActiveTab canEdit={canEdit} onOpen={onOpen} /> : tab === "archived" ? <ArchivedTab canEdit={canEdit} /> : <DeletedTab canRestore={canEdit} />}
       </div>
     </div>
   );

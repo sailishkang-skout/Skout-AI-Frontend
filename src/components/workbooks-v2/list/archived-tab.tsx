@@ -1,15 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { LIST_PAGE_SIZE, when } from "@/lib/workbooks-v2";
-import { WORKBOOKS_QUERY_KEY, useWorkbooksApi, workbookRunsQueryKey } from "@/lib/workbooks";
+import { useWorkbooksApi, workbookRunsQueryKey } from "@/lib/workbooks";
+import { archiveKey, isConverting, useArchiveApi, type ArchivedSummary, type Conversion } from "@/lib/workbooks-v2-archive";
+import { exportFileName, saveFile } from "@/lib/workbooks-v2-export";
 import { useWorkbookColumnsApi, workbookColumnsQueryKey, workbookRunRowsQueryKey } from "@/lib/workbook-columns";
-import type { EnrichmentWorkbook, WorkbookRun } from "@/types/api";
+import type { WorkbookRun } from "@/types/api";
 import { Pager } from "./pager";
 import { explainError } from "@/lib/workbooks-v2-errors";
 
@@ -23,27 +26,61 @@ const FIELDS = [
 ] as const;
 const words = (value: string) => value.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
+export const ARCHIVE_POLL_MS = 3_000;
+type Opened = Pick<ArchivedSummary, "id" | "name" | "fields">;
+
 /**
- * Workbooks made before Workbooks V2, to look at only (WB2-070). Nothing here edits or runs them, and there is no way
- * to convert one yet: the API for that does not exist.
+ * Workbooks made before Workbooks V2 (WB2-070, WB2-100, WB2-101): to look at, export, and convert to a new workbook.
+ * Nothing here edits or runs them.
  */
-export function ArchivedTab() {
-  const api = useWorkbooksApi();
+export function ArchivedTab({ canEdit }: { canEdit: boolean }) {
+  const api = useArchiveApi();
+  const client = useQueryClient();
   const authReady = useAuthReady();
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<EnrichmentWorkbook | null>(null);
-  const list = useQuery({ ...authQueryOptions, queryKey: WORKBOOKS_QUERY_KEY, queryFn: api.list, enabled: authReady });
+  const [open, setOpen] = useState<Opened | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const list = useQuery({
+    ...authQueryOptions,
+    queryKey: archiveKey(page),
+    queryFn: () => api.list(page, LIST_PAGE_SIZE),
+    enabled: authReady,
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+    // Follows conversions under way; they carry on if this page is closed.
+    refetchInterval: (q) => (q.state.data?.data.some((w) => isConverting(w.conversion)) ? ARCHIVE_POLL_MS : false),
+  });
+
+  const act = async (workbook: ArchivedSummary, what: "convert" | "export") => {
+    setBusy(`${what}:${workbook.id}`);
+    setProblem(null);
+    try {
+      if (what === "convert") {
+        await api.convert(workbook.id);
+        await client.invalidateQueries({ queryKey: archiveKey(page) });
+      } else saveFile(await api.export(workbook.id), exportFileName(`${workbook.name} (archive)`));
+    } catch (error) {
+      setProblem(explainError(error, what === "convert" ? `“${workbook.name}” could not be converted.` : `“${workbook.name}” could not be exported.`));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   if (open) return <ArchivedWorkbook workbook={open} onBack={() => setOpen(null)} />;
   const items = list.data?.data;
   return (
     <div className="space-y-4">
-      <Alert>These workbooks were made before Workbooks V2. You can look at them here; nothing is changed or run. Converting one to V2 isn’t available yet.</Alert>
+      <Alert>
+        These workbooks were made before Workbooks V2. They are read only: you can look at them, export their results, or convert one to a new workbook. Converting copies rows, columns and past results, uses no
+        credits and leaves the old workbook as it is.
+      </Alert>
       {list.isError ? (
         <Alert variant="error" onRetry={() => void list.refetch()}>
           {explainError(list.error, "Archived workbooks could not be loaded.")}
         </Alert>
       ) : null}
+      {problem ? <Alert variant="error">{problem}</Alert> : null}
       {!items ? (
         list.isError ? null : (
           <p role="status" className="text-sm text-muted-foreground">
@@ -54,27 +91,79 @@ export function ArchivedTab() {
         <p className="text-sm text-muted-foreground">There are no archived workbooks.</p>
       ) : (
         <ul className="divide-y rounded-lg border text-sm">
-          {items.slice((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE).map((workbook) => (
-            <li key={workbook.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
-              <span className="min-w-0">
-                <span className="block break-words font-medium">{workbook.name}</span>
-                <span className="text-muted-foreground">
-                  {words(workbook.status)} · last edited {when(workbook.updatedAt)}
+          {items.map((workbook) => (
+            <li key={workbook.id} aria-label={workbook.name} className="space-y-2 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block break-words font-medium">{workbook.name}</span>
+                  <span className="text-muted-foreground">
+                    {workbook.runs === 1 ? "1 run" : `${workbook.runs.toLocaleString("en-US")} runs`}
+                    {workbook.lastRunAt ? ` · last run ${when(workbook.lastRunAt)}` : ""}
+                  </span>
                 </span>
-              </span>
-              <Button type="button" size="sm" variant="outline" aria-label={`Open ${workbook.name}, read only`} onClick={() => setOpen(workbook)}>
-                Open
-              </Button>
+                <span className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="outline" aria-label={`Open ${workbook.name}, read only`} onClick={() => setOpen(workbook)}>
+                    Open
+                  </Button>
+                  {canEdit ? (
+                    <>
+                      <Button type="button" size="sm" variant="outline" aria-label={`Export results of ${workbook.name}`} disabled={busy !== null} onClick={() => void act(workbook, "export")}>
+                        {busy === `export:${workbook.id}` ? "Exporting…" : "Export results"}
+                      </Button>
+                      {!workbook.conversion || workbook.conversion.status === "failed" || (workbook.conversion.status === "completed" && !workbook.conversion.workbookId) ? (
+                        <Button type="button" size="sm" disabled={busy !== null} onClick={() => void act(workbook, "convert")}>
+                          {busy === `convert:${workbook.id}` ? "Starting…" : workbook.conversion?.status === "failed" ? "Try converting again" : "Convert to new workbook"}
+                        </Button>
+                      ) : null}
+                    </>
+                  ) : null}
+                </span>
+              </div>
+              {workbook.conversion ? <ConversionState conversion={workbook.conversion} /> : null}
             </li>
           ))}
         </ul>
       )}
-      {items ? <Pager page={page} pageSize={LIST_PAGE_SIZE} total={items.length} busy={false} onPage={setPage} /> : null}
+      {list.data ? <Pager page={page} pageSize={LIST_PAGE_SIZE} total={list.data.total} busy={list.isPlaceholderData} onPage={setPage} /> : null}
     </div>
   );
 }
 
-function ArchivedWorkbook({ workbook, onBack }: { workbook: EnrichmentWorkbook; onBack: () => void }) {
+function ConversionState({ conversion }: { conversion: Conversion }) {
+  const count = (value: number) => value.toLocaleString("en-US");
+  if (isConverting(conversion)) {
+    return (
+      <p role="status" className="text-muted-foreground">
+        {conversion.status === "queued" || !conversion.totalRows ? "Waiting to convert…" : `Converting: ${count(conversion.doneRows)} of ${count(conversion.totalRows)} rows.`} You can close this page.
+      </p>
+    );
+  }
+  if (conversion.status === "failed") return <Alert variant="error">{conversion.error ?? "The conversion failed."}</Alert>;
+  if (!conversion.workbookId) return <p className="text-muted-foreground">The converted workbook was deleted. You can convert this one again.</p>;
+  return (
+    <div className="space-y-1">
+      <p role="status">
+        Converted.{" "}
+        <Link className="font-medium underline" href={`/enrichment/workbooks-v2/${conversion.workbookId}`}>
+          Open the new workbook
+        </Link>
+      </p>
+      {conversion.excluded ? <p className="text-muted-foreground">{count(conversion.excluded)} people were left out because their data was erased.</p> : null}
+      {conversion.notes.length ? (
+        <details>
+          <summary className="cursor-pointer text-muted-foreground">What changed in the conversion</summary>
+          <ul className="list-disc pl-5 text-muted-foreground">
+            {conversion.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+function ArchivedWorkbook({ workbook, onBack }: { workbook: Opened; onBack: () => void }) {
   const api = useWorkbooksApi();
   const authReady = useAuthReady();
   const runs = useQuery({ ...authQueryOptions, queryKey: workbookRunsQueryKey(workbook.id), queryFn: () => api.listRuns(workbook.id), enabled: authReady });
@@ -89,6 +178,7 @@ function ArchivedWorkbook({ workbook, onBack }: { workbook: EnrichmentWorkbook; 
       <div>
         <h2 className="text-base font-semibold">{workbook.name}</h2>
         <p className="text-muted-foreground">Read only · looked up: {workbook.fields.map(words).join(", ")}</p>
+        <p className="text-muted-foreground">Names, email and phone show each person’s current details. Export results for what each run found.</p>
       </div>
       {runs.isError ? (
         <Alert variant="error" onRetry={() => void runs.refetch()}>
