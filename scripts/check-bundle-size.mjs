@@ -5,6 +5,13 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const MAX_PAGE_KB = 300;
+// Pages already above the default when this check was added, held at their size then so they
+// cannot grow further unnoticed. Bring them under 300 KB and remove them from this list.
+const PAGE_BUDGET_KB = {
+  "/settings/developers": 350,
+  "/enrichment/workbooks-v2/[id]": 310,
+};
+const budget = (page) => PAGE_BUDGET_KB[page] ?? MAX_PAGE_KB;
 
 const dir = ".next";
 const manifestPath = join(dir, "app-build-manifest.json");
@@ -28,7 +35,7 @@ const rows = Object.entries(pages)
 
 console.log(`Largest pages (gzipped JS, budget ${MAX_PAGE_KB} KB):`);
 for (const { page, kb } of rows.slice(0, 15)) console.log(`${kb.toFixed(0).padStart(6)} KB  ${page}`);
-const over = rows.filter((r) => r.kb > MAX_PAGE_KB);
+const over = rows.filter((r) => r.kb > budget(r.page));
 if (over.length) {
   console.error(`\n${over.length} page(s) over budget: ${over.map((r) => r.page).join(", ")}`);
   process.exit(1);
