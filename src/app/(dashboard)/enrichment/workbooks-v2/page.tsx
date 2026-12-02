@@ -8,7 +8,8 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { WorkbookList } from "@/components/workbooks-v2/list/workbook-list";
 import { UnsavedChangesNotice } from "@/components/workbooks-v2/unsaved-changes-notice";
-import { RUN_ACCESS_MESSAGE, useWorkbookPermissions } from "@/lib/workbook-permissions";
+import { useWorkbookAccess } from "@/lib/workbook-access";
+import { RUN_ACCESS_MESSAGE } from "@/lib/workbook-permissions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * the dashboard shell) shows "not on your plan" otherwise, and the API refuses /workbooks-v2 for workspaces without it.
  */
 export default function WorkbooksV2Page() {
-  const { canEdit, canRun, known } = useWorkbookPermissions();
+  const { canEdit, mayEdit, mayRun, known } = useWorkbookAccess();
   const router = useRouter();
   // Run notifications link here with ?workbook=…
   const search = useSearchParams();
@@ -39,9 +40,9 @@ export default function WorkbooksV2Page() {
         }
         description="Live spreadsheets for building and enriching lists, one column at a time."
       />
-      {known && !canRun ? <Alert variant="default">{RUN_ACCESS_MESSAGE}</Alert> : null}
+      {known && !mayRun ? <Alert variant="default">{RUN_ACCESS_MESSAGE}</Alert> : null}
       <UnsavedChangesNotice />
-      {known && !target ? <WorkbookList canEdit={canEdit} onOpen={open} initialTab={search.get("tab") === "archived" ? "archived" : "active"} /> : null}
+      {known && !target ? <WorkbookList canEdit={canEdit} mayEdit={mayEdit} onOpen={open} initialTab={search.get("tab") === "archived" ? "archived" : "active"} /> : null}
     </PageShell>
   );
 }
