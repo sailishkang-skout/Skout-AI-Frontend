@@ -38,7 +38,7 @@ describe("small-screen notice", () => {
     width = at;
     render(<SmallScreenNotice />);
     expect(screen.getByRole("note").textContent).toBe(SMALL_SCREEN_NOTICE);
-    expect(SMALL_SCREEN_NOTICE).toBe("Workbooks are best experienced on a screen 1280px or wider. Please use a larger screen for the full grid experience.");
+    expect(SMALL_SCREEN_NOTICE).toBe("On screens narrower than 1280px, workbooks are view-only. You can look, search, filter, sort and export. To edit or run anything, use a wider window or screen.");
   });
 
   it.each([1280, 1281, 1440, 2560])("does not show at %spx", (at) => {

@@ -35,7 +35,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useFeatureGranted } from "@/lib/access";
-import { formatQueryError, useAuthReady } from "@/lib/api-client";
+import { useAuthReady } from "@/lib/api-client";
+import { explainError, oldWorkbookReason } from "@/lib/workbooks-v2-errors";
 import { useEnrichmentApi } from "@/lib/enrichment";
 import { WORKBOOKS_QUERY_KEY, workbookRunsQueryKey, useWorkbooksApi } from "@/lib/workbooks";
 import { workbookColumnsQueryKey, workbookRunRowsQueryKey, useWorkbookColumnsApi } from "@/lib/workbook-columns";
@@ -175,7 +176,7 @@ export default function WorkbooksPage() {
       </div>
 
       {workbooks.isError && (
-        <Alert variant="error">{formatQueryError(workbooks.error, "Could not load workbooks.")}</Alert>
+        <Alert variant="error">{explainError(workbooks.error, "Could not load workbooks.")}</Alert>
       )}
 
       {!archived && prefill && (workbooks.data?.data.length ?? 0) !== 1 && (
@@ -335,7 +336,7 @@ function CreateWorkbookDialog({ open, onClose }: { open: boolean; onClose: () =>
     <Dialog open={open} onClose={onClose} title="Configure New Workbook">
       <div className="space-y-4 pt-1">
         {create.isError && (
-          <Alert variant="error">{formatQueryError(create.error, "Could not create workbook.")}</Alert>
+          <Alert variant="error">{explainError(create.error, "Could not create workbook.")}</Alert>
         )}
         <div className="space-y-1.5">
           <label htmlFor="wbName" className="text-xs font-medium text-muted-foreground">Workbook Name</label>
@@ -425,7 +426,7 @@ function WorkbookColumnsDialog({ workbook, onClose, archived }: { workbook: Enri
   return (
     <Dialog open onClose={onClose} title={`Column settings — ${workbook.name}`}>
       <div className="space-y-4 pt-1">
-        {remove.isError && <Alert variant="error">{formatQueryError(remove.error, "Could not delete column.")}</Alert>}
+        {remove.isError && <Alert variant="error">{explainError(remove.error, "Could not delete column.")}</Alert>}
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">
             Derived fields and AI research columns, computed after the fixed waterfall on every run.
@@ -531,7 +532,7 @@ function AddColumnDialog({
   return (
     <Dialog open onClose={onClose} title="Add column">
       <div className="space-y-4 pt-1">
-        {create.isError && <Alert variant="error">{formatQueryError(create.error, "Could not create column.")}</Alert>}
+        {create.isError && <Alert variant="error">{explainError(create.error, "Could not create column.")}</Alert>}
 
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-muted-foreground">Column Type</label>
@@ -809,7 +810,7 @@ function RunRow({
         {run.processedRows}/{run.totalRows} rows · {run.succeededRows} succeeded · {run.failedRows} failed ·{" "}
         {run.creditsUsed} credits used{run.creditsBudget ? ` of ${run.creditsBudget}` : ""}
       </p>
-      {run.errorMessage && <p className="text-xs text-destructive">{run.errorMessage}</p>}
+      {run.errorMessage && <p className="text-xs text-destructive">{oldWorkbookReason(run.errorMessage)}</p>}
     </div>
   );
 }
@@ -848,7 +849,7 @@ function RunGridDialog({
           {run.processedRows}/{run.totalRows} rows processed · {run.succeededRows} succeeded · {run.failedRows} failed
         </p>
 
-        {rows.isError && <Alert variant="error">{formatQueryError(rows.error, "Could not load run rows.")}</Alert>}
+        {rows.isError && <Alert variant="error">{explainError(rows.error, "Could not load run rows.")}</Alert>}
 
         {rows.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading rows…</p>
@@ -901,7 +902,7 @@ function RunGridDialog({
                           {!cell || cell.status === "pending" ? (
                             <span className="text-muted-foreground">—</span>
                           ) : cell.status === "failed" ? (
-                            <span className="text-destructive" title={cell.error ?? undefined}>
+                            <span className="text-destructive" title={oldWorkbookReason(cell.error)}>
                               Failed
                             </span>
                           ) : (
@@ -979,7 +980,7 @@ function StartRunDialog({
     <Dialog open onClose={onClose} title="Start Workbook Run">
       <div className="space-y-4 pt-1">
         {start.isError && (
-          <Alert variant="error">{formatQueryError(start.error, "Could not start run.")}</Alert>
+          <Alert variant="error">{explainError(start.error, "Could not start run.")}</Alert>
         )}
         <div className="space-y-1.5">
           <label htmlFor="targetList" className="text-xs font-medium text-muted-foreground">Target List</label>

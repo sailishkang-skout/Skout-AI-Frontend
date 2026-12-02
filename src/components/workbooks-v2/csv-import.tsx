@@ -12,6 +12,7 @@ import { STATUS_LABEL, fileProblem, importTitle, isRunning, refusalReasons, useW
 import { ImportProgress } from "./import-progress";
 import { MappingStep } from "./mapping-step";
 import { explainError } from "@/lib/workbooks-v2-errors";
+import { useEditHint } from "@/lib/workbook-access";
 
 export const POLL_MS = 1_500;
 const KEY = ["workbooks-v2"] as const;
@@ -21,6 +22,7 @@ const KEY = ["workbooks-v2"] as const;
  * and follow the import. Imports are read back from the server, so leaving and returning shows where each one is.
  */
 export function CsvImport({ workbook, canEdit }: { workbook: { id: string; name: string }; canEdit: boolean }) {
+  const editHint = useEditHint("Importing needs permission to edit workbooks.");
   const api = useWorkbookImportApi();
   const client = useQueryClient();
   const authReady = useAuthReady();
@@ -136,7 +138,7 @@ export function CsvImport({ workbook, canEdit }: { workbook: { id: string; name:
           <p className="text-sm text-muted-foreground">Up to 100,000 rows and 50 MB. UTF-8, with the column names on the first line.</p>
         </div>
 
-        {!canEdit ? <Alert>You can follow imports and download their reports. Importing needs permission to edit workbooks.</Alert> : null}
+        {!canEdit ? <Alert>You can follow imports and download their reports. {editHint}</Alert> : null}
 
         {importId && current.isError && !item ? (
           <Alert variant="error" onRetry={() => void current.refetch()}>

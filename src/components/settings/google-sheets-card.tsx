@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useFeatureOn } from "@/lib/access";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
+import { explainError } from "@/lib/workbooks-v2-errors";
 import { SHEETS_CONNECTION_KEY, useGoogleSheetsApi } from "@/lib/google-sheets";
 
 const BADGE = {
@@ -58,11 +59,11 @@ export function GoogleSheetsCard() {
       <CardContent className="space-y-3">
         {connection.isError ? (
           <Alert variant="error" onRetry={() => void connection.refetch()}>
-            {formatQueryError(connection.error, "Your Google Sheets connection could not be loaded.")}
+            {explainError(connection.error, "Your Google Sheets connection could not be loaded.")}
           </Alert>
         ) : null}
-        {connect.error ? <Alert variant="error">{formatQueryError(connect.error, "The connection could not be started.")}</Alert> : null}
-        {disconnect.error ? <Alert variant="error">{formatQueryError(disconnect.error, "Google Sheets could not be disconnected.")}</Alert> : null}
+        {connect.error ? <Alert variant="error">{explainError(connect.error, "The connection could not be started.")}</Alert> : null}
+        {disconnect.error ? <Alert variant="error">{explainError(disconnect.error, "Google Sheets could not be disconnected.")}</Alert> : null}
         {disconnect.data?.disconnected ? (
           <Alert variant={disconnect.data.revokedAtGoogle ? "success" : "warning"}>
             {disconnect.data.revokedAtGoogle

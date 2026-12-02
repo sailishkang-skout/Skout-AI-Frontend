@@ -16,6 +16,7 @@ import { ColumnSelect } from "../add-column/column-picker";
 import { ConditionBuilder } from "./condition-builder";
 import { WaterfallEditor } from "./waterfall-editor";
 import { explainError } from "@/lib/workbooks-v2-errors";
+import { useEditHint } from "@/lib/workbook-access";
 
 interface EnrichmentConfig {
   inputs?: Partial<Record<InputRole, ColumnRef>>;
@@ -39,6 +40,7 @@ function SettingsForm({ workbookId, column, columns, canEdit, onClose }: { workb
   const spec = ENRICHMENTS.find((e) => e.operation === operation);
   const config = column.config as EnrichmentConfig;
   const api = useWorkbooksV2Api();
+  const editHint = useEditHint("Changing them needs permission to edit workbooks.");
   const tools = useColumnToolsApi();
   const sources = useDataSourcesApi();
   const client = useQueryClient();
@@ -120,7 +122,7 @@ function SettingsForm({ workbookId, column, columns, canEdit, onClose }: { workb
   return (
     <ColumnFormContext.Provider value={{ workbookId, columns, options, onDone: onClose, onBack: onClose }}>
       <form className="space-y-6 text-sm" onSubmit={save} noValidate aria-label="Column settings">
-        {canEdit ? null : <Alert>You can look at these settings. Changing them needs permission to edit workbooks.</Alert>}
+        {canEdit ? null : <Alert>You can look at these settings. {editHint}</Alert>}
         <fieldset disabled={!canEdit} className="space-y-6">
           <fieldset className="space-y-2">
             <legend className="font-medium">Which columns to read</legend>
