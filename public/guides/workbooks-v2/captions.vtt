@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:01.677 --> 00:00:06.462
+Open Workbooks V2 from the sidebar. This workspace has no workbooks yet, so choose New workbook.
+
+2
+00:00:06.462 --> 00:00:13.223
+Give it a name and choose Create workbook. A workbook is a live spreadsheet.
+
+3
+00:00:13.223 --> 00:00:17.573
+Choose Add rows, then CSV file. Adding rows runs nothing and costs nothing.
+
+4
+00:00:17.573 --> 00:00:23.118
+Pick the file. Skout suggests where each column goes, and you can change any of them.
+
+5
+00:00:23.118 --> 00:00:28.544
+Choose how to find duplicates. This file has no email column, so import every row.
+
+6
+00:00:28.544 --> 00:00:31.584
+The eight rows are now in the workbook.
+
+7
+00:00:31.584 --> 00:00:36.778
+Choose Add column, then Find work email under Enrichment.
+
+8
+00:00:36.778 --> 00:00:44.394
+Skout has matched the Full name and Company domain columns for you. Adding a column runs nothing and uses no credits.
+
+9
+00:00:44.394 --> 00:00:49.774
+Now choose Run. Running is always your choice: adding rows or columns never starts it.
+
+10
+00:00:49.774 --> 00:00:57.777
+Before anything starts, the preview shows how many rows will run, which are skipped and why, and the most Data Credits this could cost.
+
+11
+00:00:57.777 --> 00:01:04.331
+Data Credits are charged only when a value is found. Misses, errors and skipped rows are free.
+
+12
+00:01:04.331 --> 00:01:08.341
+Choose Start run. The cells fill in as the run works.
+
+13
+00:01:08.341 --> 00:01:16.911
+The run is finished: 6 found, 1 not found, 1 skipped and no errors. Only the 6 found values were charged.
+
+14
+00:01:16.911 --> 00:01:21.479
+Each cell shows its result. Click a cell to see its details.
+
+15
+00:01:21.479 --> 00:01:30.891
+A found email shows its value, a Verified badge, the confidence and the Data Credits charged.
+
+16
+00:01:30.891 --> 00:01:39.332
+A cell with nothing found says why, and costs nothing.
+
+17
+00:01:39.332 --> 00:01:46.382
+A row with no company domain shows Needs input and says what is missing. It is not run, and nothing is charged.
+
+18
+00:01:46.382 --> 00:01:49.026
+Last step: choose Export.
+
+19
+00:01:49.026 --> 00:01:56.189
+Choose which rows to export, all, filtered or selected, and which columns. Then choose Export.
+
+20
+00:01:56.189 --> 00:02:03.000
+The CSV is saved, with the found emails in their own column. That is the whole flow: add rows, add a column, run, check the results, and export.

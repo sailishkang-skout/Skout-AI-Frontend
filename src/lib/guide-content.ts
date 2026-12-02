@@ -1,4 +1,13 @@
 import type { GuideSlug } from "@/lib/guides";
+import { ACTIONS, ENRICHMENTS, FORMULAS } from "@/lib/workbooks-v2-columns";
+import { STATE_LABEL } from "@/lib/workbooks-v2-cells";
+import { DATA_TYPES, DEDUPE_OPTIONS } from "@/lib/workbooks-v2-import";
+import { SCOPES } from "@/lib/workbooks-v2-runs";
+import { MAX_EXPORT_SELECTION } from "@/lib/workbooks-v2-export";
+import { WALKTHROUGH_VIDEO } from "@/lib/workbooks-v2-walkthrough";
+
+/** A short screen recording of the main flow, with captions and a transcript. Only set once the files are published. */
+export type GuideVideo = { src: string; captions: string; poster?: string; transcript: string[] };
 
 export type GuideSectionContent = {
   title: string;
@@ -8,7 +17,122 @@ export type GuideSectionContent = {
   note?: string;
 };
 
-export const GUIDE_CONTENT: Record<GuideSlug, { sections: GuideSectionContent[] }> = {
+const list = (items: ReadonlyArray<{ label: string }>) => items.map((i) => i.label).join(", ");
+const n = (v: number) => v.toLocaleString("en-US");
+
+/**
+ * Workbooks V2 help (WB2-115). Every button, menu and state name here comes from the app's own lists, so it changes
+ * with the product; guide-content.workbooks-v2.test.ts fails if a name used in the text no longer exists.
+ */
+const WORKBOOKS_V2 = {
+  video: WALKTHROUGH_VIDEO,
+  sections: [
+    {
+      title: "How it works",
+      body: [
+        "A workbook is a live spreadsheet. Your rows live in the workbook, and every kind of lookup is a column you add from a menu. Cells fill in as a column runs.",
+        "The whole flow is four steps: Add rows, Add column, Run, then check the results and Export. The first time you open a workbook, a short tour points at each button.",
+      ],
+      note: "Workbooks V2 is in beta and is switched on for your workspace by Skout. If you do not see “Workbooks V2 (beta)” in the sidebar, it is not on for your workspace yet; your existing workbooks keep working either way.",
+    },
+    {
+      title: "1. Create a workbook and add rows",
+      steps: [
+        "Open Workbooks V2 (beta) in the sidebar, choose New workbook, give it a name and choose Create workbook.",
+        "Choose Add rows → CSV file. The file can have up to 100,000 rows and 50 MB, in UTF-8, with the column names on the first line.",
+        "For each column in your file, choose which workbook column it goes into, create a new column for it (name and type), or choose Don’t import.",
+        `Under Skip duplicates by, choose ${list(DEDUPE_OPTIONS)}.`,
+        "Confirm the import. You can follow its progress, and download a report of any rows that were skipped.",
+      ],
+      body: [
+        "Other ways to add rows are in the same Add rows menu: Lists and smart lists, People from Prospect Search, Paste or type, HubSpot contacts or companies (when HubSpot is connected), Apollo saved contacts, Google Sheets and an Inbound webhook. Salesforce and Pipedrive show “(not available yet)”.",
+      ],
+      note: "Adding rows runs nothing and costs nothing. Adding rows later, or editing a cell, never starts a column on its own: you always choose when to run.",
+    },
+    {
+      title: "2. Add columns",
+      description: "Choose Add column. Columns come in five groups.",
+      body: [
+        `Input: ${list(DATA_TYPES)}. Your imported data is in input columns, and typed values are checked (an invalid email is flagged).`,
+        `Enrichment: ${list(ENRICHMENTS)}. These look up data for each row.`,
+        "AI: AI column. Write a prompt and insert other columns from the column picker instead of typing keys by hand.",
+        `Formula: ${list(FORMULAS)}. These work out a value from other columns and cost nothing.`,
+        `Actions: ${list(ACTIONS)}. These send each row somewhere and use no Data Credits.`,
+      ],
+      steps: [
+        "Choose Add column, then the kind of column. For example, Enrichment → Find work email.",
+        "Choose which of your columns it reads. Skout suggests a match from the column names; change it if it is wrong. Find work email needs a LinkedIn URL, or a name and a company domain.",
+        "Optional, in column settings: put your own provider keys before or after Skout data, set a Max credits per row, and add an Only run if condition. Saving runs nothing.",
+      ],
+      note: "A row that is missing a value the column reads shows “Needs input” and is not run. Fill in the value, or map another column in column settings.",
+    },
+    {
+      title: "3. Run a column",
+      description: "Running is a choice you make, and you see the cost before anything starts.",
+      steps: [
+        "Choose Run, then the column and which rows: " + SCOPES.map((s) => s.label).join(", ") + ". (Tick rows first to use Selected rows.)",
+        "Read the preview: how many rows will run, how many are skipped and why, and the Most Data Credits this could cost. Compare it with your Data Credit balance.",
+        "Tick the confirmation if the preview asks for one, then choose Start run.",
+        "Follow progress in Runs. A run carries on in the background, so you can leave the page. You can pause, resume or cancel it there; finished results are kept.",
+      ],
+      note: "Running columns is for workspace owners and admins. If your balance does not cover the most a run could cost, you can choose Run as many rows as the balance covers: rows run in order until the balance runs out, then the run pauses and you can resume it after buying credits.",
+    },
+    {
+      title: "4. Check the results",
+      description: "Every cell shows one of these states.",
+      body: [
+        `${STATE_LABEL.queued}: waiting for its turn. ${STATE_LABEL.running}: being looked up now.`,
+        `${STATE_LABEL.found}: a value was found and checked against the column’s rule (for Find work email, the address must be valid).`,
+        `${STATE_LABEL.not_found}: nothing was found, or nothing passed the column’s quality rule.`,
+        `${STATE_LABEL.skipped}: the row was not run. The preview and the cell say why: an “Only run if” condition, missing inputs, a suppressed or opted-out person, or the maximum credits per row.`,
+        `${STATE_LABEL.error}: the lookup failed. Try the row again later.`,
+        `${STATE_LABEL.needs_input}: a value the column reads is missing.`,
+        "Click a cell to open its details: the value, the confidence, the Data Credits charged, when it was found, and the reason for a miss or error. Choose Retry this row (or Run this row again) to try just that row.",
+      ],
+    },
+    {
+      title: "5. Data Credits and provider names",
+      body: [
+        "Data Credits are charged only when a value is found. Misses, errors, skipped rows and values reused from your Skout data are free, as are formula and action columns. AI columns use your plan’s AI actions, not Data Credits.",
+        "Cells show the value, the confidence and the credits, and never name the data sources Skout uses. Only providers you connected yourself with your own key (Settings → Data providers) are shown by name.",
+      ],
+    },
+    {
+      title: "6. Export",
+      steps: [
+        "Choose Export.",
+        "Under Which rows, choose All rows, Filtered rows (when a filter or search is on) or Selected rows.",
+        "Choose the columns and their order, then choose Export.",
+      ],
+      body: [
+        `You can export up to ${n(MAX_EXPORT_SELECTION)} ticked rows at once. More than ${n(10_000)} rows are prepared in the background and emailed to you as a link.`,
+        "Values that a spreadsheet would run as a formula are written as text, with a ’ in front, so opening the file is safe.",
+      ],
+    },
+    {
+      title: "When something goes wrong",
+      description: "What it means, and what to do.",
+      body: [
+        "“Needs input”: a value the column reads is missing. Fill it in, or map another column in column settings.",
+        "“Not found”: no source had a result. Check the values the row reads; turn on another source in column settings or connect your own key in Settings → Data providers.",
+        "“Skipped: missing inputs”, “Skipped: condition not met”, “Skipped: suppressed or opted out”: nothing was charged. Change the condition or fill the value if the row should run; a suppressed person is skipped on purpose.",
+        "“Something changed since this preview, so nothing was started”: preview the run again and confirm what it shows.",
+        "Not enough credits: buy credits in Settings → Workspace, or run fewer rows.",
+        "A run is paused: open Runs to see why, and Resume it once it is fixed.",
+        "Import problems: correct the file (UTF-8, names on the first line, no more than 100,000 rows and 50 MB) and upload it again.",
+      ],
+      note: "Still stuck? Contact Skout support and say which workbook and which step.",
+    },
+    {
+      title: "Your old workbooks",
+      body: [
+        "Your earlier workbooks are kept on the Archived workbooks tab. You can open them, choose Export results, or choose Convert to new workbook to bring their people, fields and past results into a Workbooks V2 workbook, free of charge. The old workbook is not changed.",
+      ],
+    },
+  ],
+} satisfies { video?: GuideVideo; sections: GuideSectionContent[] };
+
+export const GUIDE_CONTENT: Record<GuideSlug, { video?: GuideVideo; sections: GuideSectionContent[] }> = {
   workspace: {
     sections: [
       {
@@ -529,4 +653,5 @@ export const GUIDE_CONTENT: Record<GuideSlug, { sections: GuideSectionContent[] 
       },
     ],
   },
+  "workbooks-v2": WORKBOOKS_V2,
 };
