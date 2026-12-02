@@ -29,8 +29,8 @@ vi.mock("@/lib/enrichment", () => ({
   }),
 }));
 
-vi.mock("@/components/crm/crm-360-record-picker", () => ({
-  Crm360RecordPicker: () => null,
+vi.mock("@/components/crm/crm-record-picker", () => ({
+  CrmRecordPicker: () => null,
 }));
 
 vi.mock("@/components/crm/next-best-action-card", () => ({

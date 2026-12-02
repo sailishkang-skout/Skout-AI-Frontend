@@ -28,8 +28,8 @@ export default function GlobalError({
           alignItems: "center",
           justifyContent: "center",
           fontFamily: "ui-sans-serif, system-ui, sans-serif",
-          background: "#0a0a0a",
-          color: "#fafafa",
+          background: "#171715",
+          color: "#F2EEE8",
           padding: 24,
         }}
       >
@@ -44,7 +44,7 @@ export default function GlobalError({
             style={{
               border: "1px solid #333",
               background: "#111",
-              color: "#fafafa",
+              color: "#F2EEE8",
               borderRadius: 8,
               padding: "10px 16px",
               cursor: "pointer",

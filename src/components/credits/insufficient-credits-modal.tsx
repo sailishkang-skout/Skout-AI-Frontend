@@ -55,7 +55,7 @@ export function CreditsModalProvider({ children }: { children: ReactNode }) {
         <>
           <button
             type="button"
-            className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-[1px]"
+            className="fixed inset-0 z-[60] bg-black/45"
             aria-label="Close"
             onClick={closeCreditsModal}
           />

@@ -63,7 +63,7 @@ export function ImportProgress({
         aria-valuenow={item.progress}
         className="h-2 overflow-hidden rounded-full bg-muted"
       >
-        <div className={status === "failed" ? "h-full bg-red-500" : "h-full bg-primary"} style={{ width: `${item.progress}%` }} />
+        <div className={status === "failed" ? "h-full bg-destructive" : "h-full bg-primary"} style={{ width: `${item.progress}%` }} />
       </div>
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
         {figures.map(([label, value]) => (

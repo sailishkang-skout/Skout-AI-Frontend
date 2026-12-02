@@ -175,6 +175,33 @@ export interface DealsSummary {
   stages: { stageId: string; name: string; count: number; valueByCurrency: CurrencyValue[] }[];
 }
 
+/** Closed deals of the last `months` calendar months. Amounts are never summed across currencies. */
+export interface WinLossOutcome {
+  count: number;
+  valueByCurrency: CurrencyValue[];
+  averageDaysToClose: number | null;
+}
+
+export interface WinLoss {
+  workspaceId: string;
+  months: number;
+  won: WinLossOutcome;
+  lost: WinLossOutcome;
+  winRate: number | null;
+  byMonth: { month: string; won: number; lost: number; wonValueByCurrency: CurrencyValue[] }[];
+  byLeadSource: { source: string | null; won: number; lost: number }[];
+  byOwner: { ownerId: string | null; ownerName: string | null; won: number; lost: number }[];
+  recent: {
+    id: string;
+    name: string;
+    companyName: string | null;
+    outcome: "won" | "lost";
+    amount: number | null;
+    currency: string;
+    closedAt: string;
+  }[];
+}
+
 /** §8.12 CRM Intelligence — deal-scoped BuyingCommittee. Mirrors apps/crm's
  * buying-committee.routes.ts / buying-committee.service.ts. */
 export type CommitteeMemberRole = "economic_buyer" | "champion" | "influencer" | "blocker" | "user" | "unknown";

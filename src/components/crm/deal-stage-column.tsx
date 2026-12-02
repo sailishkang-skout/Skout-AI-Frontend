@@ -20,6 +20,8 @@ export function DealStageColumn({
   companiesById,
   summary,
   onAddDeal,
+  moreCount,
+  onLoadMore,
   className,
   /** "row" renders a full-width, wrapping strip (used for closed won/lost, always visible at the bottom of the board). */
   layout = "column",
@@ -33,6 +35,9 @@ export function DealStageColumn({
   companiesById: Map<string, Company>;
   summary: { count: number; valueByCurrency: CurrencyValue[] } | undefined;
   onAddDeal: () => void;
+  /** Deals in this stage not loaded yet. */
+  moreCount?: number;
+  onLoadMore?: () => void;
   className?: string;
   layout?: "column" | "row";
   id?: string;
@@ -104,6 +109,15 @@ export function DealStageColumn({
                   </div>
                 ))}
           </SortableContext>
+          {onLoadMore && (moreCount ?? 0) > 0 && (
+          <button
+            type="button"
+            onClick={onLoadMore}
+            className="w-64 rounded-md p-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            Load more ({moreCount})
+          </button>
+        )}
         </div>
       </div>
     );
@@ -134,6 +148,15 @@ export function DealStageColumn({
                 <DealCard key={deal.id} deal={deal} company={companiesById.get(deal.companyId ?? "")} stageId={stage.id} />
               ))}
         </SortableContext>
+        {onLoadMore && (moreCount ?? 0) > 0 && (
+          <button
+            type="button"
+            onClick={onLoadMore}
+            className="w-full rounded-md p-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            Load more ({moreCount})
+          </button>
+        )}
       </div>
     </div>
   );

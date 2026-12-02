@@ -218,7 +218,7 @@ function UploadPanel({ token, onLock }: { token: string; onLock: () => void }) {
     <main className="mx-auto max-w-3xl space-y-6 p-4 py-10 sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Admin data import</h1>
+          <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">Admin data import</h1>
           <p className="text-sm text-muted-foreground">
             Upload CSV, Excel, PDF, PNG, or SVG. Rows are activated into the configured admin
             workspace — not a specific user&apos;s account.

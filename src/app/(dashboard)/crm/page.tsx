@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { ChartLoading } from "@/components/ui/chart-loading";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Briefcase, Building2, CalendarClock, CheckSquare, DollarSign, Users2 } from "lucide-react";
@@ -9,13 +11,22 @@ import { GuideLink } from "@/components/guides/guide-link";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WinLossPanel } from "@/components/crm/win-loss-panel";
 import { PromotionCandidatesPanel } from "@/components/crm/promotion-candidates-panel";
 import { useCrmDashboardApi } from "@/lib/crm/dashboard";
 import { useAuthReady, formatQueryError } from "@/lib/api-client";
 import { ACTIVITY_TYPE_ICON, ACTIVITY_TYPE_LABEL, formatDateTime, formatMoneyByCurrency } from "@/lib/crm-display";
 
-import { PipelineVelocityChart } from "@/components/crm/pipeline-velocity-chart";
-import { DealDistributionDonut } from "@/components/crm/deal-distribution-donut";
+// Recharts is heavy; load it after the page itself is usable.
+const PipelineVelocityChart = dynamic(() => import("@/components/crm/pipeline-velocity-chart").then((m) => m.PipelineVelocityChart), {
+  ssr: false,
+  loading: () => <ChartLoading className="h-[460px]" />,
+});
+const DealDistributionDonut = dynamic(() => import("@/components/crm/deal-distribution-donut").then((m) => m.DealDistributionDonut), {
+  ssr: false,
+  loading: () => <ChartLoading className="h-[460px]" />,
+});
+
 
 function taskStatSub(dueToday: number, overdue: number): string | undefined {
   const parts: string[] = [];
@@ -41,7 +52,7 @@ export default function CrmDashboardPage() {
   });
 
   return (
-    <PageShell data-testid="page-crm-dashboard">
+    <PageShell data-testid="page-crm-dashboard" width="wide">
       <PageHeader
         title="CRM Overview"
         description="Your revenue workspace at a glance."
@@ -111,6 +122,8 @@ export default function CrmDashboardPage() {
         )}
       </div>
 
+      <WinLossPanel />
+
       <PromotionCandidatesPanel />
 
       <Card>
@@ -173,13 +186,13 @@ function StatCard({
   return (
     <Link href={href}>
       <Card className="transition-colors hover:bg-accent/50">
-        <CardContent className="flex items-center gap-3 p-4">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Icon className="h-5 w-5" aria-hidden />
-          </div>
+        <CardContent className="p-4">
           <div>
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="text-2xl font-semibold tabular-nums">{value}</p>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Icon className="h-3.5 w-3.5" aria-hidden />
+              {label}
+            </p>
+            <p className="text-[2.125rem] tabular-nums font-serif font-normal leading-tight">{value}</p>
             {sub && <p className="text-xs text-amber-700 dark:text-amber-400">{sub}</p>}
           </div>
         </CardContent>

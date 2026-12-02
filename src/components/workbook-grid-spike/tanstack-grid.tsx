@@ -232,7 +232,7 @@ export function TanstackGrid({ columnCount = COLUMN_COUNT, latencyMs = 0, height
         style={{ height }}
       >
         <div style={{ width: totalWidth, height: virtualizer.getTotalSize() + HEADER_HEIGHT, position: "relative" }}>
-          <div role="row" className="sticky top-0 z-20 flex border-b bg-muted/80 backdrop-blur" style={{ height: HEADER_HEIGHT, width: totalWidth }}>
+          <div role="row" className="sticky top-0 z-20 flex border-b bg-muted" style={{ height: HEADER_HEIGHT, width: totalWidth }}>
             <div className="sticky left-0 z-30 shrink-0 border-r bg-muted px-2 py-2 text-xs text-muted-foreground" style={{ width: MARKER_WIDTH }} />
             {leafColumns.map((column) => {
               const pinned = column.getIsPinned() === "start";

@@ -115,12 +115,12 @@ describe("EmailSection — editing", () => {
   });
 });
 
-describe("EmailSection — God Mode", () => {
+describe("EmailSection — Custom", () => {
   const withA = () => mkStep({ subject: "S-A", bodyTemplate: "<p>B-A</p>", variants: [filled("A", "A"), mkVariant("B")] });
 
   it("adds C with a 20% share, and removing it folds traffic back", () => {
     const { latest } = renderEmail(withA());
-    fireEvent.click(screen.getByRole("button", { name: "+ C · God Mode" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ C · Custom" }));
     screen.getByRole("tab", { name: /^C · 20%/ });
     expect(latest().godMode).toBe(true);
     expect(weights(latest())).toEqual([40, 40, 20]);
@@ -135,7 +135,7 @@ describe("EmailSection — God Mode", () => {
 
   it("rebalances the other variants when one share is typed", () => {
     const { latest } = renderEmail(withA());
-    fireEvent.click(screen.getByRole("button", { name: "+ C · God Mode" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ C · Custom" }));
     fireEvent.change(screen.getByLabelText("Variant A traffic %"), { target: { value: "60" } });
     expect(weights(latest())).toEqual([60, 27, 13]);
   });

@@ -166,7 +166,7 @@ export function FlowBuilder({
           })}
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-          A/B variants are on by default for Email and LinkedIn. Enable <strong>C</strong> for God Mode extra testing.
+          A/B variants are on by default for Email and LinkedIn. Enable <strong>C</strong> for Custom extra testing.
         </p>
       </aside>
 

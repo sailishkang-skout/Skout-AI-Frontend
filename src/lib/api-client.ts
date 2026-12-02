@@ -5,7 +5,8 @@ import {
   isJwtExpiredMessage,
   parseAuthErrorCodeFromBody,
 } from "@/lib/auth-error-codes";
-import { useAuthAdapter, AUTH_ENABLED } from "@/lib/auth";
+import { useAuthAdapter } from "@/lib/auth";
+import { AUTH_ENABLED } from "@/lib/auth/mode";
 import { handleSessionRevoked } from "@/lib/auth/custom-auth-adapter";
 
 export { AUTH_ENABLED };

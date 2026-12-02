@@ -103,7 +103,7 @@ export default function NotificationSettingsPage() {
   const currentSlackUrl = slackUrl ?? workspace.data?.data.slackWebhookUrl ?? "";
 
   return (
-    <PageShell width="narrow">
+    <PageShell width="wide">
       <PageHeader
         title="Notifications"
         description="Choose how you're notified per alert type, and connect Slack for high-priority delivery outside the app."

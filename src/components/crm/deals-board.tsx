@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { closestCenter, DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { Plus } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
@@ -20,6 +20,23 @@ import { DealQuickCreateDialog } from "./deal-quick-create-dialog";
 import { PipelineCreateDialog } from "./pipeline-create-dialog";
 
 const DEALS_QUERY_KEY = ["crm", "deals"] as const;
+const STAGE_DEALS_KEY = [...DEALS_QUERY_KEY, "stage"] as const;
+const STAGE_PAGE = 25;
+/** The list APIs return at most this many rows per request. */
+const MAX_LIMIT = 100;
+
+/** Reads `count` rows (or all of them) from a paged list API. */
+async function readRows<T>(
+  list: (page: { limit: number; offset: number }) => Promise<CrmListEnvelope<T>>,
+  count = Number.POSITIVE_INFINITY
+): Promise<CrmListEnvelope<T>> {
+  const data: T[] = [];
+  for (;;) {
+    const res = await list({ limit: Math.min(MAX_LIMIT, count - data.length), offset: data.length });
+    data.push(...res.data);
+    if (res.data.length === 0 || data.length >= Math.min(count, res.total)) return { ...res, data };
+  }
+}
 
 export function DealsBoard() {
   const queryClient = useQueryClient();
@@ -52,12 +69,6 @@ export function DealsBoard() {
     setSelectedPipelineId(list.find((p) => p.isDefault)?.id ?? list[0]!.id);
   }, [pipelines.data, selectedPipelineId]);
 
-  const deals = useQuery({
-    queryKey: DEALS_QUERY_KEY,
-    queryFn: () => dealsApi.list({ limit: 100 }),
-    enabled: authReady,
-  });
-
   const summary = useQuery({
     queryKey: ["crm", "deals", "summary"],
     queryFn: () => dealsApi.getSummary(),
@@ -65,8 +76,8 @@ export function DealsBoard() {
   });
 
   const companies = useQuery({
-    queryKey: ["crm", "companies", { forPicker: true }],
-    queryFn: () => companiesApi.list({ limit: 100 }),
+    queryKey: ["crm", "companies", { forBoard: true }],
+    queryFn: () => readRows((page) => companiesApi.list(page)),
     enabled: authReady,
   });
 
@@ -81,25 +92,43 @@ export function DealsBoard() {
     () => [...(pipeline?.stages ?? [])].sort((a, b) => a.orderIndex - b.orderIndex),
     [pipeline]
   );
+  const [stageLimits, setStageLimits] = useState<Record<string, number>>({});
+  const stageQueries = useQueries({
+    queries: stages.map((stage) => {
+      const limit = stageLimits[stage.id] ?? STAGE_PAGE;
+      return {
+        queryKey: [...STAGE_DEALS_KEY, stage.id, limit],
+        queryFn: () => readRows((page) => dealsApi.list({ ...page, stageId: stage.id }), limit),
+        enabled: authReady,
+        placeholderData: keepPreviousData,
+      };
+    }),
+  });
+  const dealsLoading = stageQueries.some((q) => q.isLoading);
+  const dealsError = stageQueries.find((q) => q.isError)?.error;
+
   const openStages = useMemo(() => stages.filter((s) => !s.isClosedWon && !s.isClosedLost), [stages]);
+  const [closedOpen, setClosedOpen] = useState(false);
   const closedStages = useMemo(() => stages.filter((s) => s.isClosedWon || s.isClosedLost), [stages]);
 
   useEffect(() => {
     if (!highlightStageId || stages.length === 0) return;
+    if (closedStages.some((s) => s.id === highlightStageId)) setClosedOpen(true);
     document
       .getElementById(`deal-stage-${highlightStageId}`)
       ?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-  }, [highlightStageId, stages.length]);
+  }, [highlightStageId, stages.length, closedStages, closedOpen]);
 
-  const dealsByStage = useMemo(() => {
-    const map = new Map<string, Deal[]>();
-    for (const deal of deals.data?.data ?? []) {
-      const list = map.get(deal.stageId) ?? [];
-      list.push(deal);
-      map.set(deal.stageId, list);
-    }
-    return map;
-  }, [deals.data]);
+  const dealsByStage = new Map(stages.map((stage, i) => [stage.id, stageQueries[i]?.data?.data ?? []] as const));
+  const moreInStage = new Map(
+    stages.map((stage, i) => {
+      const data = stageQueries[i]?.data;
+      return [stage.id, data ? Math.max(0, data.total - data.data.length) : 0] as const;
+    })
+  );
+  const closedCount = stages.reduce((n, stage, i) => (closedStages.includes(stage) ? n + (stageQueries[i]?.data?.total ?? 0) : n), 0);
+  const loadMore = (stageId: string) =>
+    setStageLimits((prev) => ({ ...prev, [stageId]: (prev[stageId] ?? STAGE_PAGE) + STAGE_PAGE }));
 
   const summaryByStage = useMemo(
     () => new Map((summary.data?.stages ?? []).map((s) => [s.stageId, { count: s.count, valueByCurrency: s.valueByCurrency }])),
@@ -126,14 +155,20 @@ export function DealsBoard() {
     mutationFn: ({ dealId, stageId }: { dealId: string; stageId: string }) => dealsApi.update(dealId, { stageId }),
     onMutate: async ({ dealId, stageId }) => {
       await queryClient.cancelQueries({ queryKey: DEALS_QUERY_KEY });
-      const previous = queryClient.getQueryData<CrmListEnvelope<Deal>>(DEALS_QUERY_KEY);
-      queryClient.setQueryData<CrmListEnvelope<Deal>>(DEALS_QUERY_KEY, (old) =>
-        old ? { ...old, data: old.data.map((d) => (d.id === dealId ? { ...d, stageId } : d)) } : old
-      );
+      const previous = queryClient.getQueriesData<CrmListEnvelope<Deal>>({ queryKey: STAGE_DEALS_KEY });
+      const moving = previous.flatMap(([, env]) => env?.data ?? []).find((d) => d.id === dealId);
+      for (const [key, env] of previous) {
+        if (!env || !moving) continue;
+        if (key[STAGE_DEALS_KEY.length] === stageId) {
+          queryClient.setQueryData(key, { ...env, total: env.total + 1, data: [{ ...moving, stageId }, ...env.data.filter((d) => d.id !== dealId)] });
+        } else if (env.data.some((d) => d.id === dealId)) {
+          queryClient.setQueryData(key, { ...env, total: env.total - 1, data: env.data.filter((d) => d.id !== dealId) });
+        }
+      }
       return { previous };
     },
     onError: (_err, _vars, context) => {
-      if (context?.previous) queryClient.setQueryData(DEALS_QUERY_KEY, context.previous);
+      for (const [key, env] of context?.previous ?? []) queryClient.setQueryData(key, env);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: DEALS_QUERY_KEY });
@@ -150,7 +185,7 @@ export function DealsBoard() {
     moveStage.mutate({ dealId: String(active.id), stageId: targetStageId });
   }
 
-  if (pipelines.isLoading || deals.isLoading) {
+  if (pipelines.isLoading || dealsLoading) {
     return (
       <div className="flex gap-4 overflow-x-auto pb-2">
         {Array.from({ length: 4 }).map((_, i) => (
@@ -160,10 +195,10 @@ export function DealsBoard() {
     );
   }
 
-  if (pipelines.isError || deals.isError) {
+  if (pipelines.isError || dealsError) {
     return (
-      <Alert variant="error" onRetry={() => { pipelines.refetch(); deals.refetch(); }}>
-        {formatQueryError(pipelines.error ?? deals.error, "Could not load the pipeline board.")}
+      <Alert variant="error" onRetry={() => { pipelines.refetch(); stageQueries.forEach((q) => q.refetch()); }}>
+        {formatQueryError(pipelines.error ?? dealsError, "Could not load the pipeline board.")}
       </Alert>
     );
   }
@@ -221,15 +256,24 @@ export function DealsBoard() {
               companiesById={companiesById}
               summary={summaryByStage.get(stage.id)}
               onAddDeal={() => setQuickCreateStageId(stage.id)}
+              moreCount={moreInStage.get(stage.id)}
+              onLoadMore={() => loadMore(stage.id)}
               className="flex-1 basis-64"
             />
           ))}
         </div>
 
         {closedStages.length > 0 && (
-          <div className="rounded-xl bg-muted/30 p-4">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Closed</p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="rounded-xl bg-muted/30 px-4 py-3">
+            <button
+              type="button"
+              aria-expanded={closedOpen}
+              onClick={() => setClosedOpen((v) => !v)}
+              className="text-sm font-medium text-muted-foreground hover:text-foreground"
+            >
+              {closedOpen ? "Hide closed deals" : `Show closed deals (${closedCount})`}
+            </button>
+            {closedOpen && <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
               {closedStages.map((stage) => (
                 <DealStageColumn
                   key={stage.id}
@@ -240,10 +284,12 @@ export function DealsBoard() {
                   companiesById={companiesById}
                   summary={summaryByStage.get(stage.id)}
                   onAddDeal={() => setQuickCreateStageId(stage.id)}
+                  moreCount={moreInStage.get(stage.id)}
+                  onLoadMore={() => loadMore(stage.id)}
                   layout="row"
                 />
               ))}
-            </div>
+            </div>}
           </div>
         )}
       </DndContext>

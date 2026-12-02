@@ -45,7 +45,7 @@ export default function AlertRulesPage() {
   });
 
   return (
-    <PageShell width="narrow" data-testid="page-alert-rules">
+    <PageShell width="wide" data-testid="page-alert-rules">
       <PageHeader
         title="Signal alerts"
         description="Get notified the moment an important signal lands on an account you own — funding, hiring, tech changes, or risk signals like engagement decay."

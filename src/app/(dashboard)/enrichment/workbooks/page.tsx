@@ -2,6 +2,7 @@
 
 /** R8.3 — enrichment workbooks: ordered-provider waterfall config + pausable/resumable runs. */
 
+import { Building2, Mail, Phone, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -57,12 +58,17 @@ const FIELD_LABEL: Record<WorkbookField, string> = {
   phone: "Direct Phone",
 };
 
-const FIELD_ICON: Record<WorkbookField, string> = {
-  company: "🏢",
-  email: "✉️",
-  validation: "🛡️",
-  phone: "📞",
+const FIELD_ICON: Record<WorkbookField, LucideIcon> = {
+  company: Building2,
+  email: Mail,
+  validation: ShieldCheck,
+  phone: Phone,
 };
+
+function FieldIcon({ field }: { field: WorkbookField }) {
+  const Icon = FIELD_ICON[field];
+  return <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />;
+}
 
 const RUN_STATUS_TONE: Record<WorkbookRunStatus, "success" | "warning" | "muted" | "danger"> = {
   queued: "muted",
@@ -115,8 +121,8 @@ export default function WorkbooksPage() {
   return (
     <PageShell width="narrow">
       <PageHeader
-        title="Enrichment Workbook"
-        description="Run multi-provider enrichment waterfalls with credit budgets, quality thresholds and pausable execution."
+        title="Waterfall enrichment"
+        description="Try providers in order until one finds the answer, within a credit budget and quality threshold you set."
         actions={
           archived ? undefined : (
             <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
@@ -256,7 +262,7 @@ export default function WorkbooksPage() {
                       {wb.fields.map((field, idx) => (
                         <div key={field} className="flex items-center gap-1.5">
                           <span className="inline-flex items-center gap-1 rounded-md bg-background px-2.5 py-1 text-xs font-medium border border-border shadow-xs">
-                            <span>{FIELD_ICON[field]}</span>
+                            <FieldIcon field={field} />
                             <span>{FIELD_LABEL[field]}</span>
                           </span>
                           {idx < wb.fields.length - 1 && (
@@ -357,7 +363,7 @@ function CreateWorkbookDialog({ open, onClose }: { open: boolean; onClose: () =>
                     : "border-border text-muted-foreground hover:bg-accent"
                 }`}
               >
-                <span>{FIELD_ICON[f]}</span>
+                <FieldIcon field={f} />
                 <span>{FIELD_LABEL[f]}</span>
               </button>
             ))}

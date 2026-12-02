@@ -1,5 +1,8 @@
 "use client";
 
+import { SignalIcon } from "@/components/signals/signal-icon";
+import dynamic from "next/dynamic";
+import { ChartLoading } from "@/components/ui/chart-loading";
 /** R12.2/R12.3 — TAM detail: coverage funnel + segment breakdown + drill-in to a live list.
  * The signal-overlay toggle surfaces the signal legend that appears on drilled-in account rows
  * (R11.3), so a rep can read a segment's intent/risk at a glance before pushing it to outreach. */
@@ -16,11 +19,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
-import { signalIcon, signalLabel } from "@/lib/signals";
+import { signalLabel } from "@/lib/signals";
 import { segmentDimensionLabel, useTamApi, type DrillInInput } from "@/lib/tam";
-import { CoverageFunnelChart } from "@/components/tam/coverage-funnel-chart";
 import { MarketIntelligenceSuggestions } from "@/components/tam/market-intelligence-suggestions";
 import type { TamCoverageFunnel, TamSegmentBucket } from "@/types/api";
+
+// Recharts is heavy; load it after the page itself is usable.
+const CoverageFunnelChart = dynamic(() => import("@/components/tam/coverage-funnel-chart").then((m) => m.CoverageFunnelChart), {
+  ssr: false,
+  loading: () => <ChartLoading className="h-[300px] border-0 p-0" />,
+});
 
 const OVERLAY_LEGEND = ["headcount_growth", "tech_adopted", "recent_funding", "engagement_decay", "negative_sentiment"];
 
@@ -150,7 +158,7 @@ export default function TamDetailPage() {
                 <div className="flex flex-wrap gap-2">
                   {OVERLAY_LEGEND.map((t) => (
                     <span key={t} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
-                      <span>{signalIcon(t)}</span>
+                      <SignalIcon type={t} />
                       {signalLabel(t)}
                     </span>
                   ))}
@@ -207,7 +215,7 @@ export default function TamDetailPage() {
                               {showSignals && (
                                 <span className="inline-flex gap-0.5 text-xs" aria-hidden title="Signal overlay on — badges appear on the drilled list">
                                   {OVERLAY_LEGEND.slice(0, 3).map((t) => (
-                                    <span key={t}>{signalIcon(t)}</span>
+                                    <SignalIcon key={t} type={t} />
                                   ))}
                                 </span>
                               )}

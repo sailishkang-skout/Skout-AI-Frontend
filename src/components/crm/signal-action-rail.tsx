@@ -4,13 +4,14 @@
  * driving this account, each independently one-click actionable — not just the single AI
  * suggestion NextBestActionCard already offers, and not just read-only text. */
 
+import { SignalIcon } from "@/components/signals/signal-icon";
 import { useState } from "react";
 import { Radar } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EnrollInSequencePanel } from "@/components/lists/enroll-in-sequence-panel";
-import { signalIcon, signalLabel, signalReasonText, timeAgoShort } from "@/lib/signals";
+import { signalLabel, signalReasonText, timeAgoShort } from "@/lib/signals";
 import type { Signal } from "@/types/api";
 
 const MAX_RAIL_ITEMS = 3;
@@ -57,7 +58,7 @@ export function SignalActionRail({
             <li key={signal.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
               <div className="flex min-w-0 items-start gap-2.5">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs">
-                  {signalIcon(signal.signalType)}
+                  <SignalIcon type={signal.signalType} />
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">

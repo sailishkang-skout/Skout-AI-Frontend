@@ -120,7 +120,7 @@ export function MarketIntelligenceSuggestions({
   const marketEconomics = entries.find((e) => e.fieldCategory === "market_economics");
 
   return (
-    <Card className="border-primary/30 bg-gradient-to-br from-card via-card/90 to-primary/5 shadow-md">
+    <Card className="border-primary/25 bg-card">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-1">

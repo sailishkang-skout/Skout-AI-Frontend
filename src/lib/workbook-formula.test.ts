@@ -11,7 +11,8 @@ const columns = new Set(vectors.columns);
 
 describe("formulas in the browser", () => {
   it("run the API's engine, byte for byte: copy both files from the backend when it changes", () => {
-    const code = readFileSync(path.resolve(process.cwd(), "src/lib/workbook-formula.ts"));
+    // Hash with LF endings, so a Windows checkout (core.autocrlf) gives the same result.
+    const code = readFileSync(path.resolve(process.cwd(), "src/lib/workbook-formula.ts"), "utf8").replace(/\r\n/g, "\n");
     expect(createHash("sha256").update(code).digest("hex")).toBe(vectors.engineSha256);
   });
 

@@ -10,7 +10,7 @@ export function PlaceholderPage({ title, description, apiPath }: PlaceholderPage
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">{title}</h1>
         <p className="text-muted-foreground">{description}</p>
       </div>
       <Card>

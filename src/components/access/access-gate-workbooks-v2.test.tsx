@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccessState } from "@/lib/access";
@@ -25,9 +26,11 @@ const state = (features: Partial<AccessState["features"]>, status: AccessState["
 function renderAt(pathname: string) {
   nav.pathname = pathname;
   return render(
-    <AccessGate>
-      <p>page content</p>
-    </AccessGate>
+    <QueryClientProvider client={new QueryClient()}>
+      <AccessGate>
+        <p>page content</p>
+      </AccessGate>
+    </QueryClientProvider>
   );
 }
 

@@ -81,7 +81,7 @@ describe("Workbooks V2 walkthrough video", () => {
   });
 
   it("has a transcript that says what the captions say, cue for cue, in order", () => {
-    const vtt = readFileSync(path.join(dir, "captions.vtt"), "utf8");
+    const vtt = readFileSync(path.join(dir, "captions.vtt"), "utf8").replace(/\r\n/g, "\n");
     expect(vtt.startsWith("WEBVTT")).toBe(true);
     const cues = vtt.split(/\n\n+/).slice(1).map((block) => block.split("\n").slice(2).join(" ").trim()).filter(Boolean);
     expect(cues).toEqual(guide.video!.transcript);

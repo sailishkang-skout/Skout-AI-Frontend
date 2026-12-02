@@ -37,6 +37,9 @@ async function show() {
       <ProspectsSearchPage />
     </QueryClientProvider>
   );
+  // Nothing is searched, or paid for, until the person asks.
+  expect(api.mock.calls.some(([path]) => path === "/api/v1/search/prospects")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
   await screen.findByLabelText("Select Person 1");
 }
 const pick = (...people: number[]) => people.forEach((i) => fireEvent.click(screen.getByLabelText(`Select Person ${i}`)));

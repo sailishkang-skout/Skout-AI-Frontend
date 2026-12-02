@@ -85,7 +85,7 @@ describe("TanStack grid spike (jsdom: logic and rendering, not scroll performanc
     fireEvent.keyDown(grid, { key: "ArrowRight", shiftKey: true });
     expect(screen.getByTestId("selected-count").textContent).toBe("3 cells selected");
     fireEvent.keyDown(grid, { key: "a", ctrlKey: true });
-    expect(screen.getByTestId("selected-count").textContent).toBe("3,000,000 cells selected");
+    expect(screen.getByTestId("selected-count").textContent).toBe(`${(3_000_000).toLocaleString()} cells selected`);
   });
 
   it("copies the selected block as tab-separated text that matches the data", async () => {

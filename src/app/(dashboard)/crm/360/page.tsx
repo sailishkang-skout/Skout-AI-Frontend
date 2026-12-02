@@ -1,24 +1,37 @@
 "use client";
 
+import { SignalIcon } from "@/components/signals/signal-icon";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, ChevronDown } from "lucide-react";
+import { Loader2, ChevronDown, StickyNote } from "lucide-react";
 import { NextBestActionCard } from "@/components/crm/next-best-action-card";
 import { SignalActionRail } from "@/components/crm/signal-action-rail";
-import { Crm360RecordPicker } from "@/components/crm/crm-360-record-picker";
+import { CrmRecordPicker } from "@/components/crm/crm-record-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatQueryError, useAuthReady, useApiFetch } from "@/lib/api-client";
 import { useDexterPlatformApi } from "@/lib/dexter-platform";
 import { useEnrichmentApi } from "@/lib/enrichment";
-import { signalIcon, signalLabel, signalReasonText, timeAgoShort } from "@/lib/signals";
+import { signalLabel, signalReasonText, timeAgoShort } from "@/lib/signals";
+import { ACTIVITY_TYPE_ICON, ACTIVITY_TYPE_LABEL, dealStatusTone, formatMoney } from "@/lib/crm-display";
 import type { Signal } from "@/types/api";
+import type { ActivityType, Deal } from "@/types/crm";
 import type { RegionalBriefFieldCategory, ResolvedBriefEntry, ResolvedBrief } from "@/lib/regional-brief";
+
+interface TimelineActivity {
+  id: string;
+  activityType: string;
+  subject: string | null;
+  body: string | null;
+  occurredAt: string;
+}
 
 // Evidence ledger interface from existing implementation
 interface EvidenceRow {
@@ -146,8 +159,8 @@ function EvidencePanel({
                   <span>Confidence: {Math.round(item.confidence * 100)}%</span>
                 </div>
                 <p className="text-muted-foreground">
-                  {isExpiringSoon && "⚠️ Expiring soon · "}
-                  {isLowConfidence && "⚠️ Low confidence · "}
+                  {isExpiringSoon && "Expiring soon · "}
+                  {isLowConfidence && "Low confidence · "}
                   Fresh until: {formatDate(item.freshnessExpiresAt)}
                 </p>
               </div>
@@ -303,7 +316,7 @@ export default function Account360Page() {
   });
 
   return (
-    <PageShell width="narrow">
+    <PageShell width="wide">
       <PageHeader
         title={mode === "account" ? "Account 360" : "Person 360"}
         description={
@@ -314,33 +327,56 @@ export default function Account360Page() {
       />
 
       <Card>
-        <CardContent className="space-y-4 pt-6">
-          <div className="flex gap-2">
-            <Button variant={mode === "account" ? "default" : "secondary"} onClick={() => switchMode("account")}>
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+          <div role="group" aria-label="Record type" className="flex gap-2">
+            <Button variant={mode === "account" ? "default" : "secondary"} aria-pressed={mode === "account"} onClick={() => switchMode("account")}>
               Account
             </Button>
-            <Button variant={mode === "person" ? "default" : "secondary"} onClick={() => switchMode("person")}>
+            <Button variant={mode === "person" ? "default" : "secondary"} aria-pressed={mode === "person"} onClick={() => switchMode("person")}>
               Person
             </Button>
           </div>
-          <Crm360RecordPicker mode={mode} onSelect={(id) => loadRecord(id, mode)} />
+          <CrmRecordPicker
+            key={mode}
+            kind={mode === "account" ? "company" : "contact"}
+            value={lookupId ?? ""}
+            selectedLabel={data ? recordLabel : undefined}
+            onChange={(id) => loadRecord(id, mode)}
+            className="flex-1"
+          />
         </CardContent>
       </Card>
 
-      {active.isError && <Alert variant="error">{formatQueryError(active.error, "360 load failed.")}</Alert>}
+      {!lookupId && (
+        <Card className="border-dashed">
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            {mode === "account"
+              ? "Choose an account to see its people, signals, deals and timeline."
+              : "Choose a person to see their facts, signals and timeline."}
+          </CardContent>
+        </Card>
+      )}
+
+      {active.isLoading && (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]" data-testid="account-360-loading">
+          <Skeleton className="h-72 w-full rounded-lg" />
+          <Skeleton className="h-72 w-full rounded-lg" />
+        </div>
+      )}
+
+      {active.isError && (
+        <Alert variant="error" onRetry={() => active.refetch()}>
+          {formatQueryError(active.error, "360 load failed.")}
+        </Alert>
+      )}
 
       {data && (
         <div className="space-y-4">
-          {nbaTarget && (
-            <NextBestActionCard entityType={nbaTarget.entityType} entityId={nbaTarget.entityId} />
-          )}
-          <SignalActionRail signals={signals} enrollProspectId={targetProspectId} />
-
           {/* Main Record Header Card */}
           <Card className="border-l-4 border-l-primary relative">
             <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
                   <CardTitle className="text-xl">
                     {mode === "account"
                       ? ((data as unknown as { company?: { name?: string } }).company?.name ?? "Account Profile")
@@ -350,7 +386,7 @@ export default function Account360Page() {
                     {mode} 360 View
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {mode === "account" ? (
                     <>
                       <Button
@@ -406,7 +442,7 @@ export default function Account360Page() {
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                     {(() => {
                       const companyId = lookupId;
-                      const company = (data as unknown as { company?: { domain?: string; industry?: string; employeeCount?: number; country?: string } }).company;
+                      const company = (data as unknown as { company?: { domain?: string; industry?: string; employeeCount?: number; location?: string } }).company;
                       return (
                         <>
                           <EvidencePanel
@@ -442,7 +478,7 @@ export default function Account360Page() {
                           <EvidencePanel
                             attribute="country"
                             label="Location"
-                            value={company?.country}
+                            value={company?.location}
                             companyId={companyId || undefined}
                             isExpanded={expandedEvidence.has("country")}
                             onToggle={toggleEvidence}
@@ -477,220 +513,245 @@ export default function Account360Page() {
             </CardContent>
           </Card>
 
-          {/* Account View: Buying Committee & Influence Map */}
-          {mode === "account" && "buyingCommittee" in data && Array.isArray(data.buyingCommittee) && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center justify-between">
-                  <span>Buying Committee &amp; Influence Map</span>
-                  <span className="text-xs font-normal text-muted-foreground">{data.buyingCommittee.length} Stakeholders</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {data.buyingCommittee.map((member: { id: string; fullName: string; title: string; role: string; email?: string }) => (
-                    <div key={member.id} className="rounded-lg border bg-card p-3 shadow-sm space-y-1">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-semibold text-foreground">{member.fullName}</p>
-                        <span className="rounded bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">
-                          {member.role}
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">{member.title}</p>
-                      {member.email && <p className="text-xs text-muted-foreground font-mono">{member.email}</p>}
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="min-w-0 space-y-4">
+              {/* Account View: Buying Committee & Influence Map */}
+              {mode === "account" && "buyingCommittee" in data && Array.isArray(data.buyingCommittee) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center justify-between">
+                      <span>Buying Committee &amp; Influence Map</span>
+                      <span className="text-xs font-normal text-muted-foreground">{data.buyingCommittee.length} Stakeholders</span>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {data.buyingCommittee.map((member: { id: string; fullName: string; title: string; role: string; email?: string }) => (
+                        <div key={member.id} className="min-w-0 space-y-1 rounded-lg border bg-card p-3 shadow-sm">
+                          <div className="flex items-center justify-between">
+                            <p className="text-sm font-semibold text-foreground">{member.fullName}</p>
+                            <span className="rounded bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">
+                              {member.role}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">{member.title}</p>
+                          {member.email && (
+                        <p className="truncate text-xs text-muted-foreground" title={member.email}>
+                          {member.email}
+                        </p>
+                      )}
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* SS-12: Regional Intelligence Section */}
+              {(mode === "account" || mode === "person") && (() => {
+                const location = data?.company?.location;
+                const regionalIntelligence = data?.regionalIntelligence;
+                const regionalIntel = regionalIntelligence?.entries;
+                if (!location || !regionalIntel || !Array.isArray(regionalIntel) || regionalIntel.length === 0) return null;
+
+                return (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center justify-between">
+                        <span>Regional Intelligence for {location}</span>
+                        <span className="text-xs font-normal text-muted-foreground">{regionalIntel.length} insights</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {regionalIntel.map((intel, index) => (
+                          <div key={index} className="rounded-lg border p-3 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                {REGIONAL_CATEGORY_LABELS[intel.fieldCategory] || intel.fieldCategory}
+                              </p>
+                              <Badge className={`text-[10px] ${intel.confidence >= 0.7 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300" : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"}`}>
+                                {Math.round(intel.confidence * 100)}% confidence
+                              </Badge>
+                            </div>
+                            <p className="text-sm font-medium">{intel.content.summary}</p>
+                            {intel.content.details.length > 0 && (
+                              <ul className="text-xs text-muted-foreground space-y-1">
+                                {intel.content.details.map((detail, i) => (
+                                  <li key={i}>• {detail}</li>
+                                ))}
+                              </ul>
+                            )}
+                            <div className="flex items-center gap-2 mt-2 text-[10px] text-muted-foreground">
+                              <span>Source: {intel.source}</span>
+                              <span>·</span>
+                              <span>Effective: {new Date(intel.effectiveDate).toLocaleDateString()}</span>
+                              {intel.isStale && <span className="text-amber-600">· Stale</span>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })()}
+
+              {/* Person View: Professional Facts vs Inferred Context */}
+              {mode === "person" && "professionalFacts" in data && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Verified Professional Facts</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2 text-xs">
+                      <div className="flex justify-between border-b pb-1">
+                        <span className="text-muted-foreground">Full Name:</span>
+                        <span className="font-semibold">{(data as unknown as { professionalFacts?: { fullName?: string } }).professionalFacts?.fullName}</span>
+                      </div>
+                      <div className="flex justify-between border-b pb-1">
+                        <span className="text-muted-foreground">Work Email:</span>
+                        <span className="font-semibold">{(data as unknown as { professionalFacts?: { email?: string } }).professionalFacts?.email ?? "Unverified"}</span>
+                      </div>
+                      <div className="flex justify-between border-b pb-1">
+                        <span className="text-muted-foreground">Title:</span>
+                        <span className="font-semibold">{(data as unknown as { professionalFacts?: { title?: string } }).professionalFacts?.title ?? "Unverified"}</span>
+                      </div>
+                      <div className="flex justify-between border-b pb-1">
+                        <span className="text-muted-foreground">Company Domain:</span>
+                        <span className="font-semibold">{(data as unknown as { professionalFacts?: { companyDomain?: string } }).professionalFacts?.companyDomain ?? "N/A"}</span>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Inferred Intent &amp; Activity Context</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2 text-xs">
+                      <div className="flex justify-between border-b pb-1">
+                        <span className="text-muted-foreground">Intent Signals Recorded:</span>
+                        <span className="font-semibold">{(data as unknown as { inferredContext?: { signalsCount?: number } }).inferredContext?.signalsCount ?? 0} Signals</span>
+                      </div>
+                      <div className="flex justify-between border-b pb-1">
+                        <span className="text-muted-foreground">Timeline Activity Touchpoints:</span>
+                        <span className="font-semibold">{(data as unknown as { inferredContext?: { activityCount?: number } }).inferredContext?.activityCount ?? 0} Touchpoints</span>
+                      </div>
+                    </CardContent>
+                  </Card>
                 </div>
-              </CardContent>
-            </Card>
-          )}
+              )}
 
-          {/* SS-12: Regional Intelligence Section */}
-          {(mode === "account" || mode === "person") && (() => {
-            const location = data?.company?.location;
-            const regionalIntelligence = data?.regionalIntelligence;
-            const regionalIntel = regionalIntelligence?.entries;
-            if (!location || !regionalIntel || !Array.isArray(regionalIntel) || regionalIntel.length === 0) return null;
+              {signals.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center justify-between">
+                      <span>Live Signals</span>
+                      <span className="text-xs font-normal text-muted-foreground">{signals.length} on record</span>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="divide-y divide-border">
+                      {signals.map((signal) => {
+                        const confidencePct = signal.confidence != null ? Math.round(signal.confidence * 100) : null;
+                        return (
+                          <li key={signal.id} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
+                            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs">
+                              <SignalIcon type={signal.signalType} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-sm font-medium">{signalLabel(signal.signalType)}</span>
+                                <span className="text-xs text-muted-foreground">· {timeAgoShort(signal.observedAt ?? signal.detectedAt)}</span>
+                                {confidencePct != null && (
+                                  <Badge tone="default" className="text-[10px]">
+                                    {confidencePct}% confidence
+                                  </Badge>
+                                )}
+                                {signal.source && (
+                                  <Badge tone="muted" className="text-[10px]">
+                                    {signal.source}
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-xs text-muted-foreground">{signalReasonText(signal)}</p>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </CardContent>
+                </Card>
+              )}
 
-            return (
+            </div>
+            <div className="min-w-0 space-y-4">
+              {nbaTarget && (
+                <NextBestActionCard entityType={nbaTarget.entityType} entityId={nbaTarget.entityId} />
+              )}
+              <SignalActionRail signals={signals} enrollProspectId={targetProspectId} />
+
+              {/* Deals Section */}
+              {"deals" in data && Array.isArray(data.deals) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Deals ({data.deals.length})</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {data.deals.length === 0 && <p className="text-sm text-muted-foreground">No deals with this account yet.</p>}
+                    {(data.deals as Deal[]).map((d) => (
+                      <Link
+                        key={d.id}
+                        href={`/crm/deals/${d.id}`}
+                        className="block rounded-md border p-3 text-sm transition-colors hover:border-border-strong hover:bg-accent/40"
+                      >
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="min-w-0 font-medium">{d.name}</span>
+                          <Badge tone={dealStatusTone(d.status)} className="shrink-0 capitalize">
+                            {d.status}
+                          </Badge>
+                        </span>
+                        <span className="mt-1 block tabular-nums text-muted-foreground">
+                          {d.amount === null ? "No amount" : formatMoney(Number(d.amount), d.currency)}
+                        </span>
+                      </Link>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Universal Chronological Timeline Feed */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base flex items-center justify-between">
-                    <span>Regional Intelligence for {location}</span>
-                    <span className="text-xs font-normal text-muted-foreground">{regionalIntel.length} insights</span>
-                  </CardTitle>
+                  <CardTitle className="text-base">Timeline</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {regionalIntel.map((intel, index) => (
-                      <div key={index} className="rounded-lg border p-3 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                            {REGIONAL_CATEGORY_LABELS[intel.fieldCategory] || intel.fieldCategory}
-                          </p>
-                          <Badge className={`text-[10px] ${intel.confidence >= 0.7 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300" : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"}`}>
-                            {Math.round(intel.confidence * 100)}% confidence
-                          </Badge>
-                        </div>
-                        <p className="text-sm font-medium">{intel.content.summary}</p>
-                        {intel.content.details.length > 0 && (
-                          <ul className="text-xs text-muted-foreground space-y-1">
-                            {intel.content.details.map((detail, i) => (
-                              <li key={i}>• {detail}</li>
-                            ))}
-                          </ul>
-                        )}
-                        <div className="flex items-center gap-2 mt-2 text-[10px] text-muted-foreground">
-                          <span>Source: {intel.source}</span>
-                          <span>·</span>
-                          <span>Effective: {new Date(intel.effectiveDate).toLocaleDateString()}</span>
-                          {intel.isStale && <span className="text-amber-600">· ⚠️ Stale</span>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })()}
-
-          {/* Person View: Professional Facts vs Inferred Context */}
-          {mode === "person" && "professionalFacts" in data && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Verified Professional Facts</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2 text-xs">
-                  <div className="flex justify-between border-b pb-1">
-                    <span className="text-muted-foreground">Full Name:</span>
-                    <span className="font-semibold">{(data as unknown as { professionalFacts?: { fullName?: string } }).professionalFacts?.fullName}</span>
-                  </div>
-                  <div className="flex justify-between border-b pb-1">
-                    <span className="text-muted-foreground">Work Email:</span>
-                    <span className="font-semibold">{(data as unknown as { professionalFacts?: { email?: string } }).professionalFacts?.email ?? "Unverified"}</span>
-                  </div>
-                  <div className="flex justify-between border-b pb-1">
-                    <span className="text-muted-foreground">Title:</span>
-                    <span className="font-semibold">{(data as unknown as { professionalFacts?: { title?: string } }).professionalFacts?.title ?? "Unverified"}</span>
-                  </div>
-                  <div className="flex justify-between border-b pb-1">
-                    <span className="text-muted-foreground">Company Domain:</span>
-                    <span className="font-semibold">{(data as unknown as { professionalFacts?: { companyDomain?: string } }).professionalFacts?.companyDomain ?? "N/A"}</span>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Inferred Intent &amp; Activity Context</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2 text-xs">
-                  <div className="flex justify-between border-b pb-1">
-                    <span className="text-muted-foreground">Intent Signals Recorded:</span>
-                    <span className="font-semibold">{(data as unknown as { inferredContext?: { signalsCount?: number } }).inferredContext?.signalsCount ?? 0} Signals</span>
-                  </div>
-                  <div className="flex justify-between border-b pb-1">
-                    <span className="text-muted-foreground">Timeline Activity Touchpoints:</span>
-                    <span className="font-semibold">{(data as unknown as { inferredContext?: { activityCount?: number } }).inferredContext?.activityCount ?? 0} Touchpoints</span>
-                  </div>
+                  {Array.isArray(data.timeline) && data.timeline.length > 0 ? (
+                    <ol className="space-y-3">
+                      {(data.timeline as TimelineActivity[]).map((act) => {
+                        const Icon = ACTIVITY_TYPE_ICON[act.activityType as ActivityType] ?? StickyNote;
+                        return (
+                          <li key={act.id} className="flex items-start gap-3 border-b pb-3 text-sm last:border-b-0 last:pb-0">
+                            <span className="mt-0.5 shrink-0 rounded-full bg-primary/10 p-1.5 text-primary">
+                              <Icon className="h-3.5 w-3.5" aria-hidden />
+                            </span>
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <p className="font-medium">
+                                {act.subject ?? ACTIVITY_TYPE_LABEL[act.activityType as ActivityType] ?? act.activityType.replace(/_/g, " ")}
+                              </p>
+                              {act.body && <p className="line-clamp-3 break-words text-muted-foreground">{act.body}</p>}
+                              <p className="text-xs text-muted-foreground">{new Date(act.occurredAt).toLocaleDateString()}</p>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>
+                  )}
                 </CardContent>
               </Card>
             </div>
-          )}
-
-          {signals.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center justify-between">
-                  <span>Live Signals</span>
-                  <span className="text-xs font-normal text-muted-foreground">{signals.length} on record</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="divide-y divide-border">
-                  {signals.map((signal) => {
-                    const confidencePct = signal.confidence != null ? Math.round(signal.confidence * 100) : null;
-                    return (
-                      <li key={signal.id} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
-                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs">
-                          {signalIcon(signal.signalType)}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-medium">{signalLabel(signal.signalType)}</span>
-                            <span className="text-xs text-muted-foreground">· {timeAgoShort(signal.observedAt ?? signal.detectedAt)}</span>
-                            {confidencePct != null && (
-                              <Badge tone="default" className="text-[10px]">
-                                {confidencePct}% confidence
-                              </Badge>
-                            )}
-                            {signal.source && (
-                              <Badge tone="muted" className="text-[10px]">
-                                {signal.source}
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">{signalReasonText(signal)}</p>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Deals Section */}
-          {"deals" in data && Array.isArray(data.deals) && data.deals.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Associated Deals ({data.deals.length})</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {data.deals.map((d: { id?: string; name?: string; amount?: number; stage?: string }) => (
-                  <div key={String(d.id)} className="flex items-center justify-between rounded border p-2.5 text-xs">
-                    <span className="font-semibold">{String(d.name ?? d.id)}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="rounded bg-muted px-2 py-0.5 font-mono">${d.amount ?? 0}</span>
-                      <span className="rounded bg-primary/10 px-2 py-0.5 text-primary font-medium">{d.stage ?? "Open"}</span>
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Universal Chronological Timeline Feed */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Universal Activity &amp; Intent Timeline</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {Array.isArray(data.timeline) && data.timeline.length > 0 ? (
-                <div className="space-y-3">
-                  {data.timeline.map((act: { id?: string; type?: string; title?: string; occurredAt?: string; description?: string }) => (
-                    <div key={String(act.id)} className="flex items-start gap-3 border-b pb-2.5 text-xs last:border-b-0">
-                      <div className="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary">
-                        •
-                      </div>
-                      <div className="flex-1 space-y-0.5">
-                        <div className="flex items-center justify-between">
-                          <p className="font-semibold text-foreground">{act.title ?? act.type ?? "Activity Touchpoint"}</p>
-                          <span className="text-[10px] text-muted-foreground">
-                            {act.occurredAt ? new Date(act.occurredAt).toLocaleDateString() : "Recent"}
-                          </span>
-                        </div>
-                        {act.description && <p className="text-muted-foreground">{act.description}</p>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">No recent chronological timeline events recorded yet.</p>
-              )}
-            </CardContent>
-          </Card>
+          </div>
         </div>
       )}
     </PageShell>

@@ -32,7 +32,7 @@ export default function DevelopersSettingsPage() {
   });
 
   return (
-    <PageShell width="narrow">
+    <PageShell width="wide">
       <PageHeader title="Developers" description="Use Skout data from your own systems with the Skout API." />
 
       {addon.isLoading || roleLoading ? (

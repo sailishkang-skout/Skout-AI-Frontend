@@ -146,18 +146,18 @@ function WarmupChart({ data }: { data: DeliverabilityMetrics["warmup"] }) {
             </g>
           );
         })}
-        <path d={linePath("target")} fill="none" stroke="#64748b" strokeWidth={1.75} strokeDasharray="5 4" />
+        <path d={linePath("target")} fill="none" stroke="hsl(var(--muted-foreground))" strokeWidth={1.75} strokeDasharray="5 4" />
         <path d={areaPath} fill="url(#sentFill)" />
         <defs>
           <linearGradient id="sentFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="hsl(var(--chart-1))" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="hsl(var(--chart-1))" stopOpacity="0.02" />
           </linearGradient>
         </defs>
-        <path d={linePath("sent")} fill="none" stroke="#10b981" strokeWidth={2.5} strokeLinejoin="round" />
+        <path d={linePath("sent")} fill="none" stroke="hsl(var(--chart-1))" strokeWidth={2.5} strokeLinejoin="round" />
         {data.map((d, i) =>
           d.sent > 0 ? (
-            <circle key={d.date} cx={xScale(i)} cy={yScale(d.sent)} r={2.5} fill="#10b981" />
+            <circle key={d.date} cx={xScale(i)} cy={yScale(d.sent)} r={2.5} fill="hsl(var(--chart-1))" />
           ) : null
         )}
         {labels.map((d) => (
@@ -173,11 +173,11 @@ function WarmupChart({ data }: { data: DeliverabilityMetrics["warmup"] }) {
             {new Date(d.date + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" })}
           </text>
         ))}
-        <circle cx={PAD.l} cy={14} r={4} fill="#10b981" />
+        <circle cx={PAD.l} cy={14} r={4} fill="hsl(var(--chart-1))" />
         <text x={PAD.l + 10} y={17} fontSize={11} fill="currentColor" opacity={0.65}>
           Sent
         </text>
-        <line x1={PAD.l + 52} y1={14} x2={PAD.l + 72} y2={14} stroke="#64748b" strokeWidth={1.75} strokeDasharray="5 4" />
+        <line x1={PAD.l + 52} y1={14} x2={PAD.l + 72} y2={14} stroke="hsl(var(--muted-foreground))" strokeWidth={1.75} strokeDasharray="5 4" />
         <text x={PAD.l + 78} y={17} fontSize={11} fill="currentColor" opacity={0.65}>
           Daily capacity
         </text>
@@ -246,7 +246,7 @@ function BounceSpamChart({ data }: { data: DeliverabilityMetrics["bounce"] }) {
               y={PAD.t + iH - yRate(d.bounceRate)}
               width={barW * 0.55}
               height={Math.max(yRate(d.bounceRate), d.bounceRate > 0 ? 2 : 0)}
-              fill="#f59e0b"
+              fill="hsl(var(--warning))"
               fillOpacity={0.9}
               rx={2}
             />
@@ -255,7 +255,7 @@ function BounceSpamChart({ data }: { data: DeliverabilityMetrics["bounce"] }) {
               y={PAD.t + iH - yRate(d.spamRate)}
               width={barW * 0.45}
               height={Math.max(yRate(d.spamRate), d.spamRate > 0 ? 2 : 0)}
-              fill="#ef4444"
+              fill="hsl(var(--destructive))"
               fillOpacity={0.85}
               rx={2}
             />
@@ -266,11 +266,11 @@ function BounceSpamChart({ data }: { data: DeliverabilityMetrics["bounce"] }) {
             )}
           </g>
         ))}
-        <rect x={PAD.l} y={8} width={10} height={10} fill="#f59e0b" rx={2} />
+        <rect x={PAD.l} y={8} width={10} height={10} fill="hsl(var(--warning))" rx={2} />
         <text x={PAD.l + 14} y={17} fontSize={11} fill="currentColor" opacity={0.65}>
           Bounce %
         </text>
-        <rect x={PAD.l + 78} y={8} width={10} height={10} fill="#ef4444" rx={2} />
+        <rect x={PAD.l + 78} y={8} width={10} height={10} fill="hsl(var(--destructive))" rx={2} />
         <text x={PAD.l + 92} y={17} fontSize={11} fill="currentColor" opacity={0.65}>
           Spam %
         </text>
@@ -1651,7 +1651,7 @@ function DeliverabilityPageContent() {
                 <Card key={label}>
                   <CardContent className="flex flex-col items-center justify-center py-5 text-center">
                     <Icon className="mb-1.5 h-5 w-5 text-muted-foreground" />
-                    <p className="text-xl font-bold tabular-nums">{value}</p>
+                    <p className="text-3xl tabular-nums font-serif font-normal leading-tight">{value}</p>
                     <p className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
                   </CardContent>
                 </Card>

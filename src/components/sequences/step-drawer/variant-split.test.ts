@@ -19,7 +19,7 @@ describe("distribute", () => {
 });
 
 describe("visibleKeys", () => {
-  it("shows C only in God Mode", () => {
+  it("shows C only in Custom", () => {
     expect(visibleKeys(false)).toEqual(["A", "B"]);
     expect(visibleKeys(true)).toEqual(["A", "B", "C"]);
   });
@@ -30,7 +30,7 @@ describe("splitPercentages", () => {
     expect(splitPercentages({ A: 50, B: 50, C: 25 }, true)).toEqual({ A: 40, B: 40, C: 20 });
   });
 
-  it("ignores C when God Mode is off", () => {
+  it("ignores C when Custom is off", () => {
     expect(splitPercentages({ A: 50, B: 50, C: 25 }, false)).toEqual({ A: 50, B: 50, C: 0 });
   });
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/confirm";
+import { X as XIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -17,6 +19,7 @@ import { ListRow } from "@/components/layout/list-row";
 import { PageShell } from "@/components/layout/page-shell";
 import { Alert } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination, useClientPage } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiError, useAuthReady } from "@/lib/api-client";
@@ -42,6 +45,7 @@ import {
 import type { ListMemberDetail, ProspectSummary } from "@/types/api";
 
 export default function ListDetailPage() {
+  const confirm = useConfirm();
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -302,6 +306,7 @@ export default function ListDetailPage() {
     else setSelected(new Set(members.map((m) => m.prospectId)));
   }
 
+  const paged = useClientPage(members, 50, listId);
   const allSelected = members.length > 0 && selected.size === members.length;
 
   const exportCsv = useMutation({
@@ -362,7 +367,7 @@ export default function ListDetailPage() {
             />
           ) : (
             <>
-              <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
+              <h1 className="font-serif text-3xl font-normal leading-tight truncate sm:text-4xl">
                 {list?.name ?? "List"}
               </h1>
               <button
@@ -387,15 +392,14 @@ export default function ListDetailPage() {
             hubspotCreditCost={hubspotCreditCost}
             csvPending={exportCsv.isPending}
             hubspotPending={exportHubSpot.isPending}
-            onExportCsv={() => {
+            onExportCsv={async () => {
               if (!requireCredits(CSV_EXPORT_CREDIT_COST)) return;
-              if (
-                !window.confirm(
-                  `Export this list as CSV? This uses ${CSV_EXPORT_CREDIT_COST} credits.`
-                )
-              ) {
-                return;
-              }
+              const ok = await confirm({
+                title: "Export this list as CSV?",
+                description: `This uses ${CSV_EXPORT_CREDIT_COST} credits.`,
+                confirmLabel: "Export",
+              });
+              if (ok === null) return;
               setExportError(null);
               setExportMsg(null);
               exportCsv.mutate();
@@ -488,7 +492,7 @@ export default function ListDetailPage() {
 
       {!hubspotConnected && members.length > 0 && (
         <Alert variant="warning">
-          <Link href="/settings/crm" className="font-medium underline underline-offset-2">
+          <Link href="/settings/integrations?open=hubspot" className="font-medium underline underline-offset-2">
             Connect HubSpot
           </Link>{" "}
           to export this list ({hubspotCreditCost} credit{hubspotCreditCost === 1 ? "" : "s"}).
@@ -525,7 +529,7 @@ export default function ListDetailPage() {
       {memberEnrollSuccess && (
         <div className="flex items-center justify-between rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-300">
           <span>{memberEnrollSuccess}</span>
-          <button type="button" onClick={() => setMemberEnrollSuccess(null)} className="ml-4 text-green-600 hover:text-green-800 dark:text-green-400">✕</button>
+          <button type="button" aria-label="Dismiss" onClick={() => setMemberEnrollSuccess(null)} className="ml-4 text-green-600 hover:text-green-800 dark:text-green-400"><XIcon className="h-4 w-4" aria-hidden /></button>
         </div>
       )}
 
@@ -774,7 +778,7 @@ export default function ListDetailPage() {
           )}
           {!detail.isLoading && members.length > 0 && (
             <ul>
-              {members.map((m) => {
+              {paged.pageRows.map((m) => {
                 const name = memberDisplayName(m);
                 const subtitle = memberSubtitle(m);
                 const email = memberSnap(m, "email");
@@ -868,6 +872,7 @@ export default function ListDetailPage() {
               })}
             </ul>
           )}
+          <Pagination page={paged.page} pageSize={paged.pageSize} total={paged.total} onPageChange={paged.setPage} label="prospects" />
           {!detail.isLoading && !detail.error && members.length === 0 && (
             <p className="py-8 text-center text-sm text-muted-foreground">
               No prospects in this list yet.{" "}

@@ -5,10 +5,11 @@
  * filter panel. Badges render from the lightweight `signals[]` already embedded on search
  * results; clicking one lazily fetches the full timeline (source/confidence) for the popover. */
 
+import { SignalIcon } from "@/components/signals/signal-icon";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthReady } from "@/lib/api-client";
-import { signalIcon, signalLabel, timeAgoShort, useSignalsApi, isRiskSignal } from "@/lib/signals";
+import { signalLabel, timeAgoShort, useSignalsApi, isRiskSignal } from "@/lib/signals";
 import { cn } from "@/lib/utils";
 
 export interface SignalBadgeSource {
@@ -101,7 +102,7 @@ function SignalBadge({
           risk ? "bg-amber-100 dark:bg-amber-950/50" : "bg-primary/10 dark:bg-primary/20"
         )}
       >
-        {signalIcon(signal.type)}
+        <SignalIcon type={signal.type} className="h-3 w-3" />
       </span>
 
       {open && (

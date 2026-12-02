@@ -127,7 +127,7 @@ export function ProviderImportPanel({ provider, description }: { provider: Impor
     (sourceMode === "all" || Boolean(effectiveSourceListId)) &&
     !commit.isPending;
 
-  const connectHref = provider === "hubspot" ? "/settings/crm" : "/settings/integrations";
+  const connectHref = provider === "hubspot" ? "/settings/integrations?open=hubspot" : "/settings/integrations";
   const connectLabel = provider === "hubspot" ? "Connect HubSpot" : "Connect Apollo";
 
   return (
@@ -445,7 +445,7 @@ export function ProviderImportPanel({ provider, description }: { provider: Impor
       <p className={cn("text-xs text-muted-foreground")}>
         {provider === "apollo"
           ? "Apollo import uses your workspace API key (Settings → Integrations). Enrichment BYOK is separate."
-          : "HubSpot import uses your CRM OAuth connection (Settings → CRM)."}
+          : "HubSpot import uses your CRM OAuth connection (Settings → Integrations)."}
       </p>
     </div>
   );

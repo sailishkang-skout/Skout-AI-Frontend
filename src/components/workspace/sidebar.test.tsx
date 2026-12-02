@@ -19,10 +19,10 @@ function renderSidebar(permissions: string[], features?: Record<string, boolean>
 }
 
 function groupLabels(container: HTMLElement): string[] {
-  return Array.from(container.querySelectorAll("nav > div > p")).map((el) => el.textContent ?? "");
+  return Array.from(container.querySelectorAll("nav > div > button")).map((el) => el.textContent ?? "");
 }
 
-describe("SidebarPanel — Pipeline/Prospects/Engage/Workflows grouping", () => {
+describe("SidebarPanel — section grouping", () => {
   beforeEach(() => {
     window.history.pushState({}, "", "/");
   });
@@ -33,47 +33,36 @@ describe("SidebarPanel — Pipeline/Prospects/Engage/Workflows grouping", () => 
     const { container, findByText } = renderSidebar([]);
     await findByText("Skout AI");
 
-    const labels = groupLabels(container);
-    expect(labels).toEqual([
-      "Home",
-      "Prospects",
-      "Pipeline",
-      "Engage",
-      "Workflows",
-      "Intelligence",
-      "Settings & Help",
-    ]);
+    // LinkedIn Enrichment needs the enrichment permission, so it is left out here.
+    expect(groupLabels(container)).toEqual(["Home", "Prospects", "Engage", "CRM", "Dexter AI", "Insights"]);
+    cleanup();
+    const reader = renderSidebar(["enrichment:read"]);
+    await reader.findByText("Skout AI");
+    expect(groupLabels(reader.container)).toEqual(["Home", "Prospects", "Engage", "LinkedIn Enrichment", "CRM", "Dexter AI", "Insights"]);
   });
 
-  it("shows enrichment routes only when the matching workspace permission is granted", async () => {
-    const readOnly = renderSidebar(["enrichment:read"]);
-    await readOnly.findByText("Skout AI");
-    fireEvent.click(readOnly.getByRole("button", { name: "Enrichment" }));
-    // Enrichment holds only provider enrichment; LinkedIn Enrichment is its own Prospects item.
-    expect(readOnly.getByText("Workbooks")).toBeTruthy();
-    expect(readOnly.queryByText("People")).toBeNull();
-    fireEvent.click(readOnly.getByRole("button", { name: "Enrichment" }));
-    fireEvent.click(readOnly.getByRole("button", { name: "LinkedIn Enrichment" }));
-    expect(readOnly.getByText("People")).toBeTruthy();
-    expect(readOnly.getByText("Companies")).toBeTruthy();
-    expect(readOnly.getByText("Job changes")).toBeTruthy();
-    // Anyone who can read LinkedIn Enrichment sees what is left to capture.
-    expect(readOnly.getByText("Capture queue")).toBeTruthy();
-    expect(readOnly.queryByText("Capture")).toBeNull();
-    expect(readOnly.queryByText("Providers")).toBeNull();
-    readOnly.unmount();
+  it("has one link per section, with Settings and Help pinned below", async () => {
+    const { container, findByText } = renderSidebar(["enrichment:read"]);
+    await findByText("Skout AI");
+    const links = Array.from(container.querySelectorAll("a")).map((a) => a.textContent);
+    expect(links).toHaveLength(29);
+    expect(links).not.toContain("Waterfall"); // a tab, not a sidebar entry
+    expect(links.slice(-2)).toEqual(["Help & guides", "Settings"]);
+  });
 
-    const canCapture = renderSidebar(["enrichment:read", "enrichment:capture"]);
-    await canCapture.findByText("Skout AI");
-    fireEvent.click(canCapture.getByRole("button", { name: "LinkedIn Enrichment" }));
-    expect(canCapture.getByText("Capture")).toBeTruthy();
-    canCapture.unmount();
-
-    // Without any enrichment permission, neither section is shown.
+  it("opens a section at the first tab the user may see, and drops sections with none", async () => {
     const none = renderSidebar([]);
     await none.findByText("Skout AI");
-    expect(none.queryByRole("button", { name: "Enrichment" })).toBeNull();
     expect(none.queryByRole("button", { name: "LinkedIn Enrichment" })).toBeNull();
+    // Email tools need no enrichment permission, so Enrichment opens there.
+    expect(none.getByText("Enrichment").closest("a")?.getAttribute("href")).toBe("/intelligence/email");
+    expect(none.getByText("Revenue").closest("a")?.getAttribute("href")).toBe("/crm/intelligence");
+    none.unmount();
+    const reader = renderSidebar(["enrichment:read"]);
+    await reader.findByText("Skout AI");
+    expect(reader.getByText("Enrichment").closest("a")?.getAttribute("href")).toBe("/enrichment");
+    expect(reader.getByRole("button", { name: "LinkedIn Enrichment" })).toBeTruthy();
+    expect(reader.getByText("Job changes").closest("a")?.getAttribute("href")).toBe("/enrichment/job-changes");
   });
 });
 
@@ -94,41 +83,34 @@ describe("SidebarPanel — early access feature switches", () => {
   });
 });
 
-describe("SidebarPanel — WORKBOOKS_V2 entry point", () => {
-  afterEach(() => cleanup());
-
-  const open = async (features?: Record<string, boolean>) => {
-    const view = renderSidebar(["enrichment:read"], features);
-    await view.findByText("Skout AI");
-    fireEvent.click(view.getByRole("button", { name: "Enrichment" }));
-    return view;
-  };
-
-  it("workspace A (flag off): shows the existing Workbooks and no V2 entry", async () => {
-    const { getByText, queryByText } = await open({ workbooks_v2: false });
-    expect(getByText("Workbooks")).toBeTruthy();
-    expect(queryByText("Workbooks V2 (beta)")).toBeNull();
+describe("SidebarPanel — collapsing", () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
   });
 
-  it("workspace B (flag on): shows the V2 entry next to the existing Workbooks", async () => {
-    const { getByText, getByRole } = await open({ workbooks_v2: true });
-    expect(getByText("Workbooks")).toBeTruthy();
-    expect(getByRole("link", { name: /Workbooks V2/ }).getAttribute("href")).toBe("/enrichment/workbooks-v2");
+  it("folds a nav group away when its heading is clicked, and opens it again", async () => {
+    const { findByText, getByRole, queryByText } = renderSidebar([]);
+    await findByText("Skout AI");
+    const heading = getByRole("button", { name: "CRM" });
+    expect(heading.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(heading);
+    expect(heading.getAttribute("aria-expanded")).toBe("false");
+    expect(queryByText("Deals")).toBeNull();
+    fireEvent.click(heading);
+    expect(queryByText("Deals")).not.toBeNull();
   });
 
-  it("hides the V2 entry while the switches are loading or when the flag is missing", async () => {
-    for (const features of [undefined, {}, { enrichment: true }] as Array<Record<string, boolean> | undefined>) {
-      const { getByText, queryByText, unmount } = await open(features);
-      expect(getByText("Workbooks")).toBeTruthy();
-      expect(queryByText("Workbooks V2 (beta)")).toBeNull();
-      unmount();
-    }
-  });
-
-  it("still hides V2 from someone without enrichment access even when the flag is on", async () => {
-    const view = renderSidebar([], { workbooks_v2: true });
-    await view.findByText("Skout AI");
-    expect(view.queryByText("Workbooks V2 (beta)")).toBeNull();
+  it("shows only icons, labelled for screen readers, when the sidebar is collapsed", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(["me"], { role: "member", permissions: [] });
+    const { getByRole, getByLabelText, queryByText } = render(
+      <QueryClientProvider client={queryClient}>
+        <SidebarPanel collapsed onToggleCollapsed={() => {}} />
+      </QueryClientProvider>
+    );
+    expect(getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+    expect(getByLabelText("Deals").getAttribute("href")).toBe("/crm/deals");
+    expect(queryByText("Deals")).toBeNull();
   });
 });
-

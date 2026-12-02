@@ -140,7 +140,7 @@ export function CreateSequenceDialog({
       }
       description={
         path === "choose"
-          ? "Pick how you want to start. A and B are opinionated defaults; C is God Mode."
+          ? "Pick how you want to start. A and B are opinionated defaults; C is Custom."
           : undefined
       }
       className="max-w-2xl"
@@ -163,7 +163,7 @@ export function CreateSequenceDialog({
           <ChoiceCard
             icon={PencilLine}
             title="Manually from scratch"
-            description="God Mode visual builder — conditions, fallbacks, and A/B/C tests."
+            description="Custom visual builder — conditions, fallbacks, and A/B/C tests."
             onClick={() => setPath("manual")}
           />
           <ChoiceCard
@@ -196,7 +196,7 @@ export function CreateSequenceDialog({
             onKeyDown={(e) => e.key === "Enter" && createManual.mutate()}
           />
           <p className="text-xs text-muted-foreground">
-            Opens God Mode (C). Add Email, LinkedIn, conditions, and fallbacks on the canvas.
+            Opens Custom (C). Add Email, LinkedIn, conditions, and fallbacks on the canvas.
           </p>
           <Button onClick={() => createManual.mutate()} disabled={busy} className="w-full">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <GitBranch className="h-4 w-4" />}
@@ -333,7 +333,7 @@ function ModePill({ mode }: { mode?: SequenceMode }) {
         mode === "C" && "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200",
       )}
     >
-      {mode === "C" ? "God Mode" : `Mode ${mode}`}
+      {mode === "C" ? "Custom" : `Mode ${mode}`}
     </span>
   );
 }

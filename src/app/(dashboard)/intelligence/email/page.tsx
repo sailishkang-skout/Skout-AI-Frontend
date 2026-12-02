@@ -1,84 +1,126 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, Search, Sparkles, Flame } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Flame, Search, Sparkles } from "lucide-react";
+import { FindEmailTool } from "@/components/email-intel/find-email-tool";
+import { PatternsTool } from "@/components/email-intel/patterns-tool";
+import { VerifyTool } from "@/components/email-intel/verify-tool";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const tools = [
+type ToolId = "verify" | "find" | "patterns";
+
+const tools: Array<{ id: ToolId; icon: typeof Search; title: string; youHave: string; youGet: string }> = [
   {
-    href: "/intelligence/email/verify",
+    id: "verify",
     icon: BadgeCheck,
-    title: "Verify",
-    description: "SMTP/MX/catch-all checks and send-eligibility for one email or a batch.",
+    title: "Verify email",
+    youHave: "An email address (or a list of them).",
+    youGet: "Whether it exists and is safe to send to: mail server, catch-all and send-eligibility checks.",
   },
   {
-    href: "/intelligence/email/discover",
+    id: "find",
     icon: Search,
-    title: "Discover",
-    description: "Find and verify the most likely email for a first name, last name, and domain.",
+    title: "Find email",
+    youHave: "A person's name and their company's domain.",
+    youGet: "Their most likely address, checked against the mail server, with a confidence score.",
   },
   {
-    href: "/intelligence/email/patterns",
+    id: "patterns",
     icon: Sparkles,
-    title: "Patterns",
-    description: "Rank the likely email address patterns for a domain from historical evidence.",
+    title: "Email patterns",
+    youHave: "A company's domain (and any name, to see it filled in).",
+    youGet: "The address formats the company most likely uses, such as first.last@, ranked. Nothing is checked or sent.",
   },
 ];
 
-export default function EmailIntelligenceOverviewPage() {
+const isTool = (v: string | null): v is ToolId => v === "verify" || v === "find" || v === "patterns";
+
+export default function EmailIntelligencePage() {
+  // Nothing is open until a tool is picked; then only that tool shows, with a way back.
+  const [active, setActive] = useState<ToolId | null>(null);
+
+  // The old /verify, /discover and /patterns pages redirect here with ?tool=; Back and Forward work too.
+  useEffect(() => {
+    const read = () => {
+      const tool = new URLSearchParams(window.location.search).get("tool");
+      setActive(isTool(tool) ? tool : null);
+    };
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
+
+  const open = (id: ToolId | null) => {
+    setActive(id);
+    window.history.pushState(null, "", id ? `${window.location.pathname}?tool=${id}` : window.location.pathname);
+    window.scrollTo({ top: 0 });
+  };
+
+  const current = tools.find((t) => t.id === active);
+
+  if (current) {
+    return (
+      <PageShell width="narrow">
+        <button
+          type="button"
+          onClick={() => open(null)}
+          className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Email tools
+        </button>
+        <PageHeader title={current.title} description={current.youGet} />
+        {current.id === "verify" ? <VerifyTool /> : current.id === "find" ? <FindEmailTool /> : <PatternsTool />}
+      </PageShell>
+    );
+  }
+
   return (
     <PageShell>
       <PageHeader
-        title="Email Intelligence"
-        description="SMTP-based verification, discovery, and pattern ranking, powered by Skout's dedicated email intelligence service."
+        title="Email tools"
+        description="Check an address, find one for a person, or see how a company formats its addresses."
       />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+
+      <div className="grid gap-4 md:grid-cols-3">
         {tools.map((tool) => (
-          <Link key={tool.href} href={tool.href}>
-            <Card className="h-full transition-colors hover:border-primary/50 hover:bg-accent/40">
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <tool.icon className="h-4 w-4 text-primary" aria-hidden />
-                  <CardTitle className="text-base">{tool.title}</CardTitle>
-                </div>
-                <CardDescription>{tool.description}</CardDescription>
-              </CardHeader>
-            </Card>
-          </Link>
+          <button
+            key={tool.id}
+            type="button"
+            onClick={() => open(tool.id)}
+            className="group flex h-full flex-col rounded-xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/60 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <tool.icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="mt-4 font-serif text-xl leading-tight">{tool.title}</span>
+            <span className="mt-3 text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">You have:</span> {tool.youHave}
+            </span>
+            <span className="mt-1.5 flex-1 text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">You get:</span> {tool.youGet}
+            </span>
+            <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
+              Open
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
+          </button>
         ))}
-        <Link href="/intelligence/email/warmup">
-          <Card className="h-full opacity-80 transition-colors hover:border-primary/50 hover:bg-accent/40">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Flame className="h-4 w-4 text-muted-foreground" aria-hidden />
-                <CardTitle className="text-base">Domain warm-up (intel)</CardTitle>
-                <Badge tone="muted">Scaffold</Badge>
-              </div>
-              <CardDescription>
-                Email Intelligence domain warm-up status check. For full mailbox warm-up, pools,
-                and kill switches, use Email Warm-up in Outreach.
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
-        <Link href="/warmup">
-          <Card className="h-full transition-colors hover:border-primary/50 hover:bg-accent/40">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Flame className="h-4 w-4 text-primary" aria-hidden />
-                <CardTitle className="text-base">Email Warm-up</CardTitle>
-              </div>
-              <CardDescription>
-                Enterprise mailbox warm-up service: mailboxes, health, conversations, pools,
-                partner network, and operations.
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
       </div>
+
+      <Link
+        href="/warmup"
+        className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-accent/40"
+      >
+        <Flame className="h-4 w-4 text-primary" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Email warm-up</span>
+          <span className="block text-xs text-muted-foreground">Build sending reputation for your mailboxes before outreach.</span>
+        </span>
+        <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      </Link>
     </PageShell>
   );
 }

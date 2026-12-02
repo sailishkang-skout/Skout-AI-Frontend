@@ -91,7 +91,7 @@ export function SequencePerformanceChart({ data, isLoading, isError, onRetry }: 
               <Line
                 type="monotone"
                 dataKey="openRate"
-                stroke="hsl(var(--primary))"
+                stroke="hsl(var(--chart-1))"
                 strokeWidth={3}
                 dot={false}
                 activeDot={{ r: 6 }}
@@ -99,7 +99,7 @@ export function SequencePerformanceChart({ data, isLoading, isError, onRetry }: 
               <Line
                 type="monotone"
                 dataKey="replyRate"
-                stroke="hsl(var(--chart-2, 280 100% 50%))"
+                stroke="hsl(var(--chart-2))"
                 strokeWidth={3}
                 dot={false}
                 activeDot={{ r: 6 }}

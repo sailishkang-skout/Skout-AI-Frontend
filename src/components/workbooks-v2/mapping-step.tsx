@@ -143,8 +143,8 @@ export function MappingStep({
                     ) : null}
                   </div>
                 </div>
-                {error ? <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p> : null}
-                {!error && warning ? <p className="text-xs text-amber-700 dark:text-amber-300">{warning}</p> : null}
+                {error ? <p className="text-xs font-medium text-destructive">{error}</p> : null}
+                {!error && warning ? <p className="text-xs text-warning">{warning}</p> : null}
               </li>
             );
           })}
@@ -244,10 +244,10 @@ export function MappingStep({
             </thead>
             <tbody>
               {preview.rows.map((row) => (
-                <tr key={row.line} className={row.problem ? "border-t bg-amber-50 dark:bg-amber-950/30" : "border-t"}>
+                <tr key={row.line} className={row.problem ? "border-t bg-warning/10" : "border-t"}>
                   <td className="px-2 py-1 text-muted-foreground">
                     {row.line}
-                    {row.problem ? <span className="block text-amber-700 dark:text-amber-300">{row.problem}</span> : null}
+                    {row.problem ? <span className="block text-warning">{row.problem}</span> : null}
                   </td>
                   {preview.headers.map((h) => (
                     <td key={h.index} className="max-w-64 truncate px-2 py-1">

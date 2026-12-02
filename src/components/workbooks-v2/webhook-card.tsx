@@ -40,7 +40,7 @@ function Copyable({ label, value }: { label: string; value: string }) {
           {copied === "yes" ? "Copied" : "Copy"}
         </Button>
       </div>
-      {copied === "failed" ? <p className="text-xs text-red-600">It couldn’t be copied. Select the text and copy it yourself.</p> : null}
+      {copied === "failed" ? <p className="text-xs text-destructive">It couldn’t be copied. Select the text and copy it yourself.</p> : null}
     </div>
   );
 }
@@ -173,7 +173,7 @@ export function WebhookCard({ workbook, canEdit }: { workbook: { id: string; nam
           ) : null}
 
           {token ? (
-            <div className="space-y-2 rounded-md border border-amber-300 p-3 dark:border-amber-700" role="group" aria-label="New webhook token">
+            <div className="space-y-2 rounded-md border border-warning/50 p-3" role="group" aria-label="New webhook token">
               <p className="font-medium">Copy this token now. It is shown only once.</p>
               <Copyable key={token} label="Webhook token" value={token} />
               <p className="text-xs text-muted-foreground">Keep it secret. Anyone who has it can add rows to this workbook. If you lose it, regenerate it.</p>

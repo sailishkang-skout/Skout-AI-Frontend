@@ -1,43 +1,88 @@
 import type { Config } from "tailwindcss";
+import { emberPalette } from "./tailwind.ember-palette";
+
+const token = (name: string) => `hsl(var(--${name}) / <alpha-value>)`;
 
 const config: Config = {
   darkMode: ["class"],
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"DM Sans Variable"', "ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
+        serif: ['"DM Serif Display"', "Georgia", '"Times New Roman"', "serif"],
+      },
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
+        ...emberPalette,
+        border: {
+          DEFAULT: token("border"),
+          strong: token("border-strong"),
+        },
+        input: token("input"),
+        ring: token("ring"),
+        background: token("background"),
+        foreground: token("foreground"),
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: token("card"),
+          foreground: token("card-foreground"),
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: token("popover"),
+          foreground: token("popover-foreground"),
         },
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: token("primary"),
+          foreground: token("primary-foreground"),
+        },
+        /** Primary action buttons: ink in light mode, copper in dark mode. */
+        action: {
+          DEFAULT: token("action"),
+          foreground: token("action-foreground"),
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: token("secondary"),
+          foreground: token("secondary-foreground"),
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: token("muted"),
+          foreground: token("muted-foreground"),
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: token("accent"),
+          foreground: token("accent-foreground"),
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: token("destructive"),
+          foreground: token("destructive-foreground"),
+        },
+        success: {
+          DEFAULT: token("success"),
+          foreground: token("success-foreground"),
+        },
+        warning: {
+          DEFAULT: token("warning"),
+          foreground: token("warning-foreground"),
+        },
+        info: {
+          DEFAULT: token("info"),
+          foreground: token("info-foreground"),
+        },
+        sidebar: token("sidebar"),
+        selected: {
+          DEFAULT: token("selected"),
+          foreground: token("selected-foreground"),
+        },
+        /** Dexter / AI notes: a warm tinted ground with deep copper text. */
+        ai: {
+          DEFAULT: token("ai"),
+          foreground: token("ai-foreground"),
+        },
+        chart: {
+          1: token("chart-1"),
+          2: token("chart-2"),
+          3: token("chart-3"),
+          4: token("chart-4"),
+          5: token("chart-5"),
         },
       },
       borderRadius: {

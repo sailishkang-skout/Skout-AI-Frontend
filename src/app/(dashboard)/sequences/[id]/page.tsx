@@ -234,7 +234,7 @@ export default function SequenceDetailPage() {
                       onClick={startEditName}
                       className="group flex items-center gap-1.5 text-left"
                     >
-                      <h1 className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                      <h1 className="font-serif text-3xl font-normal leading-tight truncate text-foreground sm:text-4xl">
                         {sequence.name}
                       </h1>
                       <span className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
@@ -249,14 +249,14 @@ export default function SequenceDetailPage() {
                   </Badge>
                   {sequence.mode === "C" && (
                     <>
-                      <Badge tone="warning">God Mode</Badge>
+                      <Badge tone="warning">Custom</Badge>
                       <Badge tone={needsModeCApproval ? "danger" : "success"}>
                         {needsModeCApproval ? "Needs approval" : "Approved"}
                       </Badge>
                     </>
                   )}
-                  {sequence.mode === "A" && <Badge tone="muted">Mode A</Badge>}
-                  {sequence.mode === "B" && <Badge tone="muted">Mode B</Badge>}
+                  {sequence.mode === "A" && <Badge tone="muted">Standard</Badge>}
+                  {sequence.mode === "B" && <Badge tone="muted">LinkedIn first</Badge>}
                   <Badge tone="muted">v{sequence.currentVersion ?? 0}</Badge>
                 </div>
 
@@ -297,7 +297,7 @@ export default function SequenceDetailPage() {
                     disabled={approveModeC.isPending}
                     onClick={() => approveModeC.mutate()}
                     className="gap-1.5"
-                    title="Mode C (God Mode) sequences require explicit approval before they can be activated"
+                    title="Mode C (Custom) sequences require explicit approval before they can be activated"
                   >
                     {approveModeC.isPending
                       ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -353,7 +353,7 @@ export default function SequenceDetailPage() {
             {sequence.status === "draft" && steps.length > 0 && needsModeCApproval && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-amber-50/60 px-5 py-3 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
                 <span>
-                  This is a Mode C (God Mode) sequence — it needs explicit approval before it can be activated.
+                  This is a Mode C (Custom) sequence — it needs explicit approval before it can be activated.
                 </span>
                 <Button
                   size="sm"

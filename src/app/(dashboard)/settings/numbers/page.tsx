@@ -262,7 +262,7 @@ export default function NumbersMarketplacePage() {
   );
 
   return (
-    <PageShell data-testid="page-phone-numbers">
+    <PageShell width="wide" data-testid="page-phone-numbers">
       <PageHeader
         title="Phone numbers"
         description="Search Telnyx inventory, upload regulatory documents, and order a number. Active numbers become this workspace's click-to-call caller ID."

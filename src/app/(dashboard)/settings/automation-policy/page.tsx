@@ -36,7 +36,7 @@ export default function AutomationPolicyPage() {
   ];
 
   return (
-    <PageShell width="narrow">
+    <PageShell width="wide">
       <PageHeader
         title="Automation policy"
         description="Four explicit modes for automatable actions: ask, auto, draft, approve. Distinct from sequence Mode A/B/C."
@@ -58,7 +58,7 @@ export default function AutomationPolicyPage() {
                 <div className="text-muted-foreground">{row.source}</div>
               </div>
               <div className="flex items-center gap-2">
-                <Select
+                <Select className="w-32"
                   value={row.mode as AutomationMode}
                   onChange={(e) =>
                     setMode.mutate({ actionKey: row.actionKey, mode: e.target.value as AutomationMode })

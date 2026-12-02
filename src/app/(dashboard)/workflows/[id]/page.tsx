@@ -1,11 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Pencil, Play, RotateCcw, Rocket, Save } from "lucide-react";
-import { AutomationCanvas } from "@/components/automations/automation-canvas";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { Alert } from "@/components/ui/alert";
@@ -17,6 +17,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import type { AutomationGraph, AutomationRun, AutomationRunStep, AutomationVersion } from "@/lib/automations";
 import { useAutomationsApi } from "@/lib/automations";
+
+const AutomationCanvas = dynamic(() => import("@/components/automations/automation-canvas").then((m) => m.AutomationCanvas), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[480px] w-full rounded-xl" />,
+});
 
 function runStatusTone(status: string): NonNullable<BadgeProps["tone"]> {
   switch (status) {

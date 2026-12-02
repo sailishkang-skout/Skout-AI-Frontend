@@ -49,7 +49,7 @@ export function LinkedinVoiceHandoffClient() {
 
   return (
     <Card className="mx-auto max-w-lg space-y-4 p-6">
-      <h1 className="text-xl font-semibold">LinkedIn voice handoff</h1>
+      <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">LinkedIn voice handoff</h1>
       <p className="text-sm text-muted-foreground">
         Record this in the LinkedIn mobile app for {handoff.prospectName ?? "your prospect"}, then confirm. Skout
         cannot send it for you.

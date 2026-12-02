@@ -49,41 +49,43 @@ function useAppTheme() {
     void version;
     const style = getComputedStyle(document.documentElement);
     const dark = document.documentElement.classList.contains("dark");
-    const hsl = (name: string, fallback: string) => {
+    const hsl = (name: string, fallback: string, alpha?: number) => {
       const [h, s, l] = style.getPropertyValue(name).trim().split(/\s+/);
-      return l ? `hsl(${h}, ${s}, ${l})` : fallback;
+      if (!l) return fallback;
+      return alpha === undefined ? `hsl(${h}, ${s}, ${l})` : `hsla(${h}, ${s}, ${l}, ${alpha})`;
     };
-    const text = hsl("--foreground", "#1c1230");
-    const muted = hsl("--muted-foreground", "#6b6477");
+    const text = hsl("--foreground", "#1c1b18");
+    const muted = hsl("--muted-foreground", "#57514a");
     const card = hsl("--card", "#ffffff");
     const grid: Partial<Theme> = {
-      accentColor: hsl("--primary", "#5b21b6"),
-      accentLight: dark ? "rgba(167, 139, 250, 0.2)" : "rgba(91, 33, 182, 0.1)",
+      accentColor: hsl("--primary", "#a9561f"),
+      accentLight: hsl("--primary", "#a9561f", dark ? 0.2 : 0.1),
       textDark: text,
       textMedium: muted,
       textLight: muted,
       textHeader: text,
       bgCell: card,
-      bgCellMedium: hsl("--muted", "#f5f3f8"),
-      bgHeader: hsl("--muted", "#f5f3f8"),
-      bgHeaderHovered: hsl("--accent", "#efe9fd"),
-      bgHeaderHasFocus: hsl("--accent", "#efe9fd"),
-      borderColor: hsl("--border", "#e5e2ea"),
-      fontFamily: "Work Sans, ui-sans-serif, system-ui, sans-serif",
+      bgCellMedium: hsl("--muted", "#f0ece5"),
+      bgHeader: hsl("--muted", "#f0ece5"),
+      bgHeaderHovered: hsl("--accent", "#f0ece5"),
+      bgHeaderHasFocus: hsl("--selected", "#f7e8dd"),
+      borderColor: hsl("--border", "#e5e0d8"),
+      fontFamily: "DM Sans Variable, ui-sans-serif, system-ui, sans-serif",
       baseFontStyle: "12px",
       headerFontStyle: "600 12px",
       editorFontSize: "12px",
     };
     return {
       grid,
-      badge: { text: dark ? "#bfdbfe" : "#1d4ed8", fill: dark ? "rgba(59, 130, 246, 0.25)" : "#dbeafe" },
+      badge: { text: hsl("--info", "#2f5fa4"), fill: hsl("--info", "#2f5fa4", dark ? 0.2 : 0.12) },
       cells: {
-        invalid: { textDark: dark ? "#fca5a5" : "#991b1b", bgCell: dark ? "#3f1717" : "#fee2e2" } satisfies Partial<Theme>,
-        attention: { textDark: dark ? "#fcd34d" : "#92400e", bgCell: dark ? "#3f2d10" : "#fef3c7" } satisfies Partial<Theme>,
+        // Invalid is an error (destructive); attention is a warning. Both follow the theme's tokens.
+        invalid: { textDark: hsl("--destructive", "#991b1b"), bgCell: hsl("--destructive", "#991b1b", dark ? 0.16 : 0.1) } satisfies Partial<Theme>,
+        attention: { textDark: hsl("--warning", "#8f6200"), bgCell: hsl("--warning", "#8f6200", dark ? 0.16 : 0.12) } satisfies Partial<Theme>,
         muted: { textDark: muted, bgCell: hsl("--background", "#fcfbfe") } satisfies Partial<Theme>,
         pending: { textDark: muted } satisfies Partial<Theme>,
-        suppressed: { textDark: muted, bgCell: hsl("--muted", "#f5f3f8") } satisfies Partial<Theme>,
-        fixed: { bgCell: hsl("--background", "#fcfbfe") } satisfies Partial<Theme>,
+        suppressed: { textDark: muted, bgCell: hsl("--muted", "#f0ece5") } satisfies Partial<Theme>,
+        fixed: { bgCell: hsl("--background", "#f7f5f1") } satisfies Partial<Theme>,
       },
     };
   }, [version]);

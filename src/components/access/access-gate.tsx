@@ -3,8 +3,11 @@
 import { Loader2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAccess } from "@/lib/access";
 import { featureForAppPath, isFeatureOn, isOptInFeature } from "@/lib/feature-nav";
+import { useAuthReady } from "@/lib/api-client";
+import { useIcpApi } from "@/lib/icp";
 import { FeatureOff } from "./feature-off";
 
 /**
@@ -26,6 +29,16 @@ function AccessGateInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const access = useAccess();
   const status = access.data?.status;
+  const authReady = useAuthReady();
+  const queryClient = useQueryClient();
+  const icpApi = useIcpApi();
+
+  // Start the onboarding check alongside this one instead of after it. IcpEnforcement still decides
+  // what to do with the answer, and a pending workspace is refused here exactly as before.
+  useEffect(() => {
+    if (authReady) void queryClient.prefetchQuery({ queryKey: ["icp"], queryFn: icpApi.get, staleTime: 0, retry: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, queryClient]);
 
   useEffect(() => {
     if (status && status !== "active") router.replace("/early-access");

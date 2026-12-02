@@ -118,7 +118,9 @@ describe("CompanyJobRoles", () => {
     expect(rows.map((row) => within(row).getByText(/^Role \d$/).textContent)).toEqual(["Role 1", "Role 2", "Role 3"]);
     expect(within(rows[0]!).getByText("New")).toBeTruthy();
     expect(within(rows[0]!).getByText("Austin, TX · Engineering · Full-time · Remote")).toBeTruthy();
-    expect(within(rows[0]!).getByText(/Posted Nov 10, 2026/)).toBeTruthy();
+    // The date follows the viewer's locale, so the expectation is built the same way.
+    const posted = postedLabel({ postedAt: "2026-11-10T09:00:00.000Z", postedText: null })!;
+    expect(within(rows[0]!).getByText(`Posted ${posted}`, { exact: false })).toBeTruthy();
     expect(within(rows[1]!).getByText("Updated")).toBeTruthy();
     expect(within(rows[1]!).getByText("Posted 3 days ago")).toBeTruthy();
     expect(screen.getByLabelText("3 open roles")).toBeTruthy();

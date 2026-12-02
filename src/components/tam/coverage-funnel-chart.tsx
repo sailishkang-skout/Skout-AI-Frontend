@@ -56,7 +56,7 @@ export function CoverageFunnelChart({ coverage, isLoading }: CoverageFunnelChart
                 return null;
               }}
             />
-            <Bar dataKey="value" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={20}>
+            <Bar dataKey="value" fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]} barSize={20}>
               <LabelList dataKey="display" position="right" style={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
             </Bar>
           </BarChart>

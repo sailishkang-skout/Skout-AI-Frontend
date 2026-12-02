@@ -23,7 +23,7 @@ function StatCard({ label, value }: { label: string; value: string | number }) {
     <Card>
       <CardContent className="p-4">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+        <p className="mt-1 text-[2.125rem] tabular-nums font-serif font-normal leading-tight">{value}</p>
       </CardContent>
     </Card>
   );

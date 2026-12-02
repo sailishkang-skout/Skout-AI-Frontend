@@ -240,7 +240,7 @@ export default function SmartListsPage() {
                 matches
               </span>
               {lastRun.demo && (
-                <Badge tone="muted">Demo data — connect OpenSearch for live corpus</Badge>
+                <Badge tone="muted">Demo data</Badge>
               )}
               {activatedListId && (
                 <Badge tone="success">Added to activation list</Badge>

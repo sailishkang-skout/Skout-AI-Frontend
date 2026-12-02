@@ -73,7 +73,7 @@ export default function CallingSettingsPage() {
   const autoJoinDefault = workspace.data?.data.meetingBotAutoJoinDefault ?? false;
 
   return (
-    <PageShell width="narrow">
+    <PageShell width="wide">
       <PageHeader
         title="Calling"
         description="Click-to-call dials your phone first, then bridges to the prospect once you pick up — no separate softphone needed."

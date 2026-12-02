@@ -13,7 +13,8 @@ const roots = ["src/components/workbooks-v2", "src/app/(dashboard)/enrichment/wo
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    return statSync(path).isDirectory() ? files(path) : [path];
+    // Forward slashes on every OS, so the src/lib filter below also works on Windows.
+    return statSync(path).isDirectory() ? files(path) : [path.replace(/\\/g, "/")];
   });
 const sources = roots
   .flatMap(files)

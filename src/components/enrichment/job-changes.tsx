@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Briefcase, CheckCircle2, Clock, ExternalLink, Loader2, TrendingUp, UserCheck } from "lucide-react";
+import { ArrowRight, Briefcase, CheckCircle2, ChevronDown, Clock, ExternalLink, Loader2, TrendingUp, UserCheck } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { ApiError, formatQueryError, useAuthReady } from "@/lib/api-client";
 import { formatCaptureDate, useResearchApi, type JobChange } from "@/lib/enrichment-research";
+import { cn } from "@/lib/utils";
 import { useWorkspaceRole } from "@/lib/workspace-role";
 import { Pagination } from "./evidence-badge";
 
@@ -50,102 +51,156 @@ export function changeSummary(change: Pick<JobChange, "summary" | "fullName" | "
 
 const roleLine = (role: Role) => (role.title && role.company ? `${role.title} at ${role.company}` : role.company ?? role.title ?? "");
 
-function RoleBox({ label, role, emphasis }: { label: string; role: Role; emphasis?: boolean }) {
+/** Company first (it is what moved), the title under it. */
+function RoleCell({ role, now }: { role: Role; now?: boolean }) {
+  if (!role.company && !role.title) return <span className="text-sm text-muted-foreground">Not captured</span>;
   return (
-    <div className={`min-w-0 flex-1 rounded-lg border px-3 py-2 ${emphasis ? "border-primary/30 bg-primary/5" : "bg-muted/30"}`}>
-      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      {role.company || role.title ? (
-        <>
-          <div className="truncate text-sm font-medium">{role.title ?? "Title not captured"}</div>
-          <div className="truncate text-sm text-muted-foreground">{role.company ?? "Company not captured"}</div>
-        </>
-      ) : (
-        <div className="text-sm text-muted-foreground">Not captured</div>
-      )}
-    </div>
+    <span className="block min-w-0">
+      <span className={cn("block truncate text-sm", now ? "font-semibold" : "text-muted-foreground")} title={role.company ?? undefined}>
+        {role.company ?? "Company not captured"}
+      </span>
+      <span className="block truncate text-xs text-muted-foreground" title={role.title ?? undefined}>
+        {role.title ?? "Title not captured"}
+      </span>
+    </span>
   );
 }
 
-/** One detected job change. `onReview` is omitted for people who cannot mark it reviewed. */
+// Person, the role before, the role now, when, what to do. Below lg the line stacks.
+const GRID = "lg:grid lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_1.25rem_minmax(0,1fr)_6.5rem_13rem] lg:items-center lg:gap-x-4";
+
+/**
+ * One detected job change on one line: who, where they were, where they are now, when, and the review action.
+ * The sentence, how it was found and the LinkedIn link open from the arrow at the end of the line. `onReview` is omitted for people
+ * who cannot mark it reviewed.
+ */
 export function JobChangeRow({ change, onReview, reviewing }: { change: JobChange; onReview?: () => void; reviewing?: boolean }) {
   const kind = changeKind(change);
   const name = change.fullName ?? "Unknown person";
+  const [open, setOpen] = useState(false);
+  const detailsId = `job-change-${change.id}`;
   return (
-    <Card>
-      <CardContent className="space-y-3 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary" aria-hidden="true">
-              {name.charAt(0).toUpperCase()}
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/enrichment/people/${change.prospectId}`} className="font-semibold text-primary underline-offset-4 hover:underline">
-                  {name}
-                </Link>
-                <Badge tone={KIND_TONES[kind]}>{KIND_LABELS[kind]}</Badge>
-              </div>
-              {change.headline && <p className="truncate text-xs text-muted-foreground">{change.headline}</p>}
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
+    <li>
+      <div className={cn("flex flex-col gap-2 px-4 py-3", GRID)}>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary" aria-hidden="true">
+            {name.charAt(0).toUpperCase()}
+          </span>
+          <span className="min-w-0">
+            <Link href={`/enrichment/people/${change.prospectId}`} className="block truncate text-sm font-semibold underline-offset-4 hover:text-primary hover:underline">
+              {name}
+            </Link>
+            <Badge tone={KIND_TONES[kind]} className="mt-0.5">
+              {KIND_LABELS[kind]}
+            </Badge>
+          </span>
+        </div>
+        <div className="flex min-w-0 items-center gap-2 pl-11 lg:contents">
+          <RoleCell role={change.from} />
+          <ArrowRight className="h-4 w-4 shrink-0 text-primary" aria-label="to" />
+          <RoleCell role={change.to} now />
+        </div>
+        <div className="flex items-center justify-between gap-3 pl-11 lg:contents">
+          <time dateTime={change.detectedAt} className="text-xs tabular-nums text-muted-foreground">
+            {formatCaptureDate(change.detectedAt)}
+          </time>
+          <div className="flex items-center justify-end gap-1">
             {change.requiresReview ? (
-              <Badge tone="warning">Needs review</Badge>
+              onReview ? (
+                <Button size="sm" variant="outline" className="h-8 px-2.5" disabled={reviewing} onClick={onReview}>
+                  {reviewing ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+                  Mark reviewed
+                </Button>
+              ) : (
+                <Badge tone="warning">Needs review</Badge>
+              )
             ) : (
-              <Badge tone="muted">Reviewed {formatCaptureDate(change.reviewedAt)}</Badge>
+              <span className="text-xs text-muted-foreground">Reviewed {formatCaptureDate(change.reviewedAt)}</span>
             )}
-            {change.requiresReview && onReview && (
-              <Button variant="outline" disabled={reviewing} onClick={onReview}>
-                {reviewing ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-1 h-4 w-4" />}
-                Mark reviewed
-              </Button>
-            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 w-8 px-0 text-muted-foreground"
+              aria-expanded={open}
+              aria-controls={detailsId}
+              aria-label={`Details for ${name}`}
+              title="Details"
+              onClick={() => setOpen((v) => !v)}
+            >
+              <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
+            </Button>
           </div>
         </div>
-
-        <p className="text-sm">{changeSummary(change)}</p>
-
-        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-          <RoleBox label="Before" role={change.from} />
-          <ArrowRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
-          <RoleBox label="Now" role={change.to} emphasis />
-        </div>
-
-        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1">
-            <dt className="sr-only">Detected</dt>
-            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            <dd>Detected {formatCaptureDate(change.detectedAt)}</dd>
-          </div>
-          {change.startedAt && (
+      </div>
+      <div id={detailsId} hidden={!open} className="px-4 pb-3 lg:pl-[3.75rem]">
+        <div className="space-y-2 rounded-md bg-muted/40 p-3">
+          <p className="text-sm">{changeSummary(change)}</p>
+          {change.headline && <p className="text-xs text-muted-foreground">Headline: {change.headline}</p>}
+          <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+            {change.startedAt && (
+              <div className="flex items-center gap-1">
+                <dt className="sr-only">Started</dt>
+                <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
+                <dd>In the new role since {change.startedAt}</dd>
+              </div>
+            )}
             <div className="flex items-center gap-1">
-              <dt className="sr-only">Started</dt>
-              <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
-              <dd>In the new role since {change.startedAt}</dd>
-            </div>
-          )}
-          <div className="flex items-center gap-1">
-            <dt className="sr-only">How it was found</dt>
-            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <dd>
-              {change.detectedBy === "work_history"
-                ? "Found in their LinkedIn work history (moved in the last 90 days)"
-                : "Found by comparing two captures of their profile"}
-            </dd>
-          </div>
-          {change.sourceUrl && (
-            <div className="flex items-center gap-1">
-              <dt className="sr-only">Source</dt>
+              <dt className="sr-only">How it was found</dt>
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
               <dd>
-                <a href={change.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-                  LinkedIn profile <ExternalLink className="h-3 w-3" />
-                </a>
+                {change.detectedBy === "work_history"
+                  ? "Found in their LinkedIn work history (moved in the last 90 days)"
+                  : "Found by comparing two captures of their profile"}
               </dd>
             </div>
-          )}
-        </dl>
-      </CardContent>
-    </Card>
+            {change.sourceUrl && (
+              <div className="flex items-center gap-1">
+                <dt className="sr-only">Source</dt>
+                <dd>
+                  <a href={change.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+                    LinkedIn profile <ExternalLink className="h-3 w-3" />
+                  </a>
+                </dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Job changes as one list with a single header line, instead of a card each. */
+export function JobChangeList({
+  changes,
+  onReview,
+  reviewingId,
+}: {
+  changes: JobChange[];
+  onReview?: (id: string) => void;
+  reviewingId?: string;
+}) {
+  return (
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <div className={cn("hidden border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground", GRID)} aria-hidden="true">
+        <span className="pl-11">Person</span>
+        <span>Before</span>
+        <span />
+        <span>Now</span>
+        <span>Detected</span>
+        <span />
+      </div>
+      <ul className="divide-y" aria-label="Job changes">
+        {changes.map((change) => (
+          <JobChangeRow
+            key={change.id}
+            change={change}
+            reviewing={reviewingId === change.id}
+            onReview={onReview ? () => onReview(change.id) : undefined}
+          />
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -186,7 +241,7 @@ export function JobChanges() {
   });
 
   return (
-    <PageShell>
+    <PageShell width="wide">
       <PageHeader
         title="Job changes"
         description="People in your workspace who moved to a new company or a new role. Review each one before you update their sequences."
@@ -204,7 +259,7 @@ export function JobChanges() {
                 {tile.icon}
                 {tile.label}
               </div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums" aria-label={`${tile.label}: ${tile.value ?? "loading"}`}>
+              <div className="mt-1 text-[2.125rem] tabular-nums font-serif font-normal leading-tight" aria-label={`${tile.label}: ${tile.value ?? "loading"}`}>
                 {tile.value === undefined ? <Skeleton className="h-7 w-10" /> : tile.value.toLocaleString()}
               </div>
             </CardContent>
@@ -247,8 +302,9 @@ export function JobChanges() {
         </Alert>
       ) : feed.isLoading ? (
         <div className="space-y-2" aria-label="Loading job changes">
-          <Skeleton className="h-36 w-full rounded-lg" />
-          <Skeleton className="h-36 w-full rounded-lg" />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-lg" />
+          ))}
         </div>
       ) : uniqueRows.length === 0 ? (
         <Card className="border-dashed">
@@ -262,14 +318,11 @@ export function JobChanges() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {uniqueRows.map((change) => (
-            <JobChangeRow
-              key={change.id}
-              change={change}
-              reviewing={review.isPending && review.variables === change.id}
-              onReview={hasPermission("enrichment:capture") ? () => review.mutate(change.id) : undefined}
-            />
-          ))}
+          <JobChangeList
+            changes={uniqueRows}
+            reviewingId={review.isPending ? review.variables : undefined}
+            onReview={hasPermission("enrichment:capture") ? (id) => review.mutate(id) : undefined}
+          />
           <Pagination page={feed.data!.page} pageSize={feed.data!.pageSize} total={feed.data!.total} onPage={setPage} />
         </div>
       )}

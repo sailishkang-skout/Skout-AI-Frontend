@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/confirm";
+import { toast } from "sonner";
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -61,6 +63,7 @@ export function DealCard({
     id: deal.id,
     data: { stageId },
   });
+  const confirm = useConfirm();
   const [menuOpen, setMenuOpen] = useState(false);
   const queryClient = useQueryClient();
   const dealsApi = useDealsApi();
@@ -71,7 +74,7 @@ export function DealCard({
       queryClient.invalidateQueries({ queryKey: ["crm", "deals"] });
     },
     onError: () => {
-      window.alert("Could not delete this deal. Try again.");
+      toast.error("Could not delete this deal. Try again.");
     },
   });
 
@@ -114,9 +117,9 @@ export function DealCard({
               >
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     setMenuOpen(false);
-                    if (window.confirm(`Delete "${deal.name}"? This cannot be undone.`)) {
+                    if ((await confirm({ title: `Delete "${deal.name}"?`, description: "This cannot be undone.", confirmLabel: "Delete", destructive: true })) !== null) {
                       removeDeal.mutate();
                     }
                   }}

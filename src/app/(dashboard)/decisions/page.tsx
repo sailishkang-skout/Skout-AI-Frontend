@@ -17,6 +17,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { CrmRecordPicker } from "@/components/crm/crm-record-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { Alert } from "@/components/ui/alert";
@@ -24,12 +25,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
-import { useContactsApi } from "@/lib/crm/contacts";
-import { useDealsApi } from "@/lib/crm/deals";
 import { useDexterPlatformApi } from "@/lib/dexter-platform";
 
 interface DecisionOption {
@@ -49,6 +47,8 @@ interface DecisionView {
   expectedOutcome?: Record<string, unknown> | null;
   entityType?: "contact" | "deal" | null;
   entityId?: string | null;
+  /** The contact's or deal's name, filled in by the API. */
+  entityName?: string | null;
   status: "open" | "decided" | "dismissed";
   decidedAt?: string | null;
   createdAt: string;
@@ -77,8 +77,6 @@ function formatRelativeTime(isoString?: string | null): string {
 export default function DecisionsPage() {
   const authReady = useAuthReady();
   const api = useDexterPlatformApi();
-  const contactsApi = useContactsApi();
-  const dealsApi = useDealsApi();
   const qc = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<TabFilter>("open");
@@ -92,20 +90,6 @@ export default function DecisionsPage() {
     queryKey: ["decision-views"],
     queryFn: () => api.listDecisions(),
     enabled: authReady,
-  });
-
-  // Fetch contacts for generator picker
-  const contacts = useQuery({
-    queryKey: ["crm-contacts-for-decisions"],
-    queryFn: () => contactsApi.list({ limit: 50 }),
-    enabled: authReady && showGenerator && entityType === "contact",
-  });
-
-  // Fetch deals for generator picker
-  const deals = useQuery({
-    queryKey: ["crm-deals-for-decisions"],
-    queryFn: () => dealsApi.list({ limit: 50 }),
-    enabled: authReady && showGenerator && entityType === "deal",
   });
 
   // Create decision from NBA
@@ -170,7 +154,7 @@ export default function DecisionsPage() {
       return (
         d.title?.toLowerCase().includes(q) ||
         d.recommendation?.toLowerCase().includes(q) ||
-        d.entityId?.toLowerCase().includes(q) ||
+        d.entityName?.toLowerCase().includes(q) ||
         d.kind?.toLowerCase().includes(q)
       );
     });
@@ -179,7 +163,7 @@ export default function DecisionsPage() {
   return (
     <PageShell width="wide">
       <PageHeader
-        title="Decision queue"
+        title="Decisions"
         description="Actionable human-in-the-loop recommendations with options and evidence — grounded in Next Best Action and Policy Gateway."
         actions={
           <Button
@@ -209,7 +193,7 @@ export default function DecisionsPage() {
               <span className="text-xs font-medium text-muted-foreground">Total Decisions</span>
               <Filter className="h-3.5 w-3.5 text-muted-foreground/60" />
             </div>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">
+            <p className="mt-1 text-[2.125rem] text-foreground tabular-nums font-serif font-normal leading-tight">
               {counts.total}
             </p>
           </CardContent>
@@ -223,7 +207,7 @@ export default function DecisionsPage() {
               </span>
               <Clock className="h-3.5 w-3.5 text-amber-500" />
             </div>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">
+            <p className="mt-1 text-[2.125rem] text-foreground tabular-nums font-serif font-normal leading-tight">
               {counts.open}
             </p>
           </CardContent>
@@ -237,7 +221,7 @@ export default function DecisionsPage() {
               </span>
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
             </div>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">
+            <p className="mt-1 text-[2.125rem] text-foreground tabular-nums font-serif font-normal leading-tight">
               {counts.decided}
             </p>
           </CardContent>
@@ -249,7 +233,7 @@ export default function DecisionsPage() {
               <span className="text-xs font-medium text-muted-foreground">Dismissed</span>
               <XCircle className="h-3.5 w-3.5 text-muted-foreground/60" />
             </div>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">
+            <p className="mt-1 text-[2.125rem] text-foreground tabular-nums font-serif font-normal leading-tight">
               {counts.dismissed}
             </p>
           </CardContent>
@@ -276,6 +260,7 @@ export default function DecisionsPage() {
                 variant="ghost"
                 size="sm"
                 className="h-8 w-8 p-0"
+                aria-label="Close generator"
                 onClick={() => setShowGenerator(false)}
               >
                 <X className="h-4 w-4" />
@@ -292,9 +277,10 @@ export default function DecisionsPage() {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               {/* Entity Type Selector */}
-              <div className="flex items-center rounded-lg border border-border/70 p-0.5 bg-muted/40">
+              <div role="group" aria-label="Record type" className="flex items-center self-start rounded-lg border border-border/70 p-0.5 bg-muted/40 sm:self-auto">
                 <button
                   type="button"
+                  aria-pressed={entityType === "contact"}
                   onClick={() => {
                     setEntityType("contact");
                     setSelectedEntityId("");
@@ -310,6 +296,7 @@ export default function DecisionsPage() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={entityType === "deal"}
                   onClick={() => {
                     setEntityType("deal");
                     setSelectedEntityId("");
@@ -326,45 +313,13 @@ export default function DecisionsPage() {
               </div>
 
               {/* Entity Picker Dropdown */}
-              <div className="flex-1">
-                {entityType === "contact" ? (
-                  <Select
-                    value={selectedEntityId}
-                    onChange={(e) => setSelectedEntityId(e.target.value)}
-                    className="w-full text-xs"
-                    disabled={contacts.isLoading}
-                  >
-                    <option value="">
-                      {contacts.isLoading ? "Loading contacts from CRM…" : "— Choose Contact —"}
-                    </option>
-                    {(contacts.data?.data ?? []).map((c) => {
-                      const name = [c.firstName, c.lastName].filter(Boolean).join(" ") || "Unnamed";
-                      const detail = [c.title, c.email].filter(Boolean).join(" · ");
-                      return (
-                        <option key={c.id} value={c.id}>
-                          {name} {detail ? `(${detail})` : ""}
-                        </option>
-                      );
-                    })}
-                  </Select>
-                ) : (
-                  <Select
-                    value={selectedEntityId}
-                    onChange={(e) => setSelectedEntityId(e.target.value)}
-                    className="w-full text-xs"
-                    disabled={deals.isLoading}
-                  >
-                    <option value="">
-                      {deals.isLoading ? "Loading deals from CRM…" : "— Choose Deal —"}
-                    </option>
-                    {(deals.data?.data ?? []).map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name} {d.amount ? `($${Number(d.amount).toLocaleString()})` : ""}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </div>
+              <CrmRecordPicker
+                key={entityType}
+                kind={entityType}
+                value={selectedEntityId}
+                onChange={setSelectedEntityId}
+                className="flex-1"
+              />
 
               {/* Action Button */}
               <Button
@@ -399,7 +354,7 @@ export default function DecisionsPage() {
       {/* Tabs & Search Controls */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {/* Filter Tabs */}
-        <div className="flex items-center gap-1 border-b border-border/70 pb-px sm:border-0 sm:pb-0">
+        <div className="flex flex-wrap items-center gap-1 border-b border-border/70 pb-px sm:border-0 sm:pb-0">
           {(
             [
               { key: "open", label: "Open", count: counts.open },
@@ -483,8 +438,8 @@ export default function DecisionsPage() {
                           {d.status}
                         </Badge>
 
-                        <span className="font-mono text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded border border-border/40">
-                          {d.kind || "decision"}
+                        <span className="text-[11px] capitalize text-muted-foreground bg-muted px-2 py-0.5 rounded border border-border/40">
+                          {(d.kind || "decision").replace(/_/g, " ")}
                         </span>
 
                         {d.entityType && (
@@ -495,11 +450,7 @@ export default function DecisionsPage() {
                               <Briefcase className="h-3 w-3" />
                             )}
                             <span className="capitalize">{d.entityType}</span>
-                            {d.entityId && (
-                              <span className="font-mono text-[10px] text-muted-foreground/80">
-                                #{d.entityId.slice(0, 8)}
-                              </span>
-                            )}
+                            {d.entityName && <span className="font-medium text-foreground">{d.entityName}</span>}
                           </span>
                         )}
 

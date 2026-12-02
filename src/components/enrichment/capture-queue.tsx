@@ -96,7 +96,7 @@ function StatCard({
             {icon}
             {label}
           </div>
-          <div className="mt-2 text-3xl font-semibold tabular-nums" aria-label={`${label}: ${value ?? "loading"}`}>
+          <div className="mt-2 text-4xl tabular-nums font-serif font-normal leading-tight" aria-label={`${label}: ${value ?? "loading"}`}>
             {value === undefined ? <Skeleton className="h-8 w-12" /> : value.toLocaleString()}
           </div>
         </div>
@@ -196,7 +196,7 @@ export function CaptureQueuePage() {
             <Linkedin className="h-7 w-7" />
           </span>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Capture Queue</h1>
+            <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">Capture Queue</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
               Capture and manage people from your companies with the Skout Chrome extension or automatically on the server.
               Each batch saves up to 250 people.

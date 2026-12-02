@@ -1,5 +1,6 @@
 "use client";
 
+import { AddProspectsMenu } from "@/components/prospects/add-prospects-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -36,6 +37,9 @@ import { useWorkbookImportApi } from "@/lib/workbooks-v2-import";
 import { MAX_CHOSEN, additionSummary, useWorkbookProspectsApi } from "@/lib/workbooks-v2-prospects";
 import { explainError } from "@/lib/workbooks-v2-errors";
 
+/** People per page. Each further page is its own search. */
+const PAGE_SIZES = [10, 25, 50] as const;
+
 const VIEW_KEY = "skout.prospectSearch.view";
 
 export default function ProspectSearchPage() {
@@ -51,10 +55,15 @@ export default function ProspectSearchPage() {
   // are edit buffers; `submitted` is what the last Search actually ran with, and it is the only
   // thing the search query is keyed on. Every search can cost provider credits, so it only runs
   // when the user presses Search (or Enter, or Apply in a filter).
-  const [query, setQuery] = useState("");
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  // The command palette's "Search all prospects" opens ?q=… . Seeding the first search from it runs
+  // that one search instead of the default search plus a second one.
+  const deepLinkQuery = searchParams.get("q")?.trim() ?? "";
+  const [query, setQuery] = useState(deepLinkQuery);
   const [draftFilters, setDraftFilters] = useState<FilterDraft>(EMPTY_FILTER_DRAFT);
   const [submitted, setSubmitted] = useState<{ query: string; filters: FilterDraft }>({
-    query: "",
+    query: deepLinkQuery,
     filters: EMPTY_FILTER_DRAFT,
   });
   // Filters the server inferred from the free-text query and mirrored into the filters. They are
@@ -63,7 +72,7 @@ export default function ProspectSearchPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [enriched, setEnriched] = useState<Record<string, RevealState | undefined>>({});
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState<number>(25);
   const [allFiltersOpen, setAllFiltersOpen] = useState(false);
   const [view, setView] = useState<"table" | "cards">("table");
 
@@ -84,7 +93,10 @@ export default function ProspectSearchPage() {
     }
   };
 
+  // Every search can cost credits, so nothing runs until the user asks for one.
+  const [searched, setSearched] = useState(Boolean(deepLinkQuery));
   const runSearch = (nextQuery: string, nextFilters: FilterDraft) => {
+    setSearched(true);
     setSubmitted({ query: nextQuery.trim(), filters: nextFilters });
     setSyncedFilters(null);
     setPage(1);
@@ -93,7 +105,10 @@ export default function ProspectSearchPage() {
   const clearSearch = () => {
     setQuery("");
     setDraftFilters(EMPTY_FILTER_DRAFT);
-    runSearch("", EMPTY_FILTER_DRAFT);
+    setSubmitted({ query: "", filters: EMPTY_FILTER_DRAFT });
+    setSyncedFilters(null);
+    setPage(1);
+    setSearched(false);
   };
   const removeToken = (key: SearchChip["key"]) => {
     if (key === "query") return;
@@ -114,8 +129,6 @@ export default function ProspectSearchPage() {
   const tokens = tokensFor(draftFilters, sections);
 
   const [detailProspect, setDetailProspect] = useState<ProspectSummary | null>(null);
-  const searchParams = useSearchParams();
-  const router = useRouter();
   const deepLinkProspectId = searchParams.get("prospectId");
   const deepLinkCompanyDomain = searchParams.get("companyDomain");
 
@@ -126,8 +139,23 @@ export default function ProspectSearchPage() {
     const next = { ...EMPTY_FILTER_DRAFT, companyDomain: deepLinkCompanyDomain };
     setDraftFilters(next);
     setSubmitted({ query: "", filters: next });
+    setSearched(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deepLinkCompanyDomain]);
+
+  // Same link followed while this page is already open.
+  useEffect(() => {
+    if (!deepLinkQuery) return;
+    // One search per link: reloading the page must not repeat it.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("q");
+    window.history.replaceState(null, "", url);
+    if (deepLinkQuery === submitted.query) return;
+    setQuery(deepLinkQuery);
+    setDraftFilters(EMPTY_FILTER_DRAFT);
+    runSearch(deepLinkQuery, EMPTY_FILTER_DRAFT);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLinkQuery]);
 
   // R17.3 — notification "alert links directly to the account/signal detail" deep link: open
   // the detail sheet for a prospect that isn't necessarily in the current search results.
@@ -169,7 +197,7 @@ export default function ProspectSearchPage() {
           pageSize,
         }),
       }),
-    enabled: authReady,
+    enabled: authReady && searched,
     placeholderData: (prev) => prev,
     // A refocus must not re-run a search that may already have cost provider credits.
     refetchOnWindowFocus: false,
@@ -220,7 +248,10 @@ export default function ProspectSearchPage() {
     enabled: authReady,
   });
 
-  const results = useMemo(() => search.data?.results ?? [], [search.data]);
+  const results = useMemo(
+    () => (searched ? search.data?.results : undefined) ?? [],
+    [searched, search.data]
+  );
   const prospectIds = useMemo(() => results.map((p) => p.prospectId), [results]);
 
   const storedScores = useQuery({
@@ -457,16 +488,19 @@ export default function ProspectSearchPage() {
 
   const total = search.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const from = search.data ? Math.min((search.data.page - 1) * search.data.pageSize + 1, total) : 0;
-  const to = search.data ? Math.min(search.data.page * search.data.pageSize, total) : 0;
-  const loading = !authReady || search.isLoading;
+  const loading = searched ? !authReady || search.isLoading : false;
 
   return (
     <PageShell data-testid="page-prospect-search">
       <PageHeader
         title="Prospect search"
-        description="Search the corpus, score against your ICP, enrich contacts, and add them to lists."
-        actions={<GuideLink slug="search-icp" label="Search & ICP guide" />}
+        description="Find people, score them against your ICP, enrich contacts, and add them to lists."
+        actions={
+          <>
+            <GuideLink slug="search-icp" label="Search & ICP guide" />
+            <AddProspectsMenu />
+          </>
+        }
       />
 
       <DemoBanner />
@@ -502,15 +536,18 @@ export default function ProspectSearchPage() {
       </section>
 
       <section className="relative" aria-label="Results">
+        {searched ? (
         <div className="mb-4 flex flex-wrap items-end gap-4">
           <div>
-            <div className="text-4xl font-bold leading-none tracking-tight">{loading ? "…" : total.toLocaleString()}</div>
-            <div className="mt-1 text-[13px] text-muted-foreground">
-              {loading ? "Finding people who match" : total > 0 ? `people match · showing ${from}–${to}` : "people match these filters"}
-            </div>
+            {/* Totals are deliberately not shown: they describe what we have indexed, not the market. */}
+            <h2 className="font-serif text-3xl leading-tight tracking-[-0.01em]">People who match your search</h2>
+            <p className="mt-1 text-[13px] text-muted-foreground" role="status">
+              {loading ? "Finding people…" : "Open a profile to score it, find contact details, or add it to a list."}
+            </p>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+            {/* Changing it re-runs the search, which costs credits, so it waits for a first search. */}
+            <span className={cn("items-center gap-2 text-xs text-muted-foreground", searched ? "inline-flex" : "hidden")}>
               <button
                 type="button"
                 role="switch"
@@ -567,7 +604,7 @@ export default function ProspectSearchPage() {
               }}
               aria-label="Rows per page"
             >
-              {[10, 25, 50].map((n) => (
+              {PAGE_SIZES.map((n) => (
                 <option key={n} value={n}>
                   {n} / page
                 </option>
@@ -575,6 +612,8 @@ export default function ProspectSearchPage() {
             </select>
           </div>
         </div>
+
+        ) : null}
 
         {addedMsg && (
           <p
@@ -597,7 +636,31 @@ export default function ProspectSearchPage() {
           </Alert>
         )}
 
-        {search.isLoading ? (
+        {!searched ? (
+          <div className="relative overflow-hidden rounded-2xl border border-border bg-card px-6 py-14 text-center sm:py-20">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,hsl(var(--primary)/0.14),transparent_70%)]" />
+            <div className="relative mx-auto flex max-w-xl flex-col items-center">
+              <p className="font-serif text-6xl leading-none tracking-[-0.02em] text-primary sm:text-7xl">850M+</p>
+              <p className="mt-2 text-sm font-medium uppercase tracking-[0.14em] text-muted-foreground">profiles to search</p>
+              <h2 className="mt-8 font-serif text-3xl leading-tight tracking-[-0.01em]">Begin your prospecting journey with us</h2>
+              <p className="mt-3 text-sm text-muted-foreground" role="status">
+                Describe who you&apos;re looking for, or pick filters above, then press Search. Nothing is searched, and no credits are used, until you do.
+              </p>
+              <ol className="mt-8 grid w-full gap-3 text-left sm:grid-cols-3">
+                {[
+                  ["Describe", "A role, company, place or skill, in your own words."],
+                  ["Refine", "Narrow it with filters for seniority, size and more."],
+                  ["Act", "Score against your ICP, find contacts, add to a list."],
+                ].map(([step, text], i) => (
+                  <li key={step} className="rounded-xl border border-border/70 bg-background/40 p-3">
+                    <span className="text-xs font-semibold text-primary">{i + 1}. {step}</span>
+                    <p className="mt-1 text-xs text-muted-foreground">{text}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        ) : loading ? (
           <div className="overflow-hidden rounded-2xl border border-border bg-card">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="flex items-center gap-4 border-b px-5 py-4 last:border-0">
@@ -649,11 +712,9 @@ export default function ProspectSearchPage() {
           )
         )}
 
-        {search.data && total > pageSize && (
+        {searched && search.data && total > pageSize && (
           <div className="mt-4 flex items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">
-              Page {page} of {totalPages}
-            </p>
+            <p className="text-xs text-muted-foreground">Page {page}</p>
             <div className="flex items-center gap-1">
               <Button
                 variant="outline"
@@ -665,23 +726,6 @@ export default function ProspectSearchPage() {
                 <ChevronLeft className="h-4 w-4" />
                 Prev
               </Button>
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                const start = Math.max(1, Math.min(page - 2, totalPages - 4));
-                const p = start + i;
-                if (p > totalPages) return null;
-                return (
-                  <Button
-                    key={p}
-                    variant={p === page ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setPage(p)}
-                    disabled={search.isFetching}
-                    className="hidden sm:inline-flex"
-                  >
-                    {p}
-                  </Button>
-                );
-              })}
               <Button
                 variant="outline"
                 size="sm"

@@ -1,23 +1,9 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/confirm";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Building2,
-  Calculator,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  DollarSign,
-  Globe,
-  HelpCircle,
-  Layers,
-  Search,
-  Sparkles,
-  TrendingUp,
-  Users,
-  X,
-} from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Globe, HelpCircle, Layers, Sparkles, TrendingUp } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { Alert } from "@/components/ui/alert";
@@ -25,6 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
+import { Segmented } from "@/components/ui/segmented";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatQueryError } from "@/lib/api-client";
 import { CountryCombobox, IndustryCombobox } from "@/components/tam/country-combobox";
@@ -68,6 +57,8 @@ const LAYER_ORDER: RegionalBriefLayerType[] = [
 ];
 
 const SLOTS_PER_PAGE = 10;
+/** Versions listed per slot before "Show more". */
+const VERSIONS_SHOWN = 2;
 
 const FIELD_CATEGORIES:{ label: string; value: RegionalBriefFieldCategory }[] = [
   { label: "Market Economics", value: "market_economics" },
@@ -208,6 +199,8 @@ function SlotVersions({ slot, canEditGlobal }: { slot: RegionalBriefSlot; canEdi
     onSuccess: invalidate,
   });
 
+  const confirm = useConfirm();
+  const [shown, setShown] = useState(VERSIONS_SHOWN);
   const isGlobalLayer = GLOBAL_LAYERS.includes(slot.layerType);
   const canAct = !isGlobalLayer || canEditGlobal;
 
@@ -227,7 +220,7 @@ function SlotVersions({ slot, canEditGlobal }: { slot: RegionalBriefSlot; canEdi
 
   return (
     <div className="space-y-2">
-      {items.map((v) => (
+      {items.slice(0, shown).map((v) => (
         <div key={v.id} className="rounded-lg border px-3 py-2.5 text-sm space-y-1">
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium">
@@ -246,8 +239,8 @@ function SlotVersions({ slot, canEditGlobal }: { slot: RegionalBriefSlot; canEdi
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  const reason = window.prompt("Rejection reason?");
+                onClick={async () => {
+                  const reason = await confirm({ title: "Reject this version?", inputLabel: "Reason", confirmLabel: "Reject", destructive: true });
                   if (reason) reject.mutate({ versionId: v.id, reason });
                 }}
                 disabled={reject.isPending}
@@ -264,23 +257,118 @@ function SlotVersions({ slot, canEditGlobal }: { slot: RegionalBriefSlot; canEdi
           )}
         </div>
       ))}
+      {items.length > shown && (
+        <Button size="sm" variant="ghost" onClick={() => setShown((n) => n + 10)}>
+          Show more versions ({items.length - shown})
+        </Button>
+      )}
     </div>
   );
 }
 
-function ResolveAndTamPreview({ countries }: { countries: CountryItem[] }) {
-  const api = useRegionalBriefApi();
-  const [country, setCountry] = useState("US");
-  const [industry, setIndustry] = useState("51");
-  const [currency, setCurrency] = useState("USD");
-  const [customIcpFit, setCustomIcpFit] = useState("10");
-  const [customAcv, setCustomAcv] = useState("25000");
+/** The country and industry both the market view and the guidelines are about. */
+function MarketPicker({
+  countries,
+  country,
+  industry,
+  onCountry,
+  onIndustry,
+}: {
+  countries: CountryItem[];
+  country: string;
+  industry: string;
+  onCountry: (iso: string) => void;
+  onIndustry: (code: string) => void;
+}) {
+  return (
+    <Card>
+      <CardContent className="grid gap-3 p-4 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
+          <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            <Globe className="h-3 w-3" /> Target Country
+          </span>
+          <CountryCombobox countries={countries} value={country} onChange={onCountry} />
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            <Layers className="h-3 w-3" /> Target Industry Sector
+          </span>
+          <IndustryCombobox value={industry} onChange={onIndustry} />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
-  const resolved = useQuery({
+function useResolvedBrief(country: string, industry: string) {
+  const api = useRegionalBriefApi();
+  return useQuery({
     queryKey: ["regional-brief", "resolve", country, industry],
     queryFn: () => api.resolve(country, industry || undefined),
     enabled: country.trim().length > 0,
   });
+}
+
+function Guidelines({ country, industry }: { country: string; industry: string }) {
+  const resolved = useResolvedBrief(country, industry);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Sparkles className="h-4 w-4 text-primary" />
+          Active sales guidelines
+        </CardTitle>
+        <CardDescription>What to know before selling into this market, from the approved versions that apply to it.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {resolved.data?.industryInputWarning && (
+          <Alert variant="warning" title="Industry Note" className="mb-4">
+            {resolved.data.industryInputWarning}
+          </Alert>
+        )}
+        {resolved.isLoading && <Skeleton className="h-24 w-full" />}
+        {resolved.isError && (
+          <Alert variant="error" onRetry={() => resolved.refetch()}>
+            {formatQueryError(resolved.error, "Could not resolve country brief.")}
+          </Alert>
+        )}
+        {resolved.isSuccess && resolved.data.entries.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">No regional selling facts resolved for this market yet.</p>
+        )}
+        <div className="grid items-start gap-3 lg:grid-cols-2">
+          {(resolved.data?.entries ?? []).map((entry) => (
+            <div key={entry.fieldCategory} className="space-y-2 rounded-lg border bg-muted/20 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="text-sm font-semibold capitalize">{entry.fieldCategory?.replace(/_/g, " ") ?? "General"}</h3>
+                <Badge tone={entry.isStale ? "warning" : "muted"} className="shrink-0">
+                  {entry.resolvedFromLayer ?? "global"}
+                  {entry.isStale ? " · stale" : ""}
+                </Badge>
+              </div>
+              <p className="text-sm leading-relaxed text-muted-foreground">{entry.content?.summary ?? ""}</p>
+              {Array.isArray(entry.content?.details) && entry.content.details.length > 0 && (
+                <ul className="list-disc space-y-1 pl-4 text-sm text-muted-foreground">
+                  {entry.content.details.map((d, i) => (
+                    <li key={i}>{d}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function MarketView({ countries, country, industry }: { countries: CountryItem[]; country: string; industry: string }) {
+  const api = useRegionalBriefApi();
+  const [currency, setCurrency] = useState("USD");
+  useEffect(() => setCurrency(COUNTRY_DEFAULT_CURRENCY[country.toUpperCase()] || "USD"), [country]);
+  const [customIcpFit, setCustomIcpFit] = useState("10");
+  const [customAcv, setCustomAcv] = useState("25000");
+
+  const resolved = useResolvedBrief(country, industry);
 
   const tam = useQuery({
     queryKey: ["regional-brief", "tam", country, industry],
@@ -291,12 +379,6 @@ function ResolveAndTamPreview({ countries }: { countries: CountryItem[] }) {
       }),
     enabled: country.trim().length > 0 && (industry.trim().length > 0 || !!resolved.data?.industry),
   });
-
-  const handleCountrySelect = (iso: string) => {
-    setCountry(iso);
-    const defaultCurr = COUNTRY_DEFAULT_CURRENCY[iso.toUpperCase()] || "USD";
-    setCurrency(defaultCurr);
-  };
 
   const selectedCountryItem = useMemo(() => {
     return countries.find(
@@ -342,27 +424,10 @@ function ResolveAndTamPreview({ countries }: { countries: CountryItem[] }) {
           <Badge tone="muted">Global Scope (250 Markets)</Badge>
         </div>
         <CardDescription>
-          Live market intelligence, addressable accounts, and regional sales compliance guidelines.
+          Addressable accounts and revenue for this market. Change the assumptions to see other scenarios.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* Modern Combobox Selectors */}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-              <Globe className="h-3 w-3" /> Target Country
-            </span>
-            <CountryCombobox countries={countries} value={country} onChange={handleCountrySelect} />
-          </div>
-
-          <div className="space-y-1.5">
-            <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-              <Layers className="h-3 w-3" /> Target Industry Sector
-            </span>
-            <IndustryCombobox value={industry} onChange={setIndustry} />
-          </div>
-        </div>
-
         {/* Industry normalization warning if any */}
         {resolved.data?.industryInputWarning && (
           <Alert variant="warning" title="Industry Note">
@@ -405,7 +470,7 @@ function ResolveAndTamPreview({ countries }: { countries: CountryItem[] }) {
           ) : tam.data?.isDataLoaded ? (
             <div className="space-y-3">
               {/* Highlight Stats */}
-              <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="grid gap-2 text-center sm:grid-cols-3">
                 <div className="rounded-lg bg-muted/50 p-2.5 space-y-0.5">
                   <div className="text-[11px] text-muted-foreground">Annual Revenue TAM</div>
                   <div className="text-lg font-bold text-primary">
@@ -603,50 +668,6 @@ function ResolveAndTamPreview({ countries }: { countries: CountryItem[] }) {
           )}
         </div>
 
-        {/* ── Resolved Selling Brief Entries ── */}
-        <div className="space-y-2 pt-1">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
-            Active Sales Guidelines
-          </span>
-
-          {resolved.isLoading && <Skeleton className="h-24 w-full" />}
-          {resolved.isError && (
-            <Alert variant="error">{formatQueryError(resolved.error, "Could not resolve country brief.")}</Alert>
-          )}
-          {!resolved.isLoading && !resolved.isError && (resolved.data?.entries ?? []).length === 0 && (
-            <p className="text-xs text-muted-foreground py-2 text-center">
-              No regional selling facts resolved for this market yet.
-            </p>
-          )}
-
-          {(resolved.data?.entries ?? []).map((entry) => (
-            <div
-              key={entry.fieldCategory}
-              className="rounded-lg border px-3 py-2.5 text-sm space-y-1 bg-muted/20"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium capitalize">
-                  {entry.fieldCategory?.replace(/_/g, " ") ?? "General"}
-                </span>
-                <Badge tone={entry.isStale ? "warning" : "muted"}>
-                  {entry.resolvedFromLayer ?? "global"}
-                  {entry.isStale ? " · stale" : ""}
-                </Badge>
-              </div>
-              <p className="text-muted-foreground text-xs leading-relaxed">
-                {entry.content?.summary ?? ""}
-              </p>
-              {Array.isArray(entry.content?.details) && entry.content.details.length > 0 && (
-                <ul className="text-[11px] text-muted-foreground/80 list-disc pl-4 space-y-0.5 pt-1">
-                  {entry.content.details.map((d, i) => (
-                    <li key={i}>{d}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </div>
       </CardContent>
     </Card>
   );
@@ -735,33 +756,31 @@ function CreateDraftForm({
           <label className="block space-y-1.5">
             <span className="text-sm font-medium">Layer</span>
             <div className="relative">
-              <select
+              <Select
                 value={layerType}
                 onChange={(e) => setLayerType(e.target.value as RegionalBriefLayerType)}
-                className="flex h-10 w-full cursor-pointer rounded-lg border border-border/80 bg-background/80 px-3 py-2 text-sm shadow-sm transition-all hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 {LAYER_ORDER.map((l) => (
                   <option key={l} value={l}>
-                    {l}
+                    {l.replace(/_/g, " ")}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </label>
           <label className="block space-y-1.5">
             <span className="text-sm font-medium">Field category</span>
             <div className="relative">
-              <select
+              <Select
                 value={fieldCategory}
                 onChange={(e) => setFieldCategory(e.target.value as RegionalBriefFieldCategory)}
-                className="flex h-10 w-full cursor-pointer rounded-lg border border-border/80 bg-background/80 px-3 py-2 text-sm shadow-sm transition-all hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 {FIELD_CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </label>
         </div>
@@ -859,8 +878,20 @@ function CreateDraftForm({
   );
 }
 
+type BriefView = "market" | "guidelines" | "versions";
+
+const BRIEF_VIEWS: { value: BriefView; label: string }[] = [
+  { value: "market", label: "Market view" },
+  { value: "guidelines", label: "Guidelines" },
+  { value: "versions", label: "Manage versions" },
+];
+
 export default function RegionalBriefPage() {
   const api = useRegionalBriefApi();
+  const [view, setView] = useState<BriefView>("market");
+  const [country, setCountry] = useState("US");
+  const [industry, setIndustry] = useState("51");
+  const [proposing, setProposing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<RegionalBriefVersionStatus | "all">("all");
 
   const adminCheck = useQuery({
@@ -886,6 +917,7 @@ export default function RegionalBriefPage() {
         limit: SLOTS_PER_PAGE,
         offset: page * SLOTS_PER_PAGE,
       }),
+    enabled: view === "versions",
     placeholderData: keepPreviousData,
   });
 
@@ -913,104 +945,90 @@ export default function RegionalBriefPage() {
       .slice(currentPage * SLOTS_PER_PAGE, (currentPage + 1) * SLOTS_PER_PAGE);
   }, [slots.data, currentPage]);
 
-  const goToPage = (next: number) => {
-    setPage(Math.max(0, Math.min(next, pageCount - 1)));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const pager =
-    totalSlots > SLOTS_PER_PAGE ? (
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <span className="text-muted-foreground">
-          Showing {currentPage * SLOTS_PER_PAGE + 1}–
-          {Math.min((currentPage + 1) * SLOTS_PER_PAGE, totalSlots)} of {totalSlots}
-        </span>
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => goToPage(currentPage - 1)}
-            disabled={currentPage === 0}
-          >
-            Previous
-          </Button>
-          <span className="tabular-nums text-muted-foreground">
-            Page {currentPage + 1} of {pageCount}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => goToPage(currentPage + 1)}
-            disabled={currentPage >= pageCount - 1}
-          >
-            Next
-          </Button>
-        </div>
-      </div>
-    ) : null;
+  const goToPage = (next: number) => setPage(Math.max(0, Math.min(next, pageCount - 1)));
 
   return (
-    <PageShell data-testid="page-regional-brief">
+    <PageShell data-testid="page-regional-brief" width="wide">
       <PageHeader
         title="Regional Selling Brief"
         description="Versioned, layered regional and country selling intelligence — market economics, addressable accounts, and sales compliance."
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <select
-          aria-label="Filter by status"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as RegionalBriefVersionStatus | "all")}
-          className="flex h-10 w-48 cursor-pointer rounded-lg border border-border/80 bg-background/80 px-3 py-2 text-sm shadow-sm transition-all hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
-        >
-          {STATUS_FILTERS.map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </select>
-        <span className="text-sm text-muted-foreground">
-          {slots.data ? `${slots.data.total} slot${slots.data.total === 1 ? "" : "s"}` : "—"}
-        </span>
-      </div>
+      <Segmented aria-label="Regional brief view" value={view} onChange={setView} options={BRIEF_VIEWS} />
 
-      {slots.isError && (
-        <Alert variant="error" title="Something went wrong">
-          {formatQueryError(slots.error, "Could not load regional brief slots.")}
-        </Alert>
+      {view !== "versions" && (
+        <MarketPicker countries={countries} country={country} industry={industry} onCountry={setCountry} onIndustry={setIndustry} />
       )}
-
-      {slots.isLoading && (
-        <div className="space-y-3">
-          <Skeleton className="h-36 w-full" />
-          <Skeleton className="h-36 w-full" />
-        </div>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-[2fr,1.3fr]">
-        <div className="space-y-4">
-          {pager}
-          {pageSlots.map((slot) => (
-            <Card key={slot.id}>
-              <CardHeader>
-                <CardTitle className="text-base">
-                  {slot.fieldCategory.replace(/_/g, " ")}
-                  <span className="ml-2 font-normal text-sm text-muted-foreground">
-                    {slotScopeLabel(slot, countryNames)}
-                  </span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <SlotVersions slot={slot} canEditGlobal={canEditGlobal} />
-              </CardContent>
-            </Card>
-          ))}
-          {pager}
-
-          <CreateDraftForm canEditGlobal={canEditGlobal} countries={countries} />
-        </div>
-        <ResolveAndTamPreview countries={countries} />
+      {/* Kept mounted, so the assumptions typed there survive a look at another view. */}
+      <div hidden={view !== "market"}>
+        <MarketView countries={countries} country={country} industry={industry} />
       </div>
+      {view === "guidelines" && <Guidelines country={country} industry={industry} />}
+
+      {view === "versions" && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Select
+                aria-label="Filter by status"
+                className="w-48"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as RegionalBriefVersionStatus | "all")}
+              >
+                {STATUS_FILTERS.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </Select>
+              <span className="text-sm text-muted-foreground">
+                {slots.data ? `${slots.data.total} slot${slots.data.total === 1 ? "" : "s"}` : "—"}
+              </span>
+            </div>
+            <Button variant={proposing ? "outline" : "default"} aria-expanded={proposing} onClick={() => setProposing((v) => !v)}>
+              {proposing ? "Close form" : "Propose a draft"}
+            </Button>
+          </div>
+
+          {proposing && <CreateDraftForm canEditGlobal={canEditGlobal} countries={countries} />}
+
+          {slots.isError && (
+            <Alert variant="error" title="Something went wrong" onRetry={() => slots.refetch()}>
+              {formatQueryError(slots.error, "Could not load regional brief slots.")}
+            </Alert>
+          )}
+
+          {slots.isLoading && (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Skeleton className="h-36 w-full" />
+              <Skeleton className="h-36 w-full" />
+            </div>
+          )}
+
+          {slots.isSuccess && pageSlots.length === 0 && (
+            <p className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
+              {statusFilter === "all" ? "No slots yet. Propose a draft to add the first one." : "No slots with this status."}
+            </p>
+          )}
+
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            {pageSlots.map((slot) => (
+              <Card key={slot.id}>
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    <span className="capitalize">{slot.fieldCategory.replace(/_/g, " ")}</span>
+                    <span className="ml-2 text-sm font-normal text-muted-foreground">{slotScopeLabel(slot, countryNames)}</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <SlotVersions slot={slot} canEditGlobal={canEditGlobal} />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <Pagination page={currentPage} pageSize={SLOTS_PER_PAGE} total={totalSlots} onPageChange={goToPage} disabled={slots.isFetching} label="slots" />
+        </>
+      )}
     </PageShell>
   );
 }

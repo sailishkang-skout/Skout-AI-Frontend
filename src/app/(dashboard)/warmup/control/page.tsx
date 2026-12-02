@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/confirm";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/layout/page-header";
@@ -13,6 +14,7 @@ import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { mailboxLabel, useWarmupToolApi } from "@/lib/warmup-tool";
 
 export default function WarmupControlPage() {
+  const confirm = useConfirm();
   const api = useWarmupToolApi();
   const authReady = useAuthReady();
   const qc = useQueryClient();
@@ -56,7 +58,7 @@ export default function WarmupControlPage() {
     <PageShell>
       <PageHeader
         title="Warm-up control"
-        description="Start and steer the volume ramp. A 404 on status means warm-up has not been started yet — that is normal until you click Start."
+        description="Start warm-up for a mailbox and control how fast its volume grows."
       />
 
       <Card className="mb-6">
@@ -79,8 +81,8 @@ export default function WarmupControlPage() {
                 size="sm"
                 variant={kind === "stop" ? "destructive" : kind === "start" ? "default" : "outline"}
                 disabled={!selected || lifecycle.isPending}
-                onClick={() => {
-                  if (kind === "stop" && !window.confirm("Stop warm-up for this mailbox?")) return;
+                onClick={async () => {
+                  if (kind === "stop" && (await confirm({ title: "Stop warm-up for this mailbox?", confirmLabel: "Stop", destructive: true })) === null) return;
                   lifecycle.mutate(kind);
                 }}
               >

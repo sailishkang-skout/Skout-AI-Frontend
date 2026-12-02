@@ -1,5 +1,6 @@
 import { ApiError, getApiAuthToken, handleAccessRefusal } from "./api-client";
-import { useAuthAdapter, AUTH_ENABLED } from "@/lib/auth";
+import { useAuthAdapter } from "@/lib/auth";
+import { AUTH_ENABLED } from "@/lib/auth/mode";
 
 /** Dev/prod often expose CRM routes on the same API Gateway host as the main API (ALB path rules). */
 const CONFIGURED_CRM_API_URL =

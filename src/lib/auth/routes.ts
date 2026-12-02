@@ -36,6 +36,7 @@ export const PROTECTED_ROUTE_SUFFIXES = [
   "/analytics(.*)",
   "/settings(.*)",
   "/onboarding(.*)",
+  "/profile(.*)",
   "/sequences(.*)",
   "/inbox(.*)",
   "/deliverability(.*)",
@@ -60,7 +61,6 @@ export const PROTECTED_ROUTE_SUFFIXES = [
   "/admin/competitive(.*)",
   "/admin/gtm-learning(.*)",
   "/admin/incidents(.*)",
-  "/admin/model-performance(.*)",
   "/admin/reporting(.*)",
   "/admin/revenue(.*)",
 ];
@@ -83,6 +83,7 @@ export const DASHBOARD_ROUTE_GROUPS = [
   "linkedin",
   "lists",
   "onboarding",
+  "profile",
   "prospects",
   "sequences",
   "settings",

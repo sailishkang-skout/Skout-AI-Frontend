@@ -36,7 +36,7 @@ function MetricCard({
         </div>
         <div>
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-2xl font-bold tabular-nums leading-none">{value.toLocaleString()}</p>
+          <p className="text-[2.125rem] tabular-nums leading-none font-serif font-normal leading-tight">{value.toLocaleString()}</p>
         </div>
       </CardContent>
     </Card>

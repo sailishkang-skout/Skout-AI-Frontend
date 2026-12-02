@@ -97,7 +97,7 @@ export const GUIDES: GuideMeta[] = [
   {
     slug: "sequences-ai",
     title: "Sequences, A/B tests & Dexter",
-    summary: "God Mode builder, templates, LinkedIn fallbacks, versioning, and 50/50 experiments.",
+    summary: "Custom builder, templates, LinkedIn fallbacks, versioning, and 50/50 experiments.",
     relatedHref: "/sequences",
     relatedLabel: "Sequences",
     group: "Outreach",

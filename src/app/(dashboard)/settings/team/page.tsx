@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/confirm";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Crown, Shield, Trash2, UserPlus, Users, X } from "lucide-react";
@@ -32,6 +33,7 @@ function RoleIcon({ role }: { role: WorkspaceRole }) {
 }
 
 export default function TeamPage() {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const teamApi = useTeamApi();
   const fetchApi = useApiFetch();
@@ -101,7 +103,7 @@ export default function TeamPage() {
   });
 
   return (
-    <PageShell data-testid="page-team">
+    <PageShell width="wide" data-testid="page-team">
       <PageHeader
         title="Team"
         description="Manage workspace members, roles, and pending invitations."
@@ -224,9 +226,15 @@ export default function TeamPage() {
                   member={member}
                   myRole={myRole}
                   onChangeRole={(role) => changeRole.mutate({ userId: member.userId, role })}
-                  onRemove={() => {
+                  onRemove={async () => {
                     // One click used to remove a teammate at once; ask first (they lose access and their seat).
-                    if (window.confirm(`Remove ${member.fullName ?? member.email} from this workspace? They lose access right away.`)) removeMember.mutate(member.userId);
+                    const ok = await confirm({
+                      title: `Remove ${member.fullName ?? member.email}?`,
+                      description: "They lose access to this workspace right away.",
+                      confirmLabel: "Remove",
+                      destructive: true,
+                    });
+                    if (ok !== null) removeMember.mutate(member.userId);
                   }}
                   isChangingRole={changeRole.isPending && changeRole.variables?.userId === member.userId}
                   isRemoving={removeMember.isPending && removeMember.variables === member.userId}

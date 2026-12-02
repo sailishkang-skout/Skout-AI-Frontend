@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 type BadgeTone = "default" | "success" | "warning" | "danger" | "info" | "muted";
 
 const tones: Record<BadgeTone, string> = {
-  default: "bg-primary/10 text-primary dark:bg-primary/20",
-  success: "bg-green-100 text-green-700 dark:bg-green-950/50 dark:text-green-300",
-  warning: "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
-  danger: "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300",
-  info: "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300",
+  default: "bg-primary/10 text-primary dark:bg-primary/15",
+  success: "bg-success/10 text-success dark:bg-success/15",
+  warning: "bg-warning/10 text-warning dark:bg-warning/15",
+  danger: "bg-destructive/10 text-destructive dark:bg-destructive/15",
+  info: "bg-info/10 text-info dark:bg-info/15",
   muted: "bg-muted text-muted-foreground",
 };
 

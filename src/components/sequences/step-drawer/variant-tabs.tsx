@@ -45,7 +45,7 @@ export function VariantTabs({
             {key} · {pct[key]}%
             {key === "C" && (
               <span className="ml-1.5 rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                God Mode
+                Custom
               </span>
             )}
           </button>
@@ -56,7 +56,7 @@ export function VariantTabs({
             onClick={() => onToggleGodMode(true)}
             className="rounded-md border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent"
           >
-            + C · God Mode
+            + C · Custom
           </button>
         )}
       </div>
@@ -88,7 +88,7 @@ export function VariantTabs({
 
       {godMode && (
         <p className="text-[11px] text-muted-foreground">
-          God Mode adds variant C for extra testing. Traffic follows the split above.{" "}
+          Custom adds variant C for extra testing. Traffic follows the split above.{" "}
           <button type="button" className="underline" onClick={() => onToggleGodMode(false)}>
             Remove C
           </button>

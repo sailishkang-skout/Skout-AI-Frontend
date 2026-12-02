@@ -24,6 +24,8 @@ vi.mock("@/lib/api-client", () => {
     formatQueryError: (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback),
   };
 });
+// The charts themselves are not what these tests are about; loading the chart library made them slow.
+vi.mock("./research-charts", () => ({ Donut: () => null, CompanyTreemap: () => null, MovesSankey: () => null, CapturesArea: () => null }));
 vi.mock("@/lib/workspace-role", () => ({ useWorkspaceRole: () => ({ hasPermission: mockHasPermission }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => mockPathname(), useRouter: () => ({ push: vi.fn() }) }));
 
@@ -95,11 +97,18 @@ describe("EnrichmentReleaseGate", () => {
   });
 });
 
+const insights = {
+  topCompanies: [{ name: "Kestrel Security", people: 9, verified: 4 }],
+  capturesByWeek: [{ week: "2026-11-23", captured: 0, rejected: 0 }],
+  jobMoves: [{ from: "Quarry Labs", to: "Cobalt HR", people: 3 }],
+};
+
 describe("ResearchOverview states", () => {
   const serve = (overview: () => Promise<unknown>, changes: () => Promise<unknown> = async () => ({ jobChanges: [], total: 0 }), release: unknown = released) =>
     mockApiFetch.mockImplementation(async (url: string) => {
       if (url.endsWith("/release")) return release;
       if (url.includes("/job-changes")) return changes();
+      if (url.endsWith("/insights")) return insights;
       return overview();
     });
 
@@ -111,6 +120,9 @@ describe("ResearchOverview states", () => {
     resolve(OVERVIEW);
     expect(await screen.findByText("Verified employees")).toBeTruthy();
     expect(screen.getByText("12")).toBeTruthy();
+    expect(await screen.findByText("Kestrel Security")).toBeTruthy();
+    expect(screen.getByText("9 people, 4 verified")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Where people moved" }).textContent).toMatch(/Quarry Labs.*Cobalt HR.*3/);
   });
 
   it("shows a failed load with a retry that works, instead of disappearing", async () => {

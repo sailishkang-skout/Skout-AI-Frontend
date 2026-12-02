@@ -42,7 +42,7 @@ function Stat({
           <p className="text-xs font-medium text-muted-foreground">{label}</p>
           {Icon && <Icon className="h-4 w-4 text-muted-foreground/60" />}
         </div>
-        <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-foreground">{value}</p>
+        <p className="mt-1.5 text-[2.125rem] tabular-nums text-foreground font-serif font-normal leading-tight">{value}</p>
         {sublabel && <p className="mt-0.5 text-[11px] text-muted-foreground">{sublabel}</p>}
       </CardContent>
     </Card>
@@ -437,7 +437,6 @@ export default function EnterpriseControlPlanePage() {
                     <TrendingUp className="h-4 w-4 text-emerald-500" />
                     Business journey metrics
                   </CardTitle>
-                  <span className="text-[11px] text-muted-foreground">Vision §11.3</span>
                 </div>
                 <CardDescription className="text-xs">
                   Telemetry counters tracing conversions and milestone achievements across autonomous pipeline.

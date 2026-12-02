@@ -106,7 +106,7 @@ export function EnrichmentSuccessChart({ data, isLoading, isError, onRetry, onDa
               />
               <Bar
                 dataKey="found"
-                fill="hsl(var(--primary))"
+                fill="hsl(var(--chart-1))"
                 radius={[4, 4, 0, 0]}
                 onClick={(data) => {
                   const point = (data as { payload: (typeof chartData)[number] }).payload;

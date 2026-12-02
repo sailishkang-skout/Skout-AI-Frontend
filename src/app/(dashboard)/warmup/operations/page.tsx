@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/confirm";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/layout/page-header";
@@ -12,6 +13,7 @@ import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useWarmupToolApi } from "@/lib/warmup-tool";
 
 export default function WarmupOperationsPage() {
+  const confirm = useConfirm();
   const api = useWarmupToolApi();
   const authReady = useAuthReady();
   const qc = useQueryClient();
@@ -72,14 +74,14 @@ export default function WarmupOperationsPage() {
           <Button
             variant="destructive"
             disabled={activate.isPending || reason.trim().length < 3}
-            onClick={() => {
-              if (
-                !window.confirm(
-                  `Activate ${scope} kill switch? New warm-up provider sends will pause.`
-                )
-              ) {
-                return;
-              }
+            onClick={async () => {
+              const ok = await confirm({
+                title: `Activate the ${scope} kill switch?`,
+                description: "New warm-up sends will pause.",
+                confirmLabel: "Activate",
+                destructive: true,
+              });
+              if (ok === null) return;
               activate.mutate();
             }}
           >

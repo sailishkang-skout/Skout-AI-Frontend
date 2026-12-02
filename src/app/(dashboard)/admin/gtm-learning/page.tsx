@@ -130,13 +130,13 @@ export default function GtmLearningReportPage() {
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Qualified pipeline</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{formatMoney(totalPipeline)}</p>
+            <p className="mt-1 text-[2.125rem] tabular-nums text-foreground font-serif font-normal leading-tight">{formatMoney(totalPipeline)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Revenue (closed-won)</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <p className="mt-1 text-[2.125rem] tabular-nums text-emerald-600 dark:text-emerald-400 font-serif font-normal leading-tight">
               {formatMoney(totalRevenue)}
             </p>
           </CardContent>
@@ -144,7 +144,7 @@ export default function GtmLearningReportPage() {
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Enrollments represented</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{totalEnrollments}</p>
+            <p className="mt-1 text-[2.125rem] tabular-nums text-foreground font-serif font-normal leading-tight">{totalEnrollments}</p>
           </CardContent>
         </Card>
       </div>

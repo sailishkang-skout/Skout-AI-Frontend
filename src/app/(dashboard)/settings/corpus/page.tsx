@@ -186,10 +186,10 @@ export default function CorpusPipelinePage() {
   }, [selectedJob?.status, selectedJob?.errorMessage, selectedJob?.id, selectedJob?.ingestedCount]);
 
   return (
-    <PageShell>
+    <PageShell width="wide">
       <PageHeader
-        title="Corpus pipeline"
-        description="Scrape company data into OpenSearch. Jobs are persisted immediately; Redis and scraper workers process them asynchronously."
+        title="Data pipeline"
+        description="Collect company data for search. Jobs run in the background, so you can leave this page."
         actions={
           hasActive ? (
             <Badge tone="info" className="self-start">
