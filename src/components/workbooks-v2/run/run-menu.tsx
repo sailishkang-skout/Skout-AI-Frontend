@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/dialog";
 import type { WorkbookColumn } from "@/lib/workbooks-v2-import";
 import { SCOPES, isRunnable, type RunScope } from "@/lib/workbooks-v2-runs";
 import { Popover } from "../popover";
+import { hasSettings } from "../settings/settings-panel";
 
 const item = "block w-full rounded px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -36,7 +37,7 @@ export function RunMenu({ columns, selected, onRun, onSettings }: { columns: Wor
               <section key={column.id} aria-label={`Run column ${column.name}`}>
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-semibold">Run “{column.name}”</h3>
-                  {column.type === "enrichment" ? (
+                  {hasSettings(column) ? (
                     <Button
                       type="button"
                       size="sm"
@@ -99,7 +100,7 @@ export function ColumnMenu({
           <p className="text-muted-foreground">Running columns is for workspace owners and admins.</p>
         )}
         <div className="flex flex-wrap gap-2 border-t pt-3">
-          {column.type === "enrichment" ? (
+          {hasSettings(column) ? (
             <Button type="button" variant="outline" onClick={onSettings}>
               Column settings
             </Button>

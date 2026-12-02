@@ -188,3 +188,79 @@ describe("Column settings", () => {
     expect((screen.getByLabelText("First name") as HTMLSelectElement).closest("fieldset[disabled]")).toBeTruthy();
   });
 });
+
+describe("\"Only run if\" on AI and action columns", () => {
+  const OTHER = "a".repeat(8) + "-0000-0000-0000-000000000000";
+  const ai: WorkbookColumn = { id: COL, name: "Opener", type: "ai", operation: null, config: { prompt: `Hi {{${FIRST}}}`, output: { type: "text" }, webResearch: false, template: "first_line" } };
+  const action: WorkbookColumn = { id: COL, name: "Send", type: "action", operation: "send_to_webhook", config: { url: "https://hooks.example.com/in", columns: [{ columnId: FIRST }] } };
+  const verdict: WorkbookColumn = { id: OTHER, name: "Verdict", type: "ai", operation: null, config: { output: { type: "fields", fields: [{ name: "score", type: "number" }] } } };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    routes = { [PATCH]: () => ({ data: {}, columns: [] }) };
+    answerWith(routes);
+  });
+  afterEach(() => cleanup());
+
+  const open = (column: WorkbookColumn, canEdit = true) =>
+    render(
+      <QueryClientProvider client={newClient()}>
+        <ColumnSettingsPanel workbookId="w1" column={column} columns={[...base, verdict, column]} canEdit={canEdit} onClose={onClose} />
+      </QueryClientProvider>
+    );
+  const addCondition = () => fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
+
+  it.each([
+    ["an AI column", ai],
+    ["an action column", action],
+  ])("is saved on %s by column id, keeping every other setting", async (_name, column) => {
+    open(column);
+    expect(summary()).toBe("Every row runs.");
+    addCondition();
+    choose("Condition 1 column", SCORE);
+    choose("Condition 1 comparison", "gt");
+    choose("Condition 1 value", "80");
+    expect(summary()).toBe("Run only if Score is more than 80.");
+    await click("Save settings");
+    expect(saved()).toEqual({ ...column.config, condition: { match: "all", rules: [{ columnId: SCORE, op: "gt", value: 80 }] } });
+  });
+
+  it("shows a saved condition again, under the column's new name after a rename", () => {
+    const column = { ...ai, config: { ...ai.config, condition: { match: "all", rules: [{ columnId: SCORE, op: "gt", value: 80 }] } } };
+    render(
+      <QueryClientProvider client={newClient()}>
+        <ColumnSettingsPanel workbookId="w1" column={column} columns={[...base.map((c) => (c.id === SCORE ? { ...c, name: "ICP score" } : c)), column]} canEdit onClose={onClose} />
+      </QueryClientProvider>
+    );
+    expect(summary()).toBe("Run only if ICP score is more than 80.");
+  });
+
+  it("says what is wrong before saving: a missing column, or a value of the wrong kind", async () => {
+    const column = { ...action, config: { ...action.config, condition: { match: "all", rules: [{ columnId: "9".repeat(8) + "-0000-0000-0000-000000000000", op: "has_value" }] } } };
+    open(column);
+    expect(summary()).toBe("Choose a column for every condition.");
+    await click("Save settings");
+    expect(saved()).toBeUndefined();
+    cleanup();
+    open({ ...ai, config: { ...ai.config, condition: { match: "all", rules: [{ columnId: SCORE, op: "equals", value: "high" }] } } });
+    expect(summary()).toContain("Enter a number.");
+  });
+
+  it("removes the condition when it is taken away, and shows the API's refusal in words", async () => {
+    routes[PATCH] = () => {
+      throw new ApiError("bad", 422, { code: "INVALID_COLUMN_CONFIG", message: "bad", details: { errors: [{ path: "condition.rules.0", message: "\"Score\" holds number values" }] } });
+    };
+    open({ ...ai, config: { ...ai.config, condition: { match: "all", rules: [{ columnId: SCORE, op: "has_value" }] } } });
+    fireEvent.click(screen.getByRole("button", { name: "Remove condition 1" }));
+    await click("Save settings");
+    expect(saved()).toEqual(ai.config);
+    expect(document.body.textContent).toContain("holds number values");
+  });
+
+  it("lets someone without edit access read the condition and change nothing", () => {
+    open({ ...ai, config: { ...ai.config, condition: { match: "all", rules: [{ columnId: SCORE, op: "has_value" }] } } }, false);
+    expect(summary()).toBe("Run only if Score has a value.");
+    expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+  });
+});
+
