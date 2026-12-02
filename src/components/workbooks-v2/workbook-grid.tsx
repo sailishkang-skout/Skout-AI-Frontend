@@ -367,9 +367,9 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
               Row {n(selection.row + 1)} · {chosen.name}
             </span>
             <span className="max-w-xl truncate">{cell(selection.col, selection.row).text}</span>
-            {chosenCell?.foundVia === "cache" ? <span className="text-blue-700 dark:text-blue-300">{FROM_SKOUT}</span> : null}
+            {chosenCell?.foundVia === "cache" ? <span className="text-info">{FROM_SKOUT}</span> : null}
             {chosenCell?.foundVia === "cache" && chosenCell.verification ? <span>{VERIFICATION[chosenCell.verification] ?? chosenCell.verification}</span> : null}
-            {problem ? <span className="text-amber-700 dark:text-amber-300">{problem}</span> : null}
+            {problem ? <span className="text-warning">{problem}</span> : null}
             {chosenRow?.suppressed ? <span className="font-medium">{SUPPRESSED_NOTE}</span> : null}
             {cellDetails && cellKey && chosenColumn && !detailed ? (
               <button

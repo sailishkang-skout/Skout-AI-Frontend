@@ -176,7 +176,7 @@ export function RunDialog({
         )}
         {problem ? <Alert variant="warning">{problem}</Alert> : null}
         {data && short && !nothing ? (
-          <div className="space-y-2 rounded-md border border-amber-500 p-3">
+          <div className="space-y-2 rounded-md border border-warning/60 p-3">
             <p role="alert">
               Your balance of {n(data.dataCredits.available)} Data Credits doesn’t cover the most this run could cost ({n(data.dataCredits.max)}). Nothing starts unless you choose.
             </p>

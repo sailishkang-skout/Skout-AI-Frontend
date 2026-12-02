@@ -11,8 +11,8 @@ export const SMALL_SCREEN_NOTICE = `On screens narrower than ${FULL_GRID_WIDTH}p
 export function SmallScreenNotice() {
   if (!useNarrowScreen()) return null;
   return (
-    <div role="note" className="mb-4 flex items-start gap-3 rounded-lg border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm">
-      <MonitorSmartphone className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+    <div role="note" className="mb-4 flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+      <MonitorSmartphone className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
       <p>{SMALL_SCREEN_NOTICE}</p>
     </div>
   );
