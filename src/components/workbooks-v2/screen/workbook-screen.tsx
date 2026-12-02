@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, ListChecks, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -60,6 +60,7 @@ interface ScreenProps {
   runId?: string | null;
   /** From an export's emailed link. */
   exportId?: string | null;
+  onExportClosed?: () => void;
 }
 
 /** One workbook: its rows and columns, adding to them, running them and taking them out. */
@@ -97,7 +98,7 @@ export function WorkbookScreen(props: ScreenProps) {
   return <Workbook key={workbookId} {...props} workbook={{ id: detail.data.id, name: detail.data.name }} canEdit={canEdit} canRun={canRun} mayEdit={mayEdit} mayRun={mayRun} />;
 }
 
-function Workbook({ workbook, viewId, onViewId, runId, exportId, canEdit, canRun, mayEdit, mayRun }: ScreenProps & { workbook: { id: string; name: string }; canEdit: boolean; canRun: boolean; mayEdit: boolean; mayRun: boolean }) {
+function Workbook({ workbook, viewId, onViewId, runId, exportId, onExportClosed, canEdit, canRun, mayEdit, mayRun }: ScreenProps & { workbook: { id: string; name: string }; canEdit: boolean; canRun: boolean; mayEdit: boolean; mayRun: boolean }) {
   const authReady = useAuthReady();
   const rowsApi = useWorkbookRowsApi();
   const sources = useDataSourcesApi();
@@ -109,6 +110,10 @@ function Workbook({ workbook, viewId, onViewId, runId, exportId, canEdit, canRun
   const [settings, setSettings] = useState<string | null>(null);
   const [exporting, setExporting] = useState<GridContext | null>(null);
   const [linked, setLinked] = useState(exportId ?? null);
+  // An export notification clicked while this workbook is already open only changes the address.
+  useEffect(() => {
+    if (exportId) setLinked(exportId);
+  }, [exportId]);
   const [problem, setProblem] = useState<string | null>(null);
   /** The grid's latest state, for actions opened from a column's heading. */
   const [grid] = useState<{ current: GridContext | null }>({ current: null });
@@ -214,7 +219,18 @@ function Workbook({ workbook, viewId, onViewId, runId, exportId, canEdit, canRun
         />
       </div>
       {!mayRun ? <Alert variant="default">{RUN_ACCESS_MESSAGE}</Alert> : null}
-      {linked ? <LinkedExport workbook={workbook} exportId={linked} onClose={() => setLinked(null)} /> : null}
+      {linked ? (
+        <LinkedExport
+          key={linked}
+          workbook={workbook}
+          exportId={linked}
+          onClose={() => {
+            setLinked(null);
+            // Out of the address too, so that the same notification can open it again.
+            onExportClosed?.();
+          }}
+        />
+      ) : null}
       {source ? (
         <section aria-label={PANELS[source]} className="space-y-2">
           <div className="flex items-center justify-between gap-3">

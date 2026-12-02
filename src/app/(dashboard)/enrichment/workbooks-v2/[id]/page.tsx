@@ -16,9 +16,14 @@ export default function WorkbookPage() {
   const search = useSearchParams();
   const viewId = search.get("view");
   const onViewId = useCallback((next: string | null) => router.replace(`/enrichment/workbooks-v2/${id}${next ? `?view=${encodeURIComponent(next)}` : ""}`, { scroll: false }), [router, id]);
+  const onExportClosed = useCallback(() => {
+    const rest = new URLSearchParams(search.toString());
+    rest.delete("export");
+    router.replace(`/enrichment/workbooks-v2/${id}${rest.size ? `?${rest}` : ""}`, { scroll: false });
+  }, [router, id, search]);
   return (
     <PageShell>
-      <WorkbookScreen workbookId={id} viewId={viewId} onViewId={onViewId} runId={asId(search.get("run"))} exportId={asId(search.get("export"))} />
+      <WorkbookScreen workbookId={id} viewId={viewId} onViewId={onViewId} runId={asId(search.get("run"))} exportId={asId(search.get("export"))} onExportClosed={onExportClosed} />
     </PageShell>
   );
 }

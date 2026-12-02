@@ -108,6 +108,14 @@ export function ExportDialog({
       setSaved(true);
     } catch (error) {
       setProblem(explainError(error, "The file could not be downloaded."));
+      // A refusal may mean the export has changed since it was read: expired, or removed. Show it as it is now.
+      const now = await api.get(workbook.id, ready.id).catch(() => null);
+      if (now && now.status !== ready.status) {
+        client.setQueryData([...exportsKey(workbook.id), ready.id], now);
+        setItem(now);
+        // What became of it is said above; the refusal would only repeat it, less well.
+        setProblem(null);
+      }
     } finally {
       setBusy(false);
     }
@@ -156,7 +164,8 @@ export function ExportDialog({
     <Dialog open onClose={onClose} title="Export to CSV" className="max-w-lg">
       {current ? (
         <div className="space-y-4 text-sm">
-          {current.status === "failed" ? <Alert variant="error">{current.error ?? "The export failed."} Nothing was sent. Try again.</Alert> : null}
+          {/* A file removed after its link was emailed says why, and what to do, itself. */}
+          {current.status === "failed" ? <Alert variant="error">{current.emailed ? (current.error ?? "The export failed. Export again.") : `${current.error ?? "The export failed."} Nothing was sent. Try again.`}</Alert> : null}
           {current.status === "expired" ? <Alert variant="warning">This file has expired. Export again.</Alert> : null}
           {current.status === "cancelled" ? <p role="status">Export cancelled. Nothing was sent.</p> : null}
           {isPreparing(current) ? (
@@ -291,6 +300,9 @@ export function LinkedExport({ workbook, exportId, onClose }: { workbook: { id: 
       saveFile(await api.download(workbook.id, exportId), exportFileName(workbook.name));
     } catch (error) {
       setProblem(explainError(error, "The file could not be downloaded."));
+      // It may have expired or been removed since this page read it, and then the page says so itself.
+      const now = await item.refetch();
+      if (now.data && now.data.status !== "ready") setProblem(null);
     } finally {
       setBusy(false);
     }
@@ -298,7 +310,11 @@ export function LinkedExport({ workbook, exportId, onClose }: { workbook: { id: 
   return (
     <section aria-label="Your export" className="space-y-2 rounded-lg border bg-background p-4 text-sm">
       {item.isError ? (
-        <Alert variant="error">{explainError(item.error, "This export can’t be opened.")} Only the person who asked for it can download it: ask them for the file, or export the workbook yourself.</Alert>
+        <Alert variant="error">
+          {/* Another person's export is answered as not found; reloading would not help. */}
+          {item.error instanceof ApiError && item.error.status === 404 ? "This export can’t be opened." : explainError(item.error, "This export can’t be opened.")} Only the person who asked for it can download it: ask them for
+          the file, or export the workbook yourself.
+        </Alert>
       ) : !item.data ? (
         <p role="status">Finding your export…</p>
       ) : item.data.status === "ready" ? (
