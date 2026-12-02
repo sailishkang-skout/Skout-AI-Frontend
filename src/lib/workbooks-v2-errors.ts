@@ -117,6 +117,21 @@ const NEXT: Record<string, string> = {
   UNKNOWN_SOURCE: "Choose the source again.",
   SEARCH_UNAVAILABLE: LATER,
   PAGE_OUT_OF_RANGE: "Add all matches, or narrow the list.",
+  // A file the server could not read as a CSV, and a sheet tab it could not read as rows.
+  EMPTY_FILE: FIX_FILE,
+  NOT_A_CSV: FIX_FILE,
+  INVALID_ENCODING: "Save it as CSV with UTF-8 encoding, then upload it again.",
+  INVALID_HEADERS: FIX_FILE,
+  MALFORMED_CSV: FIX_FILE,
+  NO_DATA_ROWS: "Add at least one row under the column names, then upload it again.",
+  NO_HEADERS: "Correct the sheet, then try again.",
+  TOO_LARGE: "Split it into smaller tabs, then try again.",
+  TOO_MANY_COLUMNS: "Delete columns you don’t need from the sheet, then try again.",
+  // The credit reservation a run holds no longer matches what it is doing.
+  CHARGE_MISMATCH: "Open Runs and try the rows again. If it keeps happening, contact Skout support.",
+  CHARGE_OVER_HOLD: "Open Runs and try the rows again. If it keeps happening, contact Skout support.",
+  HOLD_RELEASED: "Open Runs and try the rows again. If it keeps happening, contact Skout support.",
+  NOT_IMPLEMENTED: "It isn’t available yet. Ask Skout support if you need it.",
   EXPORTS_UNAVAILABLE: "Try again later, or export 10,000 rows or fewer.",
   EXPORT_NOT_READY: "Wait for it to finish, or export again if it failed.",
   EXPORT_EXPIRED: "Export the workbook again.",
@@ -230,6 +245,9 @@ export function needsMessage(reason: string): string {
 
 /** What to do about a paused run, from the reason the API stored with it. */
 export function pauseHelp(reason: string): string {
+  // The reason says "once it is fixed" without saying by whom.
+  if (/AI service/i.test(reason)) return "This is a setting on Skout’s side: ask your workspace admin to contact Skout support.";
+  if (/AI actions/i.test(reason)) return "Then choose Resume, or wait until next month.";
   // Many reasons already say what to do.
   if (/resume|cancel it/i.test(reason)) return "";
   if (/not enough data credits/i.test(reason)) return "Buy credits in Settings → Workspace, then choose Resume.";
@@ -251,4 +269,24 @@ export function importFailure(name: string, error: { code: string; message: stri
   const why = safeSentence(error.message);
   const next = NEXT[error.code] ?? IMPORT_SOURCE.find(([match]) => match.test(error.code))?.[1] ?? "Check the file or source, then import it again.";
   return join(`The import of “${name}” failed.`, why, unlessSaid(why, next));
+}
+
+const OLD_REASONS: Record<string, string> = {
+  workbook_not_found: "This workbook no longer exists. Create a new one in Workbooks V2.",
+  ai_not_configured: "AI isn’t set up for this server. Ask your workspace admin to contact Skout support.",
+  ai_empty_response: "The AI returned nothing. Run the column again.",
+  column_failed: "This column failed for this row. Run it again.",
+};
+const OLD_FALLBACK = "Something went wrong. Run it again, and contact Skout support if it keeps happening.";
+
+/**
+ * A reason stored by the old Workbooks screen's runs and cells, in words. Those are whatever was thrown: a bare code, a
+ * sentence, or text that names an outside service or quotes its answer. Only known reasons are passed on.
+ */
+export function oldWorkbookReason(stored: string | null | undefined): string {
+  const text = stored?.trim() ?? "";
+  if (Object.hasOwn(OLD_REASONS, text)) return OLD_REASONS[text]!;
+  const missing = /^missing reference\(s\): ([A-Za-z0-9_, -]+)$/.exec(text);
+  if (missing) return `A value this column reads is missing: ${missing[1]}. Fill it in, then run again.`;
+  return OLD_FALLBACK;
 }

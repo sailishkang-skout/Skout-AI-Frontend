@@ -31,6 +31,15 @@ describe("workbook wording", () => {
     expect(v2.filter((path) => /\bformatQueryError\b/.test(readFileSync(path, "utf8")))).toEqual([]);
   });
 
+  it("keeps server text off the old screen and the connection cards, which use the same mapping", () => {
+    const old = readFileSync("src/app/(dashboard)/enrichment/workbooks/page.tsx", "utf8");
+    for (const path of ["src/app/(dashboard)/enrichment/workbooks/page.tsx", "src/components/settings/google-sheets-card.tsx", "src/app/(dashboard)/settings/data-providers/page.tsx"]) {
+      expect(readFileSync(path, "utf8"), path).not.toMatch(/\bformatQueryError\b/);
+    }
+    // A stored reason is only ever shown translated.
+    expect(old).not.toMatch(/[{=]\s*(run\.errorMessage|cell\.error)\s*(\?\?[^}]*)?\}/);
+  });
+
   it("uses the agreed labels", () => {
     const all = v2.map(shown).join("\n");
     for (const label of ["Add rows", "Add column", "Only run if", "Max credits per row", "Column settings", "Runs"]) expect(all).toContain(label);

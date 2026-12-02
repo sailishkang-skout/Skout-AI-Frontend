@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "./api-client";
-import { explainError, importFailure, needsMessage, pauseHelp, safeSentence } from "./workbooks-v2-errors";
+import { explainError, importFailure, needsMessage, oldWorkbookReason, pauseHelp, safeSentence } from "./workbooks-v2-errors";
 
 const WHAT = "The run could not be started.";
 const api = (status: number, body: Record<string, unknown> = {}, message = "x") => new ApiError(message, status, body);
@@ -135,3 +135,51 @@ describe("error messages", () => {
     expect(importFailure("Targets", { code: "X", message: 'duplicate key value violates unique constraint "x"' })).toBe("The import of “Targets” failed. Check the file or source, then import it again.");
   });
 });
+
+describe("errors added for WB2-080", () => {
+  const refused = (code: string, status: number, message = "It was refused.") => explainError(new ApiError(message, status, { code, message }), "It failed.");
+
+  it.each([
+    ["EMPTY_FILE", "Correct the file, then upload it again."],
+    ["NOT_A_CSV", "Correct the file, then upload it again."],
+    ["INVALID_HEADERS", "Correct the file, then upload it again."],
+    ["INVALID_ENCODING", "Save it as CSV with UTF-8 encoding"],
+    ["MALFORMED_CSV", "Correct the file, then upload it again."],
+    ["NO_DATA_ROWS", "Add at least one row under the column names"],
+    ["NO_HEADERS", "Correct the sheet, then try again."],
+    ["TOO_LARGE", "Split it into smaller tabs"],
+    ["TOO_MANY_COLUMNS", "Delete columns you don’t need"],
+    ["CHARGE_MISMATCH", "contact Skout support"],
+    ["CHARGE_OVER_HOLD", "contact Skout support"],
+    ["HOLD_RELEASED", "contact Skout support"],
+  ])("says what to do about %s", (code, next) => {
+    expect(refused(code, 422)).toContain(next);
+  });
+
+  it("says who can fix a run paused for AI access or allowance", () => {
+    expect(pauseHelp("The AI service refused Skout's access. Resume once it is fixed.")).toContain("contact Skout support");
+    expect(pauseHelp("This workspace has used all 10 AI actions for 2026-12. Ask an admin to raise the plan limit.")).toContain("Resume");
+  });
+
+  it.each([
+    ["workbook_not_found", "no longer exists"],
+    ["ai_not_configured", "contact Skout support"],
+    ["missing reference(s): company_name", "missing: company_name"],
+    ["column_failed", "Run it again"],
+  ])("puts the old screen's stored reason %s in words", (stored, words) => {
+    expect(oldWorkbookReason(stored)).toContain(words);
+  });
+
+  it.each([
+    "Hunter returned 401: invalid api_key sk-live-123456789",
+    "TypeError: Cannot read properties of undefined\n    at run (/app/src/x.ts:4:2)",
+    "duplicate key value violates unique constraint \"x_pkey\"",
+    "connect ECONNREFUSED 10.0.0.5:5432",
+    "https://internal.skout/secret failed",
+    "",
+  ])("never shows other stored text: %j", (stored) => {
+    const shown = oldWorkbookReason(stored);
+    expect(shown).toBe("Something went wrong. Run it again, and contact Skout support if it keeps happening.");
+  });
+});
+

@@ -1,30 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { MonitorSmartphone } from "lucide-react";
+import { FULL_GRID_WIDTH, useNarrowScreen } from "@/lib/use-narrow-screen";
 
-/** The narrowest screen the workbook grid is designed for (WB2-081; Workbooks PRD UX-6). */
-export const FULL_GRID_WIDTH = 1280;
-/** Fractional widths, as zooming gives, count as narrower. */
-export const NARROW_QUERY = `(max-width: ${FULL_GRID_WIDTH - 0.02}px)`;
-export const SMALL_SCREEN_NOTICE = `Workbooks are best experienced on a screen ${FULL_GRID_WIDTH}px or wider. Please use a larger screen for the full grid experience.`;
+export { FULL_GRID_WIDTH, NARROW_QUERY, useNarrowScreen } from "@/lib/use-narrow-screen";
 
-/** True while the window is narrower than the grid is designed for, following it as it is resized or turned. */
-export function useNarrowScreen(): boolean {
-  // Not known until the browser is asked, so nothing is claimed while rendering on the server.
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia(NARROW_QUERY);
-    const read = () => setNarrow(query.matches);
-    read();
-    query.addEventListener("change", read);
-    return () => query.removeEventListener("change", read);
-  }, []);
-  return narrow;
-}
+export const SMALL_SCREEN_NOTICE = `On screens narrower than ${FULL_GRID_WIDTH}px, workbooks are view-only. You can look, search, filter, sort and export. To edit or run anything, use a wider window or screen.`;
 
-/** A line above the page. It takes no focus, covers nothing and changes nothing else. */
+/** A line above the page, saying why nothing can be changed. It takes no focus and covers nothing. */
 export function SmallScreenNotice() {
   if (!useNarrowScreen()) return null;
   return (

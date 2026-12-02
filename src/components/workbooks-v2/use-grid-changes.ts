@@ -14,6 +14,7 @@ import type { PickedCell } from "./use-cell-selection";
 import { rowsKey } from "./use-row-window";
 import { madeRow, type Undo } from "./use-undo";
 import { explainError } from "@/lib/workbooks-v2-errors";
+import { useEditHint } from "@/lib/workbook-access";
 
 const n = (value: number) => value.toLocaleString("en-US");
 const newKey = () => crypto.randomUUID();
@@ -48,6 +49,7 @@ export function useGridChanges({ grid, queue, undo, cell, unsavedEdits, selectio
   const { rowAt, fetchRow, indexOf } = rows;
   const api = useWorkbookRowsApi();
   const client = useQueryClient();
+  const editHint = useEditHint("Ask a workspace owner or admin for permission to edit workbooks.");
 
   const onEdit = useCallback(
     (col: number, row: number, text: string) => {
@@ -144,6 +146,7 @@ export function useGridChanges({ grid, queue, undo, cell, unsavedEdits, selectio
 
   const submit = useCallback(
     (plan: PastePlan) => {
+      if (!canEdit) return;
       const { columnIds, values, row, overlap, outside } = plan;
       const idAt = (index: number): (() => Promise<number | undefined>) => {
         if (index >= total) {
@@ -180,7 +183,7 @@ export function useGridChanges({ grid, queue, undo, cell, unsavedEdits, selectio
         }
       );
     },
-    [total, pending, rowAt, fetchRow, queue, queuePaste]
+    [canEdit, total, pending, rowAt, fetchRow, queue, queuePaste]
   );
 
   /** Puts back the last edit, paste or typed row, after whatever is still being saved. */
@@ -224,7 +227,7 @@ export function useGridChanges({ grid, queue, undo, cell, unsavedEdits, selectio
 
   const paste = useCallback(
     (text: string) => {
-      if (!canEdit) return say("warning", "You can look at this workbook but not change it. Ask a workspace owner or admin for permission to edit workbooks.");
+      if (!canEdit) return say("warning", `You can look at this workbook but not change it. ${editHint}`);
       if (loading) return say("warning", "The workbook is still loading. Paste again in a moment.");
       if (arranged) return say("warning", ARRANGED_NOTE);
       const block = parseClipboard(text);
@@ -242,7 +245,7 @@ export function useGridChanges({ grid, queue, undo, cell, unsavedEdits, selectio
       }
       submit(outcome.plan);
     },
-    [canEdit, loading, arranged, editable, selection, columns, held, workbookId, say, submit, ask]
+    [canEdit, editHint, loading, arranged, editable, selection, columns, held, workbookId, say, submit, ask]
   );
 
   // The paste event goes to whatever has focus; only one aimed at the grid is ours. A paste into the open cell editor,
@@ -294,6 +297,7 @@ export function useGridChanges({ grid, queue, undo, cell, unsavedEdits, selectio
   };
   /** Adds a list or block as new rows, after making any columns it needs. */
   const append = (values: string[][], target: { columnIds: string[] } | { create: NewColumnSpec[] }) => {
+    if (!canEdit) return;
     ask(null);
     const columnsKey = newKey();
     queuePaste(

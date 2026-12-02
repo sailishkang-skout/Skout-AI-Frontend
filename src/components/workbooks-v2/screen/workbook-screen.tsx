@@ -9,7 +9,8 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ApiError, authQueryOptions, useAuthReady } from "@/lib/api-client";
-import { RUN_ACCESS_MESSAGE, useWorkbookPermissions } from "@/lib/workbook-permissions";
+import { useWorkbookAccess } from "@/lib/workbook-access";
+import { RUN_ACCESS_MESSAGE } from "@/lib/workbook-permissions";
 import { columnsKey, detailKey, useWorkbooksV2Api } from "@/lib/workbooks-v2";
 import { useWorkbookImportApi, type WorkbookColumn } from "@/lib/workbooks-v2-import";
 import { useWorkbookRowsApi } from "@/lib/workbooks-v2-rows";
@@ -66,7 +67,7 @@ export function WorkbookScreen(props: ScreenProps) {
   const api = useWorkbooksV2Api();
   const client = useQueryClient();
   const authReady = useAuthReady();
-  const { canEdit, canRun, known } = useWorkbookPermissions();
+  const { canEdit, canRun, mayEdit, mayRun, known } = useWorkbookAccess();
   const detail = useQuery({ ...authQueryOptions, queryKey: detailKey(workbookId), queryFn: () => api.get(workbookId), enabled: authReady, staleTime: 0 });
 
   if (detail.isError && !detail.data) {
@@ -92,10 +93,10 @@ export function WorkbookScreen(props: ScreenProps) {
     );
   }
   // Another workbook starts with nothing open.
-  return <Workbook key={workbookId} {...props} workbook={{ id: detail.data.id, name: detail.data.name }} canEdit={canEdit} canRun={canRun} />;
+  return <Workbook key={workbookId} {...props} workbook={{ id: detail.data.id, name: detail.data.name }} canEdit={canEdit} canRun={canRun} mayEdit={mayEdit} mayRun={mayRun} />;
 }
 
-function Workbook({ workbook, viewId, onViewId, runId, exportId, canEdit, canRun }: ScreenProps & { workbook: { id: string; name: string }; canEdit: boolean; canRun: boolean }) {
+function Workbook({ workbook, viewId, onViewId, runId, exportId, canEdit, canRun, mayEdit, mayRun }: ScreenProps & { workbook: { id: string; name: string }; canEdit: boolean; canRun: boolean; mayEdit: boolean; mayRun: boolean }) {
   const authReady = useAuthReady();
   const rowsApi = useWorkbookRowsApi();
   const sources = useDataSourcesApi();
@@ -186,7 +187,7 @@ function Workbook({ workbook, viewId, onViewId, runId, exportId, canEdit, canRun
           {activeRuns ? `Runs (${activeRuns} running)` : "Runs"}
         </Button>
         <span data-tour="export">
-          <Button type="button" size="sm" variant="outline" disabled={!canEdit || !context.columns.length || !context.counts.all} title={canEdit ? undefined : "Exporting needs permission to edit workbooks."} onClick={() => setExporting(context)}>
+          <Button type="button" size="sm" variant="outline" disabled={!mayEdit || !context.columns.length || !context.counts.all} title={mayEdit ? undefined : "Exporting needs permission to edit workbooks."} onClick={() => setExporting(context)}>
             <Download aria-hidden />
             Export
           </Button>
@@ -210,7 +211,7 @@ function Workbook({ workbook, viewId, onViewId, runId, exportId, canEdit, canRun
           }
         />
       </div>
-      {!canRun ? <Alert variant="default">{RUN_ACCESS_MESSAGE}</Alert> : null}
+      {!mayRun ? <Alert variant="default">{RUN_ACCESS_MESSAGE}</Alert> : null}
       {linked ? <LinkedExport workbook={workbook} exportId={linked} onClose={() => setLinked(null)} /> : null}
       {source ? (
         <section aria-label={PANELS[source]} className="space-y-2">
@@ -274,7 +275,7 @@ function Workbook({ workbook, viewId, onViewId, runId, exportId, canEdit, canRun
           onClose={() => setMenu(null)}
         />
       ) : null}
-      {running && runningColumn ? (
+      {canRun && running && runningColumn ? (
         <RunDialog
           workbookId={workbook.id}
           column={runningColumn}

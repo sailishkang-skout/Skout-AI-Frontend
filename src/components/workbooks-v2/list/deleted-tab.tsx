@@ -11,7 +11,7 @@ import { Pager } from "./pager";
 import { explainError } from "@/lib/workbooks-v2-errors";
 
 /** Workbooks deleted in the last 30 days, each restorable (WB2-070). */
-export function DeletedTab() {
+export function DeletedTab({ canRestore = true }: { canRestore?: boolean }) {
   const api = useWorkbooksV2Api();
   const client = useQueryClient();
   const authReady = useAuthReady();
@@ -61,9 +61,11 @@ export function DeletedTab() {
                   {workbook.rowCount.toLocaleString("en-US")} rows · deleted {when(workbook.deletedAt)} · can be restored until {when(workbook.restorableUntil)}
                 </span>
               </span>
+              {canRestore ? (
               <Button type="button" size="sm" variant="outline" disabled={restore.isPending} aria-label={`Restore ${workbook.name}`} onClick={() => restore.mutate(workbook.id)}>
                 Restore
               </Button>
+              ) : null}
             </li>
           ))}
         </ul>

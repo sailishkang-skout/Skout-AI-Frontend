@@ -15,6 +15,7 @@ import { DEDUPE_OPTIONS, useWorkbookImportApi, type DedupeKey, type WorkbookColu
 import { exampleRequest, keyColumns, lastResultText, useWorkbookWebhookApi, webhookKey, type WorkbookWebhook } from "@/lib/workbooks-v2-webhook";
 import { rowsKey } from "./use-row-window";
 import { explainError } from "@/lib/workbooks-v2-errors";
+import { useEditHint } from "@/lib/workbook-access";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
@@ -99,6 +100,7 @@ function DuplicateSetting({ webhook, columns, busy, onSave }: { webhook: Workboo
  * workbook's id as `key`, so nothing carries over to another workbook.
  */
 export function WebhookCard({ workbook, canEdit }: { workbook: { id: string; name: string }; canEdit: boolean }) {
+  const editHint = useEditHint("Someone who can edit this workbook can create one.");
   const workbookId = workbook.id;
   const api = useWorkbookWebhookApi();
   const columnsApi = useWorkbookImportApi();
@@ -187,7 +189,7 @@ export function WebhookCard({ workbook, canEdit }: { workbook: { id: string; nam
                 {issue.isPending ? "Creating…" : "Create webhook"}
               </Button>
             ) : (
-              <p className="text-muted-foreground">No webhook has been set up. Someone who can edit this workbook can create one.</p>
+              <p className="text-muted-foreground">No webhook has been set up. {editHint}</p>
             )
           ) : null}
 

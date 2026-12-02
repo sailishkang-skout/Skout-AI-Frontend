@@ -12,6 +12,7 @@ import { TemplateDialog } from "../start/template-dialog";
 import { Pager } from "./pager";
 import { DeleteDialog, DuplicateDialog, NameDialog } from "./workbook-dialogs";
 import { explainError } from "@/lib/workbooks-v2-errors";
+import { useEditHint } from "@/lib/workbook-access";
 
 type Asking = { what: "create" | "template" } | { what: "rename" | "duplicate" | "delete"; workbook: WorkbookSummary } | null;
 
@@ -27,6 +28,7 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
   const refresh = () => client.invalidateQueries({ queryKey: workbooksKey });
 
   const items = list.data?.data;
+  const editHint = useEditHint("Someone with edit access can create one.");
   const create = canEdit ? (
     <span className="flex flex-wrap justify-center gap-2">
       <Button type="button" variant="outline" onClick={() => setAsking({ what: "template" })}>
@@ -62,7 +64,7 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
       ) : !items.length && page === 1 ? (
         <div className="space-y-3 rounded-lg border border-dashed border-border px-6 py-10 text-center text-sm">
           <p className="font-medium">No workbooks yet.</p>
-          <p className="text-muted-foreground">{canEdit ? "Create one, then add rows and columns." : "Someone with edit access can create one."}</p>
+          <p className="text-muted-foreground">{canEdit ? "Create one, then add rows and columns." : editHint}</p>
           {create}
         </div>
       ) : (
@@ -114,7 +116,7 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
       )}
       {list.data ? <Pager page={page} pageSize={LIST_PAGE_SIZE} total={list.data.total} busy={list.isFetching} onPage={setPage} /> : null}
 
-      {asking?.what === "template" ? (
+      {canEdit && asking?.what === "template" ? (
         <TemplateDialog
           onClose={() => setAsking(null)}
           onCreated={(workbookId) => {
@@ -124,7 +126,7 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
           }}
         />
       ) : null}
-      {asking?.what === "create" ? (
+      {canEdit && asking?.what === "create" ? (
         <NameDialog
           title="New workbook"
           confirm="Create workbook"
@@ -136,7 +138,7 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
           }}
         />
       ) : null}
-      {asking?.what === "rename" ? (
+      {canEdit && asking?.what === "rename" ? (
         <NameDialog
           title="Rename workbook"
           confirm="Rename"
@@ -148,7 +150,7 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
           }}
         />
       ) : null}
-      {asking?.what === "duplicate" ? (
+      {canEdit && asking?.what === "duplicate" ? (
         <DuplicateDialog
           name={asking.workbook.name}
           onClose={() => setAsking(null)}
@@ -160,7 +162,7 @@ export function ActiveTab({ canEdit, onOpen }: { canEdit: boolean; onOpen: (work
           }}
         />
       ) : null}
-      {asking?.what === "delete" ? (
+      {canEdit && asking?.what === "delete" ? (
         <DeleteDialog
           name={asking.workbook.name}
           onClose={() => setAsking(null)}
