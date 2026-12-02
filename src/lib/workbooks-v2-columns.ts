@@ -47,6 +47,36 @@ export const ENRICHMENTS = [
 ] as const satisfies ReadonlyArray<{ operation: string; label: string; description: string; roles: readonly InputRole[] }>;
 export type EnrichmentOperation = (typeof ENRICHMENTS)[number]["operation"];
 
+/**
+ * What is still missing from an enrichment column's inputs, in the words the API uses; null when it can work. Said here
+ * only so a person can fix it before saving: the API checks the same, and each row's inputs as it runs.
+ */
+export function inputsProblem(operation: EnrichmentOperation, inputs: Partial<Record<InputRole, ColumnRef>>): string | null {
+  const hasName = Boolean(inputs.fullName) || Boolean(inputs.firstName && inputs.lastName);
+  if (inputs.fullName && (inputs.firstName || inputs.lastName)) return "Choose either a full name, or a first and last name, not both.";
+  if (Boolean(inputs.firstName) !== Boolean(inputs.lastName)) return "Choose both a first name and a last name.";
+  const company = Boolean(inputs.companyDomain || inputs.companyName);
+  if (operation === "find_email" || operation === "find_phone") {
+    if (hasName && !inputs.companyDomain && !inputs.linkedinUrl) return "Needs: company domain.";
+    return inputs.linkedinUrl || (hasName && inputs.companyDomain) ? null : "Needs: a LinkedIn URL, or a name and a company domain.";
+  }
+  if (operation === "linkedin_profile") return inputs.linkedinUrl || (hasName && company) ? null : "Needs: a LinkedIn URL, or a name and a company.";
+  if (operation === "company_data") return company ? null : "Needs: a company domain or a company name.";
+  if (operation === "verify_email") return inputs.email ? null : "Needs: email.";
+  return inputs.companyName ? null : "Needs: company name.";
+}
+
+/** What a column's cells hold, for reading a value typed to compare them with. "unknown" is left to the API to judge. */
+export function refKind(column: WorkbookColumn | undefined, field?: string): "text" | "number" | "date" | "checkbox" | "unknown" {
+  if (!column) return "unknown";
+  const config = column.config as { dataType?: string; output?: { type?: string; fields?: Array<{ name: string; type: string }> } };
+  const named = (type: string | undefined) => (type === "number" ? "number" : type === "date" ? "date" : type === "checkbox" || type === "yes_no" ? "checkbox" : "text");
+  if (column.type === "input") return named(config.dataType);
+  if (column.type === "enrichment") return field === "headcount" ? "number" : field === "startDate" ? "date" : "text";
+  if (column.type === "ai") return named(field ? config.output?.fields?.find((f) => f.name === field)?.type : config.output?.type);
+  return "unknown";
+}
+
 export const FORMULAS = [
   { fn: "extract_domain", label: "Extract domain" },
   { fn: "split_name", label: "Split a name" },

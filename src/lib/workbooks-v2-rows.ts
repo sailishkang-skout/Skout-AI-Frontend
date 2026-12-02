@@ -10,6 +10,11 @@ export interface WorkbookCell {
   /** "cache": copied from what Skout already holds, for no credits. */
   foundVia: string | null;
   verification: string | null;
+  /** From 0 to 1, where the source gives one. */
+  confidence?: number | null;
+  creditsCharged?: number;
+  /** When the cell last changed. */
+  updatedAt?: string;
   /** Why a cell was flagged or skipped, e.g. `suppressed`. */
   errorCode?: string | null;
   /** The same in words, where the API gives them. */

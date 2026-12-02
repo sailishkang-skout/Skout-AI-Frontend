@@ -5,15 +5,20 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
 import { WorkbookScreen } from "@/components/workbooks-v2/screen/workbook-screen";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Only an id is ever put into a request. */
+const asId = (value: string | null) => (value && UUID.test(value) ? value : null);
+
 /** One Workbooks V2 workbook. The chosen saved view is part of the address, so a reload keeps it. */
 export default function WorkbookPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const viewId = useSearchParams().get("view");
+  const search = useSearchParams();
+  const viewId = search.get("view");
   const onViewId = useCallback((next: string | null) => router.replace(`/enrichment/workbooks-v2/${id}${next ? `?view=${encodeURIComponent(next)}` : ""}`, { scroll: false }), [router, id]);
   return (
     <PageShell>
-      <WorkbookScreen workbookId={id} viewId={viewId} onViewId={onViewId} />
+      <WorkbookScreen workbookId={id} viewId={viewId} onViewId={onViewId} runId={asId(search.get("run"))} exportId={asId(search.get("export"))} />
     </PageShell>
   );
 }

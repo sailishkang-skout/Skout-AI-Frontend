@@ -20,12 +20,14 @@ export default function WorkbooksV2Page() {
   const { canEdit, canRun, known } = useWorkbookPermissions();
   const router = useRouter();
   // Run notifications link here with ?workbook=…
-  const linked = useSearchParams().get("workbook");
+  const search = useSearchParams();
+  const linked = search.get("workbook");
+  const run = search.get("run");
   const target = linked && UUID.test(linked) ? linked : null;
   const open = useCallback((workbookId: string) => router.push(`/enrichment/workbooks-v2/${workbookId}`), [router]);
   useEffect(() => {
-    if (target) router.replace(`/enrichment/workbooks-v2/${target}`);
-  }, [target, router]);
+    if (target) router.replace(`/enrichment/workbooks-v2/${target}${run && UUID.test(run) ? `?run=${run}` : ""}`);
+  }, [target, run, router]);
 
   return (
     <PageShell>

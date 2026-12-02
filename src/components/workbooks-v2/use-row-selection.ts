@@ -54,5 +54,13 @@ export function useRowSelection(workbookId: string, rowAt: (index: number) => Wo
   );
 
   const clear = useCallback(() => setState(none(workbookId)), [workbookId]);
-  return { indices, count: chosen.all ? total : chosen.ids.size, change, clear };
+  return {
+    indices,
+    count: chosen.all ? total : chosen.ids.size,
+    /** Every row the grid shows is ticked, including any not loaded. */
+    all: chosen.all,
+    ids: chosen.ids,
+    change,
+    clear,
+  };
 }

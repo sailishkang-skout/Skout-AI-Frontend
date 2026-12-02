@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert } from "@/components/ui/alert";
 import { authQueryOptions, formatQueryError } from "@/lib/api-client";
-import { COMPANY_FIELDS, ENRICHMENTS, PROFILE_FIELDS, ROLE_LABEL, useColumnToolsApi, type ColumnRef, type EnrichmentOperation, type InputRole } from "@/lib/workbooks-v2-columns";
+import { COMPANY_FIELDS, ENRICHMENTS, PROFILE_FIELDS, ROLE_LABEL, inputsProblem, useColumnToolsApi, type ColumnRef, type EnrichmentOperation, type InputRole } from "@/lib/workbooks-v2-columns";
 import { ColumnForm, useColumnForm, type Built } from "./column-form";
 import { ColumnSelect } from "./column-picker";
 
@@ -28,15 +28,8 @@ export function EnrichmentForm({ operation }: { operation: EnrichmentOperation }
 
   const build = (): Built => {
     const inputs = Object.fromEntries(spec.roles.flatMap((role) => (valueOf(role) ? [[role, valueOf(role)!]] : []))) as Partial<Record<InputRole, ColumnRef>>;
-    const hasName = Boolean(inputs.fullName) || Boolean(inputs.firstName && inputs.lastName);
-    if (inputs.fullName && (inputs.firstName || inputs.lastName)) return { problem: "Choose either a full name, or a first and last name, not both." };
-    if (Boolean(inputs.firstName) !== Boolean(inputs.lastName)) return { problem: "Choose both a first name and a last name." };
-    const company = Boolean(inputs.companyDomain || inputs.companyName);
-    if ((operation === "find_email" || operation === "find_phone") && !inputs.linkedinUrl && !(hasName && inputs.companyDomain)) return { problem: "Choose a LinkedIn URL column, or a name and a company domain." };
-    if (operation === "linkedin_profile" && !inputs.linkedinUrl && !(hasName && company)) return { problem: "Choose a LinkedIn URL column, or a name and a company." };
-    if (operation === "company_data" && !company) return { problem: "Choose a company domain or company name column." };
-    if (operation === "verify_email" && !inputs.email) return { problem: "Choose the email column to check." };
-    if (operation === "company_domain" && !inputs.companyName) return { problem: "Choose the company name column." };
+    const missing = inputsProblem(operation, inputs);
+    if (missing) return { problem: missing };
     if (operation === "find_phone" && !phones.mobile && !phones.direct) return { problem: "Choose at least one kind of phone number." };
     if (all && !fields.length) return { problem: "Choose at least one value to return." };
     return {

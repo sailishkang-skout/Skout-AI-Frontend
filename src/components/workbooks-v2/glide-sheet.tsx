@@ -24,7 +24,7 @@ import type { CellView, Rect, SheetProps, SheetSelection } from "./sheet-types";
 
 const ROW_HEIGHT = 44;
 
-export function toGridCell(view: CellView, theme: { invalid: Partial<Theme>; pending: Partial<Theme>; suppressed: Partial<Theme>; fixed: Partial<Theme> }): GridCell {
+export function toGridCell(view: CellView, theme: { invalid: Partial<Theme>; pending: Partial<Theme>; suppressed: Partial<Theme>; fixed: Partial<Theme>; attention: Partial<Theme>; muted: Partial<Theme> }): GridCell {
   if (view.loading) return { kind: GridCellKind.Loading, allowOverlay: false };
   const themeOverride = view.tone ? theme[view.tone] : view.editable ? undefined : theme.fixed;
   return {
@@ -78,7 +78,9 @@ function useAppTheme() {
       grid,
       badge: { text: dark ? "#bfdbfe" : "#1d4ed8", fill: dark ? "rgba(59, 130, 246, 0.25)" : "#dbeafe" },
       cells: {
-        invalid: { textDark: dark ? "#fcd34d" : "#92400e", bgCell: dark ? "#3f2d10" : "#fef3c7" } satisfies Partial<Theme>,
+        invalid: { textDark: dark ? "#fca5a5" : "#991b1b", bgCell: dark ? "#3f1717" : "#fee2e2" } satisfies Partial<Theme>,
+        attention: { textDark: dark ? "#fcd34d" : "#92400e", bgCell: dark ? "#3f2d10" : "#fef3c7" } satisfies Partial<Theme>,
+        muted: { textDark: muted, bgCell: hsl("--background", "#fcfbfe") } satisfies Partial<Theme>,
         pending: { textDark: muted } satisfies Partial<Theme>,
         suppressed: { textDark: muted, bgCell: hsl("--muted", "#f5f3f8") } satisfies Partial<Theme>,
         fixed: { bgCell: hsl("--background", "#fcfbfe") } satisfies Partial<Theme>,

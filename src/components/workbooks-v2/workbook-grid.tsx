@@ -10,9 +10,9 @@ import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-clie
 import { columnsKey, detailKey } from "@/lib/workbooks-v2";
 import { FROM_SKOUT, SOURCE_COLUMN, SUPPRESSED_NOTE, VERIFICATION, cellProblem, gridColumns } from "@/lib/workbooks-v2-grid";
 import { useWorkbookImportApi, type WorkbookColumn } from "@/lib/workbooks-v2-import";
-import { useWorkbookRowsApi } from "@/lib/workbooks-v2-rows";
+import { useWorkbookRowsApi, type WorkbookRow } from "@/lib/workbooks-v2-rows";
 import { UNDO_PASTE_ROWS } from "@/lib/workbooks-v2-undo";
-import { isArranged, isNarrowed } from "@/lib/workbooks-v2-view";
+import { isArranged, isNarrowed, type RowsQuery } from "@/lib/workbooks-v2-view";
 import { GridToolbar } from "./grid-toolbar";
 import type { GridShape, Question, Tone } from "./grid-types";
 import { ChooseColumnDialog, ConfirmClearDialog, CreateColumnsDialog } from "./paste-dialogs";
@@ -48,7 +48,29 @@ export interface WorkbookGridProps {
   viewId?: string | null;
   onViewId?: (viewId: string | null) => void;
   /** Buttons that go in the grid's toolbar, such as adding rows. */
-  actions?: (grid: { pasteRows: () => void }) => ReactNode;
+  actions?: (grid: GridContext) => ReactNode;
+  /** Shown above a workbook that has no rows. */
+  empty?: (grid: GridContext) => ReactNode;
+  /** The details of a cell, shown beside the grid. */
+  cellDetails?: (cell: { row: WorkbookRow; rowNumber: number; column: WorkbookColumn; close: () => void }) => ReactNode;
+  /** A word after a column's name, such as a run's progress. */
+  columnStatus?: Record<string, string>;
+  /** A column's heading was clicked. Without this, or when it returns false, the columns panel opens. */
+  onColumnMenu?: (column: WorkbookColumn) => boolean;
+}
+
+/** What the grid is showing, for the actions around it. */
+export interface GridContext {
+  pasteRows: () => void;
+  /** Opens the columns panel at one column. */
+  arrange: (columnId: string) => void;
+  columns: WorkbookColumn[];
+  hidden: ReadonlySet<string>;
+  query: RowsQuery;
+  /** Rows the grid shows, and all of the workbook's; undefined while loading. */
+  counts: { shown: number | undefined; all: number | undefined };
+  /** Ticked rows. `rowIds` is null when every shown row is ticked, including ones not loaded. */
+  selection: { count: number; rowIds: number[] | null };
 }
 
 /**
@@ -58,7 +80,7 @@ export interface WorkbookGridProps {
  * and columns are always addressed by id. While rows are filtered, sorted or searched, one cell is edited at a time and
  * none are added. Nothing here runs a column.
  */
-export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId, actions }: WorkbookGridProps) {
+export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId, actions, empty, cellDetails, columnStatus, onColumnMenu }: WorkbookGridProps) {
   const workbookId = workbook.id;
   const columnsApi = useWorkbookImportApi();
   const client = useQueryClient();
@@ -71,6 +93,9 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
   const viewId = givenViewId === undefined ? ownViewId : givenViewId;
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [headerColumn, setHeaderColumn] = useState<string | null>(null);
+  /** The cell whose details were closed, and one whose details were asked for. */
+  const [detailsClosed, setDetailsClosed] = useState<string | null>(null);
+  const [detailsAsked, setDetailsAsked] = useState<string | null>(null);
 
   const say = useCallback((tone: Tone, text: string) => setNotice({ workbookId, tone, text }), [workbookId]);
   const clearNotice = useCallback(() => setNotice(null), []);
@@ -162,6 +187,24 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
   /** How many columns on the left stay put. */
   const freeze = columns.findIndex((c) => !c.frozen);
   const allHidden = !columns.length && workbookColumns.length > 0;
+  const context: GridContext = {
+    pasteRows: () => setQuestion({ kind: "paste-rows", workbookId }),
+    arrange: (columnId) => {
+      setHeaderColumn(columnId);
+      setColumnsOpen(true);
+    },
+    columns: workbookColumns,
+    hidden: view.hidden,
+    query,
+    counts: { shown: rows.total, all: rows.all },
+    selection: { count: ticked.count, rowIds: ticked.all ? null : Array.from(ticked.ids) },
+  };
+  // A result column's cell opens its details when selected; any other cell's are asked for.
+  const chosenColumn = workbookColumns.find((c) => c.id === chosen?.id);
+  const cellKey = chosenRow && chosen ? `${chosenRow.id}:${chosen.id}` : null;
+  const detailed = Boolean(
+    cellDetails && chosenRow && chosenColumn && cellKey !== detailsClosed && (chosenColumn.type === "enrichment" || chosenColumn.type === "ai" || chosenColumn.type === "action" || detailsAsked === cellKey)
+  );
 
   return (
     <Card>
@@ -183,7 +226,7 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
             if (!next) setHeaderColumn(null);
           }}
           headerColumn={headerColumn}
-          actions={actions?.({ pasteRows: () => setQuestion({ kind: "paste-rows", workbookId }) })}
+          actions={actions?.(context)}
         />
 
         {failure ? (
@@ -213,7 +256,9 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
           </Alert>
         ) : null}
 
-        <div ref={container} className="space-y-2">
+        {empty && canEdit && !narrowed && rows.total === 0 && !pending.length ? empty(context) : null}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+        <div ref={container} className="min-w-0 flex-1 space-y-2">
           {loadError ? (
             <Alert
               variant="error"
@@ -257,7 +302,7 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
           ) : (
             <GlideSheet
               key={`${workbookId}|${arrangement}`}
-              columns={columns.map((c) => ({ id: c.id, title: c.name, width: c.width, ...(c.id === SOURCE_COLUMN ? {} : { menu: true }) }))}
+              columns={columns.map((c) => ({ id: c.id, title: columnStatus?.[c.id] ? `${c.name} · ${columnStatus[c.id]}` : c.name, width: c.width, ...(c.id === SOURCE_COLUMN ? {} : { menu: true }) }))}
               // Never every column: something has to be able to scroll.
               freeze={freeze > 0 ? freeze : 0}
               selectedRows={ticked.indices}
@@ -287,6 +332,8 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
               onHeaderMenu={(col) => {
                 const column = columns[col];
                 if (!column || column.id === SOURCE_COLUMN) return;
+                const own = workbookColumns.find((c) => c.id === column.id);
+                if (own && onColumnMenu?.(own)) return;
                 setHeaderColumn(column.id);
                 setColumnsOpen(true);
               }}
@@ -303,6 +350,9 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
           )}
         </div>
 
+        {detailed ? cellDetails!({ row: chosenRow!, rowNumber: selection!.row + 1, column: chosenColumn!, close: () => setDetailsClosed(cellKey) }) : null}
+        </div>
+
         {chosen && selection ? (
           <p className="flex flex-wrap gap-x-2 text-xs" data-testid="cell-details">
             <span className="font-medium">
@@ -313,6 +363,18 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
             {chosenCell?.foundVia === "cache" && chosenCell.verification ? <span>{VERIFICATION[chosenCell.verification] ?? chosenCell.verification}</span> : null}
             {problem ? <span className="text-amber-700 dark:text-amber-300">{problem}</span> : null}
             {chosenRow?.suppressed ? <span className="font-medium">{SUPPRESSED_NOTE}</span> : null}
+            {cellDetails && cellKey && chosenColumn && !detailed ? (
+              <button
+                type="button"
+                className="font-medium underline underline-offset-4"
+                onClick={() => {
+                  setDetailsClosed(null);
+                  setDetailsAsked(cellKey);
+                }}
+              >
+                Cell details
+              </button>
+            ) : null}
           </p>
         ) : null}
         {canEdit && arranged ? <p className="text-xs text-muted-foreground">Rows are filtered, searched or sorted. You can edit one cell at a time; clear these to add rows or paste.</p> : null}
@@ -326,6 +388,7 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
         <PasteRowsDialog
           columns={columns}
           onAdd={(columnIds, values) => append(values, { columnIds })}
+          onNew={(values) => setQuestion({ kind: "columns", workbookId, values })}
           onClose={() => setQuestion(null)}
         />
       ) : null}

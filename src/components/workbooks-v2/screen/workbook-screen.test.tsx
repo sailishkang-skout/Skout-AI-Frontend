@@ -49,11 +49,14 @@ describe("Workbook page", () => {
     permissions = ["enrichment:read", "enrichment:capture"];
     crm = true;
     api.mockReset();
+    window.localStorage.setItem("skout.workbooks_v2.tour", "completed");
     api.mockImplementation(async (path: string, init?: { method?: string }) => {
       if (path === W) return { data: { id: "w1", name: "Leads", columns } };
       if (path === `${W}/views` || path === `${W}/imports` || path === `${W}/sheet-sources` || path === "/api/v1/lists") return { data: [] };
       if (path.startsWith(`${W}/rows?`)) return { data: [], window: { total: 0, hasMore: false } };
       if (path === `${W}/webhook`) return { data: null };
+      if (path === `${W}/runs`) return { data: [] };
+      if (path === "/api/v1/workbooks-v2/data-sources") return { data: {} };
       if (path === `${W}/paste`) return { data: { added: 2, addedRowIds: [1, 2], updated: 0, rowCount: 2, blankRows: 0, invalid: { count: 0 }, rejected: { count: 0 }, skippedColumns: [] } };
       if (path === `${W}/rows/query`) return { data: [], window: { total: 2, hasMore: false } };
       if (init?.method) throw new Error(`Unexpected ${init.method} ${path}`);
@@ -139,7 +142,7 @@ describe("Workbook page", () => {
     fireEvent.change(dialog.getByLabelText(/^Rows/), { target: { value: "Ann\tann@x.com\nBo" } });
     await act(async () => void fireEvent.click(dialog.getByRole("button", { name: "Add rows" })));
     await waitFor(() => expect(posted(`${W}/paste`)).toEqual([{ columnIds: ["n", "e"], values: [["Ann", "ann@x.com"], ["Bo", ""]] }]));
-    expect(api.mock.calls.some(([p]) => /\/runs|\/ai-test/.test(String(p)))).toBe(false);
+    expect(api.mock.calls.some(([p, init]) => init?.method && /\/runs|\/ai-test/.test(String(p)))).toBe(false);
   });
 
   it("shows a viewer the workbook with no way to add rows or columns", async () => {
