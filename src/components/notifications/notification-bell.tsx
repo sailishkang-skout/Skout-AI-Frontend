@@ -11,6 +11,17 @@ import { useAuthReady } from "@/lib/api-client";
 import { useNotificationsApi } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 
+/** The page a notification is about, where there is one. */
+function detailLink(entityType: string | null, entityId: string | null): string | null {
+  if (!entityType || !entityId) return null;
+  if (entityType === "prospect" || entityType === "company") return `/prospects/search?prospectId=${encodeURIComponent(entityId)}`;
+  if (entityType === "workbook_export") {
+    const [workbookId, exportId] = entityId.split(":");
+    return workbookId && exportId ? `/enrichment/workbooks-v2/${encodeURIComponent(workbookId)}?export=${encodeURIComponent(exportId)}` : null;
+  }
+  return null;
+}
+
 function timeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diffMs / 60_000);
@@ -144,10 +155,7 @@ export function NotificationBell() {
                 feed.data!.data.map((n) => {
                   // R17.3 — signal alerts (and anything else entity-linked) go straight to the
                   // account/signal detail instead of just marking read.
-                  const detailHref =
-                    n.entityType && n.entityId && (n.entityType === "prospect" || n.entityType === "company")
-                      ? `/prospects/search?prospectId=${encodeURIComponent(n.entityId)}`
-                      : null;
+                  const detailHref = detailLink(n.entityType, n.entityId);
                   const content = (
                     <>
                       <span className="flex w-full items-center gap-2">
