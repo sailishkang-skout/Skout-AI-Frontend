@@ -349,6 +349,10 @@ function CreateRuleDialog({ open, onClose }: { open: boolean; onClose: () => voi
   );
 }
 
+/** R3 — a firing the workspace's Policy Gateway held for approval (activation_rule.fire). */
+const HELD_PREFIX = "proposed:";
+const isHeldRun = (actionTaken: string) => actionTaken.startsWith(HELD_PREFIX);
+
 function RuleRunsDialog({ rule, onClose }: { rule: ActivationRule; onClose: () => void }) {
   const rulesApi = useActivationRulesApi();
   const queryClient = useQueryClient();
@@ -363,27 +367,48 @@ function RuleRunsDialog({ rule, onClose }: { rule: ActivationRule; onClose: () =
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["activation-rules", rule.id, "runs"] }),
   });
 
+  const approve = useMutation({
+    mutationFn: (runId: string) => rulesApi.approveRun(runId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["activation-rules", rule.id, "runs"] }),
+  });
+
   return (
     <Dialog open onClose={onClose} title={`Runs — ${rule.name}`}>
       <div className="space-y-3">
         {runs.isError && <Alert variant="error">{formatQueryError(runs.error, "Could not load this rule's runs.")}</Alert>}
         {reverse.isError && <Alert variant="error">{formatQueryError(reverse.error, "Could not reverse that run.")}</Alert>}
+        {approve.isError && <Alert variant="error">{formatQueryError(approve.error, "Could not approve that run.")}</Alert>}
         {runs.isError ? null : runs.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : (runs.data?.data.length ?? 0) === 0 ? (
           <p className="text-sm text-muted-foreground">This rule hasn&apos;t fired yet.</p>
         ) : (
           <div className="divide-y">
-            {runs.data!.data.map((run) => (
+            {runs.data!.data.map((run) => {
+              const held = isHeldRun(run.actionTaken);
+              const action = (held ? run.actionTaken.slice(HELD_PREFIX.length) : run.actionTaken) as ActivationTargetAction;
+              return (
               <div key={run.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <div>
-                  <p className="font-medium">{ACTION_LABEL[run.actionTaken as ActivationTargetAction] ?? run.actionTaken}</p>
+                  <p className="font-medium">
+                    {ACTION_LABEL[action] ?? action}
+                    {held && !run.reversedAt && <span className="ml-2 text-xs font-normal text-amber-600">Waiting for approval</span>}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     prospect {run.prospectId} · {new Date(run.createdAt).toLocaleString()}
                   </p>
                 </div>
                 {run.reversedAt ? (
-                  <Badge tone="muted">Reversed</Badge>
+                  <Badge tone="muted">{held ? "Dismissed" : "Reversed"}</Badge>
+                ) : held ? (
+                  <div className="flex gap-2">
+                    <Button size="sm" disabled={approve.isPending} onClick={() => approve.mutate(run.id)}>
+                      Approve
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={reverse.isPending} onClick={() => reverse.mutate(run.id)}>
+                      Dismiss
+                    </Button>
+                  </div>
                 ) : (
                   <Button
                     variant="outline"
@@ -396,7 +421,8 @@ function RuleRunsDialog({ rule, onClose }: { rule: ActivationRule; onClose: () =
                   </Button>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
