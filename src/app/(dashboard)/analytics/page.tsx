@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { ChartLoading } from "@/components/ui/chart-loading";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -32,7 +34,12 @@ import {
   useAnalyticsApi,
 } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
-import { DailyBarChart } from "@/components/analytics/daily-bar-chart";
+
+// Recharts is heavy; load it after the page itself is usable.
+const DailyBarChart = dynamic(() => import("@/components/analytics/daily-bar-chart").then((m) => m.DailyBarChart), {
+  ssr: false,
+  loading: () => <ChartLoading className="h-[200px] border-0 p-0" />,
+});
 
 const PERIODS = [
   { value: 7, label: "7 days" },
@@ -163,7 +170,7 @@ export default function AnalyticsPage() {
                   isLoading={report.isFetching}
                   emptyLabel="No credit activity in this period"
                   valueLabel="credits"
-                  color="hsl(var(--chart-3, 340 100% 50%))"
+                  color="hsl(var(--chart-3))"
                 />
               </CardContent>
             </Card>
@@ -339,13 +346,13 @@ function MetricCard({
 }) {
   const inner = (
     <Card className={cn(href && "transition-colors hover:bg-muted/40")}>
-      <CardContent className="flex items-start gap-3 pt-6">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Icon className="h-5 w-5" />
-        </div>
+      <CardContent className="p-4">
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-2xl font-semibold tabular-nums">{value}</p>
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Icon className="h-3.5 w-3.5" />
+            {label}
+          </p>
+          <p className="text-[2.125rem] tabular-nums font-serif font-normal leading-tight">{value}</p>
           {sub && (
             <p
               className={cn(

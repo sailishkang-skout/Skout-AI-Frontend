@@ -69,7 +69,7 @@ export default function SsoSettingsPage() {
   const binding = status.data?.data.workspaceBinding;
 
   return (
-    <PageShell width="narrow">
+    <PageShell width="wide">
       <PageHeader
         title="SSO & SCIM"
         description="Per-customer IdP binding — activate at deal time without a code deploy."

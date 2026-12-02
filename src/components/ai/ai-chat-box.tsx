@@ -357,7 +357,7 @@ export function AiChatBox({
       data-tour="nav-ai-chat"
       className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-40 flex h-[min(38rem,calc(100dvh-5rem))] w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-border bg-gradient-to-r from-primary/10 via-background to-background px-4 py-3">
+      <div className="flex items-center justify-between border-b border-border bg-ai px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
             <Sparkles className="h-4 w-4" />
@@ -665,7 +665,7 @@ function ActionCard({
 
   if (action.type === "ui_action") {
     return (
-      <div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-2 text-foreground">
+      <div className="mt-2 rounded-lg border border-primary/25 bg-ai/60 p-2 text-foreground">
         <p className="text-xs font-medium">{action.label}</p>
         <p className="text-[11px] text-muted-foreground">
           Open Dexter AI to run this action{action.confirm ? " (confirmation required)" : ""}.
@@ -688,9 +688,9 @@ function ExportLinks({
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div className="mt-2.5 space-y-2 rounded-xl border border-emerald-200/80 bg-emerald-50/80 p-2.5 text-foreground dark:border-emerald-900/50 dark:bg-emerald-950/30">
+    <div className="mt-2.5 space-y-2 rounded-xl border border-primary/20 bg-ai p-2.5 text-foreground">
       <div className="flex items-center gap-1.5">
-        <span className="rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+        <span className="rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-foreground">
           Export ready
         </span>
       </div>
@@ -750,7 +750,16 @@ function labelValue(row: Record<string, string | number | null>, key?: string): 
   return first == null ? "" : String(first);
 }
 
-const PIE_COLORS = ["#0ea5e9", "#f59e0b", "#10b981", "#8b5cf6", "#ef4444", "#64748b", "#ec4899"];
+// Ember chart series in fixed order, then neutral and info for any 6th and 7th slice.
+const PIE_COLORS = [
+  "hsl(var(--chart-1))",
+  "hsl(var(--chart-2))",
+  "hsl(var(--chart-3))",
+  "hsl(var(--chart-4))",
+  "hsl(var(--chart-5))",
+  "hsl(var(--muted-foreground))",
+  "hsl(var(--info))",
+];
 
 function ChartView({ chart }: { chart: ChartSpec }) {
   const yKey = chart.yKeys?.[0];

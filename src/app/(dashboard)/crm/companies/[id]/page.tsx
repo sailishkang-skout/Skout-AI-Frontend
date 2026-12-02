@@ -117,7 +117,7 @@ export default function CompanyDetailPage() {
         <CardContent className="space-y-3 p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl font-semibold">{data.name}</h1>
+              <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">{data.name}</h1>
               {data.domain && <p className="text-sm text-muted-foreground">{data.domain}</p>}
             </div>
             <div className="flex shrink-0 gap-2">

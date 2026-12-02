@@ -1,5 +1,8 @@
 "use client";
 
+import { SignalIcon } from "@/components/signals/signal-icon";
+import dynamic from "next/dynamic";
+import { ChartLoading } from "@/components/ui/chart-loading";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -14,18 +17,24 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination, useClientPage } from "@/components/ui/pagination";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import {
   ACCOUNT_SIGNALS_QUERY_KEY,
   isRiskSignal,
-  signalIcon,
   signalLabel,
   signalReasonText,
   timeAgoShort,
   useSignalsApi,
 } from "@/lib/signals";
-import { SignalDensityChart } from "@/components/signals/signal-density-chart";
+import { cn } from "@/lib/utils";
 import type { AccountSignalSummary, Signal, SignalStackBand } from "@/types/api";
+
+// Recharts is heavy; load it after the page itself is usable.
+const SignalDensityChart = dynamic(() => import("@/components/signals/signal-density-chart").then((m) => m.SignalDensityChart), {
+  ssr: false,
+  loading: () => <ChartLoading className="h-[460px]" />,
+});
 
 const BAND_TONE: Record<SignalStackBand, BadgeProps["tone"]> = {
   hot: "danger",
@@ -35,10 +44,16 @@ const BAND_TONE: Record<SignalStackBand, BadgeProps["tone"]> = {
 };
 
 const BAND_LABEL: Record<SignalStackBand, string> = {
-  hot: "🔥 Hot",
+  hot: "Hot",
   warm: "Warm",
   cool: "Cool",
   none: "None",
+};
+
+const BAND_NOTE = {
+  hot: "Several strong signals at once",
+  warm: "Some signals, worth a look",
+  cool: "Few or older signals",
 };
 
 function expiryNote(signal: Signal): { text: string; expired: boolean } | null {
@@ -50,53 +65,16 @@ function expiryNote(signal: Signal): { text: string; expired: boolean } | null {
   return { text: daysLeft <= 1 ? "Expires today" : `Expires in ${daysLeft}d`, expired: false };
 }
 
-function SignalRow({ signal }: { signal: Signal }) {
-  const expiry = expiryNote(signal);
-  const confidencePct = signal.confidence != null ? Math.round(signal.confidence * 100) : null;
-  const risk = isRiskSignal(signal.signalType);
+type Entry = { signal: Signal; account: AccountSignalSummary };
 
-  return (
-    <li className="flex items-start gap-2.5 py-2 first:pt-0 last:pb-0">
-      <span
-        className={
-          "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs " +
-          (risk ? "bg-amber-100 dark:bg-amber-950/50" : "bg-primary/10 dark:bg-primary/20")
-        }
-      >
-        {signalIcon(signal.signalType)}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-sm font-medium">{signalLabel(signal.signalType)}</span>
-          <span className="text-xs text-muted-foreground">· {timeAgoShort(signal.observedAt)}</span>
-          {confidencePct != null && (
-            <Badge tone="default" className="text-[10px]">
-              {confidencePct}% confidence
-            </Badge>
-          )}
-          {expiry && (
-            <Badge tone={expiry.expired ? "muted" : "warning"} className="text-[10px]">
-              {expiry.text}
-            </Badge>
-          )}
-        </div>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {signalReasonText(signal)}
-          {signal.source ? ` · source: ${signal.source}` : ""}
-        </p>
-      </div>
-    </li>
-  );
-}
-
-function AccountCard({ account }: { account: AccountSignalSummary }) {
+function SignalCard({ signal, account }: Entry) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const signalsApi = useSignalsApi();
   const { stackScore } = account;
-  const visibleSignals = [...account.signals].sort(
-    (a, b) => new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime()
-  );
+  const expiry = expiryNote(signal);
+  const confidencePct = signal.confidence != null ? Math.round(signal.confidence * 100) : null;
+  const risk = isRiskSignal(signal.signalType);
 
   const alreadyActivated = account.signals.some(
     (s) => s.source === "signal_center" && s.activationPaths?.includes("activate")
@@ -118,66 +96,69 @@ function AccountCard({ account }: { account: AccountSignalSummary }) {
   });
 
   return (
-    <Card>
-      <CardContent className="space-y-3 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
+    <Card className="flex h-full flex-col">
+      <CardContent className="flex flex-1 flex-col gap-3 p-4">
+        <div className="flex items-start gap-3">
+          <span
+            className={cn(
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+              risk ? "bg-warning/15 text-warning" : "bg-primary/10 text-primary"
+            )}
+          >
+            <SignalIcon type={signal.signalType} className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="break-words text-sm font-semibold">{signalLabel(signal.signalType)}</h3>
             <Link
               href={`/crm/360?mode=account&id=${encodeURIComponent(account.companyId)}`}
-              className="truncate text-sm font-semibold hover:underline"
+              className="block truncate text-sm text-muted-foreground hover:text-foreground hover:underline"
             >
-              {account.companyName ?? account.companyId}
+              {account.companyName ?? "Unknown company"}
             </Link>
-            <p className="text-xs text-muted-foreground">
-              {stackScore.distinctSignalTypes} distinct signal{stackScore.distinctSignalTypes === 1 ? "" : "s"}
-              {stackScore.reachableDecisionMaker ? " · reachable decision-maker" : ""}
-            </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Badge tone={BAND_TONE[stackScore.band]}>{BAND_LABEL[stackScore.band]}</Badge>
-            <Badge tone="default">{stackScore.score}/100</Badge>
-          </div>
+          <span className="shrink-0 text-xs text-muted-foreground">
+            <time dateTime={signal.detectedAt} title={new Date(signal.detectedAt).toLocaleString()}>
+              {timeAgoShort(signal.detectedAt)}
+            </time>
+          </span>
         </div>
 
-        <ul className="divide-y divide-border">
-          {visibleSignals.map((signal) => (
-            <SignalRow key={signal.id} signal={signal} />
-          ))}
-        </ul>
+        <p className="line-clamp-3 flex-1 break-words text-sm">
+          {/* Without a reason of its own this is the name again, which is already above. */}
+          {signalReasonText(signal) !== signalLabel(signal.signalType) && signalReasonText(signal)}
+        </p>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/50 pt-2 text-xs">
-          {activateMutation.error && (
-            <span className="text-[11px] text-destructive">
-              {formatQueryError(activateMutation.error, "Could not activate.")}
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={BAND_TONE[stackScore.band]}>
+            {BAND_LABEL[stackScore.band]} · {stackScore.score}/100
+          </Badge>
+          {confidencePct != null && <Badge tone="muted">{confidencePct}% confidence</Badge>}
+          {expiry && <Badge tone={expiry.expired ? "muted" : "warning"}>{expiry.text}</Badge>}
+          {stackScore.reachableDecisionMaker && <Badge tone="success">Reachable decision-maker</Badge>}
+        </div>
+        {signal.source && <p className="truncate text-xs text-muted-foreground">Source: {signal.source}</p>}
+
+        {activateMutation.error && (
+          <p role="alert" className="text-xs text-destructive">
+            {formatQueryError(activateMutation.error, "Could not activate.")}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           <Button
             size="sm"
             variant={alreadyActivated ? "outline" : "default"}
-            className="h-7 gap-1 text-xs"
+            className="h-8 basis-full gap-1.5 px-2.5 text-xs"
             disabled={alreadyActivated || activateMutation.isPending}
             onClick={() => activateMutation.mutate()}
           >
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+            <CheckCircle2 className="h-3.5 w-3.5" />
             {alreadyActivated ? "Activated" : activateMutation.isPending ? "Activating…" : "Activate outbound"}
           </Button>
-
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 text-xs gap-1"
-            onClick={() => router.push("/lists")}
-          >
+          <Button size="sm" variant="outline" className="h-8 flex-1 gap-1.5 px-2.5 text-xs" onClick={() => router.push("/lists")}>
             <ListPlus className="h-3.5 w-3.5" />
             Add to List
           </Button>
-
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 text-xs gap-1"
-            onClick={() => router.push("/sequences")}
-          >
+          <Button size="sm" variant="outline" className="h-8 flex-1 gap-1.5 px-2.5 text-xs" onClick={() => router.push("/sequences")}>
             <Send className="h-3.5 w-3.5" />
             Enroll Sequence
           </Button>
@@ -217,34 +198,34 @@ export default function SignalCenterPage() {
     return Array.from(types);
   }, [accountsQuery.data]);
 
-  const latestSignals = useMemo(() => {
-    if (!accountsQuery.data) return [];
-    const flattened = accountsQuery.data.data.flatMap((acc) =>
-      acc.signals.map((sig) => ({ signal: sig, companyName: acc.companyName, companyId: acc.companyId, band: acc.stackScore.band }))
-    );
-    return flattened
-      .sort((a, b) => new Date(b.signal.detectedAt).getTime() - new Date(a.signal.detectedAt).getTime())
-      .slice(0, 8);
+  const bandCounts = useMemo(() => {
+    const counts = { hot: 0, warm: 0, cool: 0 };
+    for (const { stackScore } of accountsQuery.data?.data ?? []) {
+      if (stackScore.band !== "none") counts[stackScore.band] += 1;
+    }
+    return counts;
   }, [accountsQuery.data]);
 
-  const filteredAccounts = useMemo(() => {
-    if (!accountsQuery.data) return [];
-    return accountsQuery.data.data.filter((acc) => {
-      if (selectedBand !== "all" && acc.stackScore.band !== selectedBand) {
-        return false;
-      }
-      if (selectedType !== "all" && !acc.signals.some((s) => s.signalType === selectedType)) {
-        return false;
-      }
-      return true;
-    });
-  }, [accountsQuery.data, selectedBand, selectedType]);
+  const entries = useMemo<Entry[]>(
+    () =>
+      (accountsQuery.data?.data ?? [])
+        .filter((account) => selectedBand === "all" || account.stackScore.band === selectedBand)
+        .flatMap((account) =>
+          account.signals
+            .filter((signal) => selectedType === "all" || signal.signalType === selectedType)
+            .map((signal) => ({ signal, account }))
+        )
+        .sort((a, b) => Date.parse(b.signal.detectedAt) - Date.parse(a.signal.detectedAt)),
+    [accountsQuery.data, selectedBand, selectedType]
+  );
+
+  const paged = useClientPage(entries, 12, `${selectedBand}|${selectedType}`);
 
   return (
-    <PageShell>
+    <PageShell width="wide">
       <PageHeader
         title="Signal Center"
-        description="Fresh, sourced signals ranked by strength — activate hot accounts into lists or sequences."
+        description="Fresh, sourced signals, most recent first. Activate hot accounts into lists or sequences."
         actions={
           <Button onClick={() => setRecordOpen(true)} className="gap-1.5">
             <Plus className="h-4 w-4" />
@@ -322,47 +303,31 @@ export default function SignalCenterPage() {
             );
           })()}
 
-          <Card className="flex-1">
-            <CardContent className="pt-4">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Latest Signals</h3>
-                <span className="text-xs text-muted-foreground">Most recent first</span>
-              </div>
-              {accountsQuery.isLoading ? (
-                <div className="space-y-2">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="h-10 animate-pulse rounded-md bg-muted/40" />
-                  ))}
-                </div>
-              ) : latestSignals.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">No signals yet.</p>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {latestSignals.map(({ signal, companyName, companyId, band }) => (
-                    <li key={signal.id}>
-                      <Link
-                        href={`/crm/360?mode=account&id=${encodeURIComponent(companyId)}`}
-                        className="flex items-center gap-3 py-2 text-sm hover:bg-muted/40 rounded-md px-1.5 -mx-1.5"
-                      >
-                        <span className="text-base leading-none" aria-hidden>
-                          {signalIcon(signal.signalType)}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{companyName ?? "Unknown company"}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {signalLabel(signal.signalType)} · {timeAgoShort(signal.detectedAt)}
-                          </span>
-                        </span>
-                        <Badge tone={BAND_TONE[band]} className="shrink-0">
-                          {BAND_LABEL[band]}
-                        </Badge>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+          <div className="grid flex-1 gap-3">
+            {(["hot", "warm", "cool"] as const).map((band) => (
+              <button
+                key={band}
+                type="button"
+                aria-pressed={selectedBand === band}
+                onClick={() => setSelectedBand(selectedBand === band ? "all" : band)}
+                className={cn(
+                  "flex items-center justify-between gap-4 rounded-lg border bg-card px-5 py-4 text-left transition-colors hover:border-border-strong",
+                  selectedBand === band && "border-primary"
+                )}
+              >
+                <span className="space-y-1.5">
+                  <Badge tone={BAND_TONE[band]}>{BAND_LABEL[band]}</Badge>
+                  <span className="block text-sm text-muted-foreground">{BAND_NOTE[band]}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block font-serif text-4xl font-normal leading-none tabular-nums">
+                    {accountsQuery.data ? bandCounts[band].toLocaleString() : "—"}
+                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">accounts</span>
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -385,6 +350,7 @@ export default function SignalCenterPage() {
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Signal Type:</span>
           <Select
+            aria-label="Signal type"
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
             className="h-8 text-xs w-48"
@@ -392,7 +358,7 @@ export default function SignalCenterPage() {
             <option value="all">All Types ({availableSignalTypes.length})</option>
             {availableSignalTypes.map((type) => (
               <option key={type} value={type}>
-                {signalIcon(type)} {signalLabel(type)}
+                {signalLabel(type)}
               </option>
             ))}
           </Select>
@@ -400,33 +366,48 @@ export default function SignalCenterPage() {
       </div>
 
       {accountsQuery.isLoading && (
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 w-full rounded-xl" />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="signals-loading">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-56 w-full rounded-lg" />
           ))}
         </div>
       )}
 
       {accountsQuery.error && (
         <Alert variant="error" title="Something went wrong" dismissible onRetry={() => accountsQuery.refetch()}>
-          {formatQueryError(accountsQuery.error, "We couldn't load the signal ranking.")}
+          {formatQueryError(accountsQuery.error, "We couldn't load the signals.")}
         </Alert>
       )}
 
-      {accountsQuery.data && filteredAccounts.length === 0 && (
-        <div className="rounded-xl border-2 border-dashed border-border py-10 text-center text-sm text-muted-foreground">
-          {accountsQuery.data.data.length === 0
-            ? "No accounts have a live signal right now."
-            : "No accounts match the selected band and type filters."}
+      {accountsQuery.data && entries.length === 0 && (
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed py-12 text-center text-sm text-muted-foreground">
+          {accountsQuery.data.data.length === 0 ? "No accounts have a live signal right now." : "No signals match these filters."}
+          {accountsQuery.data.data.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSelectedBand("all");
+                setSelectedType("all");
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
         </div>
       )}
 
-      {filteredAccounts.length > 0 && (
-        <div className="space-y-3">
-          {filteredAccounts.map((account) => (
-            <AccountCard key={account.companyId} account={account} />
-          ))}
-        </div>
+      {entries.length > 0 && (
+        <section aria-label="Signals, most recent first" className="space-y-4">
+          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {paged.pageRows.map(({ signal, account }) => (
+              <li key={signal.id} className="min-w-0">
+                <SignalCard signal={signal} account={account} />
+              </li>
+            ))}
+          </ul>
+          <Pagination page={paged.page} pageSize={paged.pageSize} total={paged.total} onPageChange={paged.setPage} label="signals" />
+        </section>
       )}
 
       <RecordSignalDialog open={recordOpen} onClose={() => setRecordOpen(false)} />

@@ -1,13 +1,14 @@
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
   homeNav,
-  pipelineNav,
+  crmNav,
   prospectsNav,
   engageNav,
-  workflowsNav,
+  linkedinNav,
+  dexterNav,
   intelligenceNav,
   settingsNav,
-} from "@/components/workspace/sidebar";
+} from "@/components/workspace/nav-config";
 import {
   loadTourState,
   saveTourState,
@@ -34,14 +35,16 @@ describe("product-tour", () => {
   it("covers every sidebar nav target plus AI chat", () => {
     const navTourIds = [
       ...homeNav,
-      ...pipelineNav,
+      ...crmNav,
       ...prospectsNav,
       ...engageNav,
-      ...workflowsNav,
+      ...linkedinNav,
+      ...dexterNav,
       ...intelligenceNav,
       ...settingsNav,
     ]
       .flatMap((g) => g.items)
+      .flatMap((i) => [i, ...(i.children ?? [])])
       .map((i) => i.tourId)
       .filter((id): id is string => Boolean(id));
 

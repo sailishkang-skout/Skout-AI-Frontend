@@ -22,31 +22,7 @@ export interface AuthAdapter {
   useSignOut: () => () => Promise<void>;
   UserMenu?: React.FC;
 }
-// Auth mode configuration — Clerk removed (AUTH-FE-18); custom auth is the only live mode
-// besides the dev/E2E "stub" bypass.
-export type AuthMode = "custom" | "stub";
-
-const E2E_AUTH_BYPASS = process.env.E2E_AUTH_BYPASS === "true";
-
-// Calculate which adapter to use - preserves existing behavior by default
-export function resolveAuthMode(): AuthMode {
-  // If we're in a test environment (vitest is running or NODE_ENV=test), always use stub
-  const isTestEnvironment = typeof (globalThis as any).vitest !== "undefined" || process.env.NODE_ENV === "test";
-  if (isTestEnvironment) {
-    return "stub";
-  }
-
-  // If E2E auth bypass is enabled, always use stub
-  if (E2E_AUTH_BYPASS) {
-    return "stub";
-  }
-
-  // Fallback to stub for any other case (preserves existing behavior)
-  return "custom";
-}
-
-export const resolvedAuthMode = resolveAuthMode();
-export const AUTH_ENABLED = resolvedAuthMode !== "stub";
+export { AUTH_ENABLED, resolveAuthMode, resolvedAuthMode, type AuthMode } from "./mode";
 
 // Export adapter implementations
 import { StubAuthAdapter } from "./stub-adapter";

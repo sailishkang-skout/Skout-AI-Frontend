@@ -21,6 +21,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination } from "@/components/ui/pagination";
 import { toast } from "@/components/ui/toast";
 import { ApiError, formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useComplianceApi, type DsarRow } from "@/lib/compliance";
@@ -43,6 +44,8 @@ function formatRelativeTime(isoString?: string | null): string {
 }
 
 /** §16 — Consent + suppression center. */
+const COMPLIANCE_PAGE = 25;
+
 export default function ComplianceCenterPage() {
   const authReady = useAuthReady();
   const api = useComplianceApi();
@@ -60,15 +63,20 @@ export default function ComplianceCenterPage() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
+  const [suppressionPage, setSuppressionPage] = useState(0);
+  const [consentPage, setConsentPage] = useState(0);
+  useEffect(() => setSuppressionPage(0), [debouncedSearch]);
+
   const suppressions = useQuery({
-    queryKey: ["suppressions", debouncedSearch],
-    queryFn: () => api.listSuppressions({ email: debouncedSearch || undefined, limit: 50 }),
+    queryKey: ["suppressions", debouncedSearch, suppressionPage],
+    queryFn: () =>
+      api.listSuppressions({ email: debouncedSearch || undefined, limit: COMPLIANCE_PAGE, offset: suppressionPage * COMPLIANCE_PAGE }),
     enabled: authReady,
   });
 
   const consents = useQuery({
-    queryKey: ["compliance-consents"],
-    queryFn: () => api.listConsents({ limit: 50 }),
+    queryKey: ["compliance-consents", consentPage],
+    queryFn: () => api.listConsents({ limit: COMPLIANCE_PAGE, offset: consentPage * COMPLIANCE_PAGE }),
     enabled: authReady,
   });
 
@@ -238,6 +246,7 @@ export default function ComplianceCenterPage() {
                 </table>
               </div>
             )}
+            <Pagination page={suppressionPage} pageSize={COMPLIANCE_PAGE} total={suppressions.data?.total ?? 0} onPageChange={setSuppressionPage} disabled={suppressions.isFetching} label="suppressions" />
           </CardContent>
         </Card>
 
@@ -320,6 +329,7 @@ export default function ComplianceCenterPage() {
                 )}
               </div>
             )}
+            <Pagination page={consentPage} pageSize={COMPLIANCE_PAGE} total={consents.data?.total ?? 0} onPageChange={setConsentPage} disabled={consents.isFetching} label="consents" />
           </CardContent>
         </Card>
       </div>

@@ -85,7 +85,7 @@ export async function openRazorpayCheckout(
     description: `${order.packLabel} — ${order.credits.toLocaleString()} credits`,
     order_id: order.orderId,
     prefill: { name: options.name, email: options.email },
-    theme: { color: "#0f172a" },
+    theme: { color: "#1C1B18" },
     handler: (result: RazorpayCheckoutResult) => options.onSuccess?.(result),
     modal: { ondismiss: () => options.onDismiss?.() },
   });

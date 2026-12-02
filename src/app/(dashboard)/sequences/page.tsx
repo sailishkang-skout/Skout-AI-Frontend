@@ -1,8 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { ChartLoading } from "@/components/ui/chart-loading";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CalendarDays, Clock, FlaskConical, LayoutTemplate, Linkedin, Mail, MousePointerClick, PencilLine, Phone, Sparkles, Users } from "lucide-react";
 import { GuideLink } from "@/components/guides/guide-link";
 import { CreateSequenceDialog, type CreateSequencePath } from "@/components/sequences/create-sequence-dialog";
@@ -14,11 +16,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination, useClientPage } from "@/components/ui/pagination";
 import { useAuthReady } from "@/lib/api-client";
 import { sequenceStatusTone, useSequencesApi } from "@/lib/sequences";
 import { formatJobTime } from "@/lib/enrichment-display";
 import type { Sequence, SequenceMode, SequenceStepMetrics, SequenceStepType } from "@/types/api";
-import { SequencePerformanceChart } from "@/components/sequences/sequence-performance-chart";
+
+// Recharts is heavy; load it after the page itself is usable.
+const SequencePerformanceChart = dynamic(() => import("@/components/sequences/sequence-performance-chart").then((m) => m.SequencePerformanceChart), {
+  ssr: false,
+  loading: () => <ChartLoading className="h-[460px]" />,
+});
 
 export default function SequencesPage() {
   const queryClient = useQueryClient();
@@ -45,7 +53,8 @@ export default function SequencesPage() {
     enabled: authReady,
   });
 
-  const sequenceData = sequences.data?.data ?? [];
+  const sequenceData = useMemo(() => sequences.data?.data ?? [], [sequences.data]);
+  const paged = useClientPage(sequenceData, 24);
   const experimentData = experiments.data?.data ?? [];
 
   function openCreate(path: CreateSequencePath = "choose") {
@@ -96,7 +105,7 @@ export default function SequencesPage() {
         <StartCard
           icon={PencilLine}
           title="Manually from scratch"
-          description="God Mode visual builder with conditions, LinkedIn fallbacks, and A/B/C tests."
+          description="Custom visual builder with conditions, LinkedIn fallbacks, and A/B/C tests."
           onClick={() => openCreate("manual")}
         />
         <StartCard
@@ -165,11 +174,14 @@ export default function SequencesPage() {
           ))}
         </div>
       ) : sequenceData.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {sequenceData.map((seq) => (
-            <SequenceCard key={seq.id} sequence={seq} />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {paged.pageRows.map((seq) => (
+              <SequenceCard key={seq.id} sequence={seq} />
+            ))}
+          </div>
+          <Pagination page={paged.page} pageSize={paged.pageSize} total={paged.total} onPageChange={paged.setPage} label="sequences" />
+        </>
       ) : (
         !sequences.error && (
           <Card className="border-dashed">
@@ -218,9 +230,9 @@ function StartCard({
 }
 
 function modeLabel(mode?: SequenceMode) {
-  if (mode === "C") return "God Mode";
-  if (mode === "B") return "Mode B";
-  if (mode === "A") return "Mode A";
+  if (mode === "C") return "Custom";
+  if (mode === "B") return "LinkedIn first";
+  if (mode === "A") return "Standard";
   return null;
 }
 

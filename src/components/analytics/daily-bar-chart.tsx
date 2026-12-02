@@ -28,7 +28,7 @@ export function DailyBarChart({
   isError,
   onRetry,
   emptyLabel,
-  color = "hsl(var(--primary))",
+  color = "hsl(var(--chart-1))",
   valueLabel,
   onDayClick,
 }: DailyBarChartProps) {
@@ -52,7 +52,7 @@ export function DailyBarChart({
         <ResponsiveContainer width="100%" height="100%" className="animate-in fade-in slide-in-from-bottom-2 duration-500">
           <BarChart
             data={chartData}
-            margin={{ top: 4, right: 4, left: -28, bottom: 0 }}
+            margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
             className={onDayClick ? "cursor-pointer" : undefined}
           >
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--muted-foreground))" strokeOpacity={0.2} />
@@ -62,7 +62,7 @@ export function DailyBarChart({
               tickLine={false}
               tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
             />
-            <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={28} />
+            <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={40} />
             <Tooltip
               cursor={{ fill: "hsl(var(--muted-foreground))", opacity: 0.1 }}
               content={({ active, payload, label }) => {

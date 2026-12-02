@@ -173,7 +173,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "nav-sequences",
     href: "/sequences",
     title: "Outreach sequences",
-    body: "Start manually (God Mode), from A/B templates, with Dexter AI, or as a 50/50 experiment. One engine for all.",
+    body: "Start manually (Custom), from A/B templates, with Dexter AI, or as a 50/50 experiment. One engine for all.",
     details: [
       "Visual builder: email, LinkedIn, call, conditions with Yes/No fallbacks",
       "Activate publishes a version; Activity tab explains branches and stops",
@@ -243,7 +243,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "deal-intelligence",
     target: "nav-deal-intelligence",
-    href: "/crm/deals",
+    href: "/crm/intelligence",
     title: "CRM Intelligence",
     body: "Your deal pipeline, viewed as a source of signal rather than just a list to manage.",
     details: [
@@ -289,12 +289,12 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     id: "crm",
-    target: "nav-crm",
-    href: "/settings/crm",
+    target: "nav-integrations",
+    href: "/settings/integrations",
     title: "CRM sync (HubSpot)",
     body: "Connect HubSpot to import contacts into Skout lists and export enriched people back.",
     details: [
-      "OAuth connect under Settings → CRM",
+      "OAuth connect under Settings → Integrations",
       "Import is free (capped per run); export uses credits",
       "Disconnect anytime from the same page",
     ],
@@ -477,13 +477,13 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "competitive",
     target: "nav-competitive",
-    href: "/admin/competitive",
-    title: "Competitive win / loss",
-    body: "Capture real won and lost deals with competitor, reason, and region so regional intelligence unlocks from GTM evidence.",
+    href: "/crm",
+    title: "Win / loss",
+    body: "See how closed deals went: win rate, value, lead source and time to close, from your own pipeline.",
     details: [
-      "Add deals as your team closes or loses opportunities",
+      "Counted from deals moved to Closed Won and Closed Lost",
       "Feeds competitive positioning and regional brief gates",
-      "Target at least four real deals for full regional unlock",
+      "Four closed deals unlock the full regional view",
     ],
   },
   {

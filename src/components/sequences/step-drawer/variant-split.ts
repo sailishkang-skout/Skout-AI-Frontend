@@ -65,7 +65,7 @@ export function setSplit(weights: Weights, godMode: boolean, key: SequenceVarian
   return out;
 }
 
-/** God Mode on gives C a 20% starting share (matches the old 50/50/25 default); off folds it back into A/B. */
+/** Custom on gives C a 20% starting share (matches the old 50/50/25 default); off folds it back into A/B. */
 export function toggleGodMode(weights: Weights, on: boolean): Weights {
   if (on) {
     const pct = distribute([weights.A, weights.B, Math.max(weights.C, 25)]);

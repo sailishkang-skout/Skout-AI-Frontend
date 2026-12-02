@@ -10,12 +10,23 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Pagination, useClientPage } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { ApiError, formatQueryError, useApiFetch, useAuthReady } from "@/lib/api-client";
 import { useWorkspaceRole } from "@/lib/workspace-role";
 import { ResultsBar, StatGrid } from "./list-ui";
+
+const RUNS_PAGE = 10;
+/** The run's counts, in the order a capture produces them. */
+const RUN_FIGURES = [
+  ["pagesRead", "Pages"],
+  ["leadsReceived", "Leads"],
+  ["leadsCreated", "New"],
+  ["leadsMerged", "Merged"],
+  ["leadsRejected", "Rejected"],
+] as const;
 
 interface CaptureStatus {
   enabled: boolean;
@@ -172,6 +183,7 @@ export function CapturePage() {
   const forbidden = statusQuery.error instanceof ApiError && statusQuery.error.status === 403;
   const allRuns = runsQuery.data?.runs ?? [];
   const runs = allRuns.filter((run) => (!runStatus || run.status === runStatus) && (!runKind || run.kind === runKind));
+  const pagedRuns = useClientPage(runs, RUNS_PAGE, `${runStatus}|${runKind}`);
   const runsFiltered = Boolean(runStatus || runKind);
   const failedRuns = allRuns.filter((run) => ["failed", "halted", "rejected"].includes(run.status)).length;
   const peopleSaved = allRuns.reduce((total, run) => total + run.leadsCreated + run.leadsMerged, 0);
@@ -430,27 +442,50 @@ export function CapturePage() {
             ) : runs.length === 0 ? (
               <p className="text-sm text-muted-foreground">No runs match these filters.</p>
             ) : (
-              <ul className="divide-y">
-                {runs.map((run) => {
-                  const state = RUN_STATUS[run.status];
-                  return (
-                    <li key={run.id} className="space-y-1 py-3 text-sm">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{RUN_KIND_LABELS[run.kind]}</span>
-                        <Badge tone={state.tone}>{state.label}</Badge>
-                        <span className="text-muted-foreground">{new Date(run.startedAt).toLocaleString()}</span>
-                      </div>
-                      <p className="text-muted-foreground">
-                        {run.pagesRead} pages · {run.leadsReceived} leads received · {run.leadsCreated} new ·{" "}
-                        {run.leadsMerged} merged · {run.leadsRejected} rejected
-                      </p>
-                      {run.errorMessage && run.status !== "completed" && (
-                        <p className="text-red-700 dark:text-red-300">{run.errorMessage}</p>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <div className="overflow-x-auto rounded-lg border">
+                  <table className="w-full min-w-[40rem] text-sm">
+                    <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+                      <tr>
+                        <th scope="col" className="px-3 py-2 font-medium">Run</th>
+                        <th scope="col" className="px-3 py-2 font-medium">Started</th>
+                        {RUN_FIGURES.map(([, label]) => (
+                          <th key={label} scope="col" className="px-3 py-2 text-right font-medium">
+                            {label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {pagedRuns.pageRows.map((run) => {
+                        const state = RUN_STATUS[run.status];
+                        return (
+                          <tr key={run.id} className="align-top">
+                            <td className="px-3 py-2">
+                              <span className="flex flex-wrap items-center gap-2">
+                                <span className="font-medium">{RUN_KIND_LABELS[run.kind]}</span>
+                                <Badge tone={state.tone}>{state.label}</Badge>
+                              </span>
+                              {run.errorMessage && run.status !== "completed" && (
+                                <span className="mt-1 block max-w-md text-xs text-destructive">{run.errorMessage}</span>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">
+                              {new Date(run.startedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                            </td>
+                            {RUN_FIGURES.map(([key, label]) => (
+                              <td key={label} className="px-3 py-2 text-right tabular-nums">
+                                {run[key].toLocaleString()}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination page={pagedRuns.page} pageSize={pagedRuns.pageSize} total={pagedRuns.total} onPageChange={pagedRuns.setPage} label="runs" />
+              </>
             )}
           </CardContent>
         </Card>

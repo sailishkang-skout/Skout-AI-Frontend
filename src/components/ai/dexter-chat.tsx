@@ -542,7 +542,7 @@ function submitText(text: string) {
         data-testid="dexter-fab"
         onClick={() => setOpen(true)}
         className={cn(
-          "fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xl ring-4 ring-emerald-500/25 transition hover:scale-105 hover:bg-emerald-500",
+          "fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl ring-4 ring-primary/25 transition hover:scale-105 hover:bg-primary/90",
           fabRight
         )}
         aria-label="Open Dexter AI"
@@ -557,13 +557,13 @@ function submitText(text: string) {
       data-tour="nav-ai-chat"
       data-testid="dexter-panel"
       className={cn(
-        "fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex h-[min(46rem,calc(100dvh-3rem))] w-[min(30rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-emerald-500/30 bg-background shadow-2xl",
+        "fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex h-[min(46rem,calc(100dvh-3rem))] w-[min(30rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border-strong bg-background shadow-2xl",
         panelRight
       )}
     >
-      <div className="flex items-center justify-between border-b border-border bg-gradient-to-r from-emerald-600/15 via-background to-background px-4 py-3">
+      <div className="flex items-center justify-between border-b border-border bg-ai px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <Zap className="h-4 w-4" />
           </span>
           <div className="min-w-0">
@@ -587,7 +587,7 @@ function submitText(text: string) {
                 className={cn(
                   "rounded-md px-2 py-1 capitalize transition-colors",
                   mode === m
-                    ? "bg-emerald-600 text-white"
+                    ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -643,7 +643,7 @@ function submitText(text: string) {
         </select>
       </div>
 
-      <div className="border-b border-border bg-emerald-50/50 px-3 py-1.5 dark:bg-emerald-950/20">
+      <div className="border-b border-border bg-ai/60 px-3 py-1.5">
         <button
           type="button"
           onClick={() => setShowDetails((v) => !v)}
@@ -665,7 +665,7 @@ function submitText(text: string) {
       <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
         {turns.length === 0 && (
           <div className="flex flex-col items-center gap-3 px-2 py-5 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-300">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ai text-ai-foreground">
               <Zap className="h-6 w-6" />
             </div>
             <p className="text-sm text-muted-foreground">
@@ -679,7 +679,7 @@ function submitText(text: string) {
                   type="button"
                   disabled={send.isPending}
                   onClick={() => submitText(s)}
-                  className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-left text-xs transition hover:border-emerald-500/40 hover:bg-accent"
+                  className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-left text-xs transition hover:border-primary/40 hover:bg-accent"
                 >
                   {s}
                 </button>
@@ -699,7 +699,7 @@ function submitText(text: string) {
                 className={cn(
                   "max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm shadow-sm",
                   t.role === "user"
-                    ? "rounded-br-md bg-emerald-600 text-white"
+                    ? "rounded-br-md bg-primary text-primary-foreground"
                     : "rounded-bl-md border border-border/60 bg-muted/80"
                 )}
               >
@@ -709,7 +709,7 @@ function submitText(text: string) {
                   <div className="mt-2">
                     <Button
                       size="sm"
-                      className="h-7 bg-emerald-600 hover:bg-emerald-500"
+                      className="h-7 bg-action text-action-foreground hover:bg-action/90"
                       onClick={() => void runAction(t.action!, i, true)}
                     >
                       <ArrowRight className="mr-1 h-3.5 w-3.5" />
@@ -725,7 +725,7 @@ function submitText(text: string) {
                   <div className="mt-2 space-y-1">
                     <Button
                       size="sm"
-                      className="h-7 bg-emerald-600 hover:bg-emerald-500"
+                      className="h-7 bg-action text-action-foreground hover:bg-action/90"
                       disabled={t.actionDone}
                       onClick={() => void runAction(t.action!, i, true)}
                     >
@@ -803,7 +803,7 @@ function submitText(text: string) {
                   <div className="mt-2">
                     <Button
                       size="sm"
-                      className="h-7 bg-emerald-600 hover:bg-emerald-500"
+                      className="h-7 bg-action text-action-foreground hover:bg-action/90"
                       onClick={() => router.push(`/sequences/${t.sequenceId}`)}
                     >
                       <ArrowRight className="mr-1 h-3.5 w-3.5" />
@@ -822,7 +822,7 @@ function submitText(text: string) {
                     </div>
                     <Button
                       size="sm"
-                      className="h-7 bg-emerald-600 hover:bg-emerald-500"
+                      className="h-7 bg-action text-action-foreground hover:bg-action/90"
                       disabled={commitSequence.isPending || Boolean(t.sequenceId)}
                       onClick={() =>
                         commitSequence.mutate(
@@ -890,14 +890,14 @@ function submitText(text: string) {
 
       <div className="border-t border-border bg-background p-3">
         {listening && (
-          <p className="mb-1.5 px-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+          <p className="mb-1.5 px-1 text-[11px] font-medium text-ai-foreground">
             Listening… tap mic to send now, or pause 10s and Dexter will send.
           </p>
         )}
         {!listening && interim && (
           <p className="mb-1.5 px-1 text-[11px] italic text-muted-foreground">Hearing: {interim}</p>
         )}
-        <div className="flex items-end gap-2 rounded-xl border border-border bg-muted/20 p-1.5 focus-within:ring-2 focus-within:ring-emerald-500/30">
+        <div className="flex items-end gap-2 rounded-xl border border-border bg-muted/20 p-1.5 focus-within:ring-2 focus-within:ring-ring/30">
           {micSupported && (
             <Button
               type="button"
@@ -941,7 +941,7 @@ function submitText(text: string) {
             size="sm"
             onClick={handleSend}
             disabled={!input.trim() || send.isPending}
-            className="h-9 w-9 shrink-0 rounded-lg bg-emerald-600 p-0 hover:bg-emerald-500"
+            className="h-9 w-9 shrink-0 rounded-lg bg-action p-0 text-action-foreground hover:bg-action/90"
             aria-label="Send to Dexter"
           >
             {send.isPending ? (

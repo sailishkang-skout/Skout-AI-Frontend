@@ -1,3 +1,4 @@
+import { Check, X as XIcon } from "lucide-react";
 import type { ScoreBreakdown } from "@/lib/ai-chat";
 
 const DIMENSION_LABELS: Record<string, string> = {
@@ -31,7 +32,7 @@ function DimensionRow({
           }`}
           aria-hidden
         >
-          {dim.matched ? "✓" : "✗"}
+          {dim.matched ? <Check className="h-3 w-3" /> : <XIcon className="h-3 w-3" />}
         </span>
         <span className="min-w-[80px] text-[11px] font-medium text-foreground">{label}</span>
         <div className="flex flex-1 items-center gap-2">

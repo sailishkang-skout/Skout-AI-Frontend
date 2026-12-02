@@ -4,18 +4,20 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { ChevronRight, Loader2, Rocket, TriangleAlert } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Pagination, useClientPage } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { ApiError, formatQueryError, useAuthReady } from "@/lib/api-client";
 import { campaignStatus, cleanFilters, useCampaignApi, type AudienceFilters } from "@/lib/enrichment-campaigns";
 import { formatCaptureDate } from "@/lib/enrichment-research";
+import { cn } from "@/lib/utils";
 import { useWorkspaceRole } from "@/lib/workspace-role";
 import { ClaimEvidence } from "./claim-evidence";
 
@@ -179,6 +181,8 @@ function AudienceBuilder({ canBuild }: { canBuild: boolean }) {
   );
 }
 
+const QUEUE_PAGE = 8;
+
 /** Job-change suggestions. Each is a draft waiting for a person; none is sent from here. */
 function ReviewQueue({ canBuild }: { canBuild: boolean }) {
   const api = useCampaignApi();
@@ -190,6 +194,7 @@ function ReviewQueue({ canBuild }: { canBuild: boolean }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["enrichment-campaigns"] }),
   });
   const items = queue.data?.items ?? [];
+  const paged = useClientPage(items, QUEUE_PAGE);
 
   return (
     <Card data-testid="review-queue">
@@ -207,39 +212,59 @@ function ReviewQueue({ canBuild }: { canBuild: boolean }) {
         ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">No job changes are waiting for review.</p>
         ) : (
-          <ul className="divide-y">
-            {items.map((item) => (
-              <li key={item.campaign.id} className="space-y-2 py-3" data-testid="review-item">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-medium">{item.recipient?.fullName ?? item.campaign.name}</span>
-                    <Badge tone={campaignStatus(item.campaign.status).tone}>{campaignStatus(item.campaign.status).label}</Badge>
-                    <Badge tone="muted">Not sent</Badge>
-                  </div>
-                  <div className="flex gap-2">
-                    <Link href={`/enrichment/campaigns/${item.campaign.id}`} className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted">
-                      Review
-                    </Link>
-                    {canBuild && (
-                      <Button variant="outline" disabled={dismiss.isPending} onClick={() => dismiss.mutate(item.campaign.id)}>
-                        Dismiss
-                      </Button>
+          <>
+            <ul className="divide-y overflow-hidden rounded-lg border">
+              {paged.pageRows.map((item) => {
+                const points = item.claimsInCopy.length;
+                return (
+                  <li key={item.campaign.id} className="px-4 py-3" data-testid="review-item">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm">
+                        <span className="font-semibold">{item.recipient?.fullName ?? item.campaign.name}</span>
+                        <Badge tone={campaignStatus(item.campaign.status).tone}>{campaignStatus(item.campaign.status).label}</Badge>
+                        <Badge tone="muted">Not sent</Badge>
+                      </div>
+                      <span className={cn("text-sm", points ? "text-muted-foreground" : "text-muted-foreground/80")}>
+                        {points ? `${points} supported talking ${points === 1 ? "point" : "points"}` : "No supported talking point yet"}
+                      </span>
+                      <div className="flex shrink-0 gap-2">
+                        <Link href={`/enrichment/campaigns/${item.campaign.id}`} className={cn(buttonVariants({ size: "sm", variant: "default" }), "h-8 w-20")}>
+                          Review
+                        </Link>
+                        {canBuild && (
+                          <Button size="sm" variant="outline" className="h-8 w-20" disabled={dismiss.isPending} onClick={() => dismiss.mutate(item.campaign.id)}>
+                            Dismiss
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    {item.recipient?.exclusionMessage && (
+                      <p className="mt-1.5 flex items-center gap-1.5 text-sm text-warning">
+                        <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Cannot be contacted: {item.recipient.exclusionMessage}.
+                      </p>
                     )}
-                  </div>
-                </div>
-                {item.claimsInCopy.length > 0 ? (
-                  <ul className="space-y-2">
-                    {item.claimsInCopy.map((claim) => (
-                      <ClaimEvidence key={claim.evidenceId} claim={claim} />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No verified, fresh evidence supports a talking point yet.</p>
-                )}
-                {item.recipient?.exclusionMessage && <p className="text-sm text-amber-700 dark:text-amber-300">Cannot be contacted: {item.recipient.exclusionMessage}.</p>}
-              </li>
-            ))}
-          </ul>
+                    {points > 0 ? (
+                      <details className="group/d mt-1.5">
+                        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                          <ChevronRight className="h-3.5 w-3.5 transition-transform group-open/d:rotate-90" aria-hidden="true" />
+                          Show talking points
+                        </summary>
+                        <ul className="mt-2 space-y-2">
+                          {item.claimsInCopy.map((claim) => (
+                            <ClaimEvidence key={claim.evidenceId} claim={claim} />
+                          ))}
+                        </ul>
+                      </details>
+                    ) : (
+                      <p className="sr-only">No verified, fresh evidence supports a talking point yet.</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <Pagination page={paged.page} pageSize={paged.pageSize} total={paged.total} onPageChange={paged.setPage} label="suggestions" />
+          </>
         )}
         {dismiss.error && (
           <Alert variant="warning" dismissible>
@@ -279,6 +304,16 @@ function CampaignList() {
                   {campaign.recipientCount} recipients
                   <Badge tone={campaignStatus(campaign.status).tone}>{campaignStatus(campaign.status).label}</Badge>
                   <span className="text-xs">updated {formatCaptureDate(campaign.updatedAt)}</span>
+                  {/* A campaign only sends LinkedIn messages; Sequence Studio adds email and call steps. */}
+                  <Link
+                    href={campaign.sequenceId ? `/sequences/${campaign.sequenceId}` : "/sequences"}
+                    title="Add email and call steps in Sequence Studio"
+                    aria-label={`Go multichannel with ${campaign.name}`}
+                    className={cn(buttonVariants({ size: "sm", variant: "outline" }), "h-7 gap-1.5 px-2.5 text-xs")}
+                  >
+                    <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
+                    Go multichannel
+                  </Link>
                 </span>
               </li>
             ))}
@@ -294,7 +329,10 @@ export function CampaignsHome() {
   const canBuild = hasPermission("enrichment:enrich");
   return (
     <PageShell>
-      <PageHeader title="Campaigns" description="Turn captured evidence into a reviewed sequence: pick an audience, check each talking point against its source, approve, then launch." />
+      <PageHeader
+        title="Campaigns"
+        description="Turn captured evidence into reviewed LinkedIn messages: pick an audience, check each talking point against its source, approve, then send."
+      />
       <AudienceBuilder canBuild={canBuild} />
       <ReviewQueue canBuild={canBuild} />
       <CampaignList />

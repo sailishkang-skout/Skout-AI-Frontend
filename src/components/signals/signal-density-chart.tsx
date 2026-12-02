@@ -65,8 +65,8 @@ export function SignalDensityChart({ data, isLoading, isError, onRetry }: Signal
                 <Radar
                   name="Signals"
                   dataKey="A"
-                  stroke="hsl(var(--primary))"
-                  fill="hsl(var(--primary))"
+                  stroke="hsl(var(--chart-1))"
+                  fill="hsl(var(--chart-1))"
                   fillOpacity={0.3}
                 />
               </RadarChart>

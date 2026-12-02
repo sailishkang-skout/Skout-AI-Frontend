@@ -57,7 +57,7 @@ export default function CalendarSettingsPage() {
   const connectFailed = searchParams.get("connected") === "google_error";
 
   return (
-    <PageShell width="narrow" data-testid="page-settings-calendar">
+    <PageShell width="wide" data-testid="page-settings-calendar">
       <PageHeader
         title="Google Calendar"
         description="Connect your Google Calendar to schedule meetings with a real Meet link and invite attendees directly from Skout."

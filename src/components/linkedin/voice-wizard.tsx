@@ -270,7 +270,7 @@ export function LinkedinVoiceWizard() {
             <ShieldCheck className="h-3 w-3" /> Manual send only
           </Badge>
         </div>
-        <h1 className="text-3xl font-bold tracking-tight">LinkedIn voice notes</h1>
+        <h1 className="font-serif text-4xl font-normal leading-tight sm:text-5xl">LinkedIn voice notes</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
           Draft a 30-second script with regional context, preview cadence if you want, then hand off to the LinkedIn
           mobile app. Skout never sends the voice note for you.

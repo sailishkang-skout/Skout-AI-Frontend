@@ -46,7 +46,7 @@ export function PipelineCreateDialog({
       open={open}
       onClose={onClose}
       title="New pipeline"
-      description="Starts with the standard stages (New, Qualified, Proposal, Negotiation, Closed Won, Closed Lost) — rename or add stages afterward."
+      description="Starts with the standard stages, Qualified to Payment/Procurement."
     >
       <div className="space-y-4">
         {create.isError && (

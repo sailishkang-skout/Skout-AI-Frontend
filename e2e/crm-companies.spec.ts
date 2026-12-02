@@ -7,7 +7,7 @@ test.describe("CRM Companies", () => {
 
     await gotoAppPage(page, "/crm/companies", "page-crm-companies");
     await expect(page.getByTestId("create-company-button")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Companies" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible();
   });
 
   test("can create a company from the UI", async ({ page, request }) => {

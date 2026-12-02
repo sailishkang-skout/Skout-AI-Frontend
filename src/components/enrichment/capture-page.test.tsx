@@ -126,7 +126,10 @@ describe("CapturePage", () => {
     expect(screen.getByText("LinkedIn warning under review")).toBeTruthy();
     expect(screen.getByText("Failed")).toBeTruthy();
     expect(screen.getByText("The capture was interrupted before it reported a result.")).toBeTruthy();
-    expect(screen.getAllByText(/8 pages · 183 leads received · 180 new · 3 merged · 0 rejected/)).toHaveLength(3);
+    // Each run's counts, one column each: pages, leads, new, merged, rejected.
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(within(row).getAllByRole("cell").slice(2).map((c) => c.textContent)).toEqual(["8", "183", "180", "3", "0"]);
   });
 
   it("shows a disabled workspace and blocks the guided flow", async () => {

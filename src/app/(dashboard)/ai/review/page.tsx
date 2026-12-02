@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, CheckCheck, ExternalLink, Loader2, Pencil, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { GuideLink } from "@/components/guides/guide-link";
@@ -13,6 +13,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination } from "@/components/ui/pagination";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import {
   aiDraftStatusLabel,
@@ -24,6 +25,8 @@ import { cn } from "@/lib/utils";
 import { TOKEN_PATTERN, resolveTokens } from "@/lib/merge-tokens";
 import type { AiDraft, AiDraftStatus } from "@/types/api";
 import { sanitizeHtml } from "@/components/ai/ai-chat-box";
+
+const PAGE_SIZE = 25;
 
 type DraftFilter = AiDraftStatus | "all" | "auto_approved";
 
@@ -91,21 +94,31 @@ export default function AiReviewPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [page, setPage] = useState(0);
+  // A selection must never include drafts the reviewer can no longer see.
+  const goToPage = useCallback((next: number) => {
+    setPage(next);
+    setSelected(new Set());
+  }, []);
+  useEffect(() => goToPage(0), [status, goToPage]);
+
   const drafts = useQuery({
-    queryKey: ["ai-drafts", status],
+    queryKey: ["ai-drafts", status, page],
     queryFn: () => {
-      if (status === "all") return api.list({});
-      // Auto-approved drafts carry status "approved"; the flag distinguishes them.
-      if (status === "auto_approved") return api.list({ status: "approved" });
-      return api.list({ status });
+      // Auto-approved drafts carry status "approved"; the flag distinguishes them, and the API
+      // cannot filter on it, so that view loads its maximum and pages locally.
+      if (status === "auto_approved") return api.list({ status: "approved", limit: 100 });
+      return api.list({ ...(status === "all" ? {} : { status }), limit: PAGE_SIZE, offset: page * PAGE_SIZE });
     },
     enabled: authReady,
   });
 
   const items = useMemo(() => {
     const all = drafts.data?.data ?? [];
-    return status === "auto_approved" ? all.filter((d) => d.autoApproved) : all;
-  }, [drafts.data?.data, status]);
+    return status === "auto_approved" ? all.filter((d) => d.autoApproved).slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) : all;
+  }, [drafts.data?.data, status, page]);
+  const total =
+    status === "auto_approved" ? (drafts.data?.data ?? []).filter((d) => d.autoApproved).length : drafts.data?.total ?? 0;
   const reviewable = useMemo(
     () => items.filter((d) => d.status === "pending_review" || d.status === "edited"),
     [items]
@@ -233,8 +246,8 @@ export default function AiReviewPage() {
 
         <span className="text-sm text-muted-foreground">
           {drafts.data
-            ? `${status === "auto_approved" ? items.length : drafts.data.total} draft${
-                (status === "auto_approved" ? items.length : drafts.data.total) === 1 ? "" : "s"
+            ? `${total} draft${
+                total === 1 ? "" : "s"
               }`
             : "—"}
         </span>
@@ -457,6 +470,7 @@ export default function AiReviewPage() {
           );
         })}
       </div>
+      <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={goToPage} disabled={drafts.isFetching} label="drafts" />
     </PageShell>
   );
 }

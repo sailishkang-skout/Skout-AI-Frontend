@@ -25,17 +25,17 @@ describe("VariantTabs", () => {
     screen.getByRole("tab", { name: "A · 50%" });
     screen.getByRole("tab", { name: "B · 50%" });
     expect(screen.queryByRole("tab", { name: /^C/ })).toBeNull();
-    screen.getByRole("button", { name: "+ C · God Mode" });
-    expect(screen.queryByText(/God Mode adds variant C/)).toBeNull();
+    screen.getByRole("button", { name: "+ C · Custom" });
+    expect(screen.queryByText(/Custom adds variant C/)).toBeNull();
   });
 
-  it("God Mode shows the real split (50/50/25 is 40/40/20) and a badged C tab", () => {
+  it("Custom shows the real split (50/50/25 is 40/40/20) and a badged C tab", () => {
     const { container } = setup({ godMode: true, weights: { A: 50, B: 50, C: 25 } });
     screen.getByRole("tab", { name: "A · 40%" });
     screen.getByRole("tab", { name: "B · 40%" });
     const cTab = screen.getByRole("tab", { name: /^C · 20%/ });
-    expect(cTab.textContent).toContain("God Mode");
-    screen.getByText(/God Mode adds variant C/);
+    expect(cTab.textContent).toContain("Custom");
+    screen.getByText(/Custom adds variant C/);
 
     const bar = container.querySelector('[aria-hidden="true"]') as HTMLElement;
     expect(Array.from(bar.children).map((c) => (c as HTMLElement).style.width)).toEqual(["40%", "40%", "20%"]);
@@ -49,9 +49,9 @@ describe("VariantTabs", () => {
     expect(onActive).toHaveBeenCalledWith("A");
   });
 
-  it("toggles God Mode on and off", () => {
+  it("toggles Custom on and off", () => {
     const off = setup();
-    fireEvent.click(screen.getByRole("button", { name: "+ C · God Mode" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ C · Custom" }));
     expect(off.onToggleGodMode).toHaveBeenCalledWith(true);
     cleanup();
 

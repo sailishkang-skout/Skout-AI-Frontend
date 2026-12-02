@@ -22,6 +22,8 @@ const ACTION_LABELS: Record<string, string> = {
   admin_topup: "Credit top-up",
   razorpay_purchase: "Razorpay purchase",
   provision: "Initial credits",
+  purchase: "Credit purchase",
+  export_csv: "CSV export",
 };
 
 export function formatCreditAction(action: string): string {

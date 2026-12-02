@@ -1,5 +1,6 @@
 "use client";
 
+import { Check, X as XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ExternalLink, Loader2, Sparkles, AlertTriangle } from "lucide-react";
@@ -109,7 +110,7 @@ function DimensionRow({ name, dim }: { name: string; dim: DimensionScore }) {
           }`}
           aria-hidden
         >
-          {dim.matched ? "✓" : "✗"}
+          {dim.matched ? <Check className="h-3 w-3" /> : <XIcon className="h-3 w-3" />}
         </span>
         <span className="min-w-[90px] text-xs font-medium text-foreground">{label}</span>
         <div className="flex flex-1 items-center gap-2">
@@ -376,20 +377,20 @@ function IcpScoreCard({
                         </span>
                         {isLowConfidence && (
                           <span className="text-xs font-medium text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                            ⚠️ Low confidence
+                            Low confidence
                           </span>
                         )}
                         {isExpiringSoon && (
                           <span className="text-xs font-medium text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                            ⏰ Expiring soon
+                            Expiring soon
                           </span>
                         )}
                       </div>
                       <div className="space-y-1 text-xs text-muted-foreground">
-                        <p>📅 Observed: {formatDate(item.observedAt)}</p>
-                        <p>⏱️ Expires: {formatDate(item.freshnessExpiresAt)}</p>
+                        <p>Observed: {formatDate(item.observedAt)}</p>
+                        <p>Expires: {formatDate(item.freshnessExpiresAt)}</p>
                         {item.resolutionRuleOrModelVersion && (
-                          <p>🤖 Model version: {item.resolutionRuleOrModelVersion}</p>
+                          <p>Model version: {item.resolutionRuleOrModelVersion}</p>
                         )}
                       </div>
                     </div>

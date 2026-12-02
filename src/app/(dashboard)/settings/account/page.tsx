@@ -1,15 +1,82 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, Loader2, LogOut, MonitorSmartphone, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Loader2, LogOut, Mail, MonitorSmartphone, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
 import { Input } from "@/components/ui/input";
-import { formatQueryError, useAuthReady } from "@/lib/api-client";
-import { useAccountApi } from "@/lib/account";
+import { Pagination, useClientPage } from "@/components/ui/pagination";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatQueryError, getApiBase, useAuthReady } from "@/lib/api-client";
+import { useAccountApi, type AuthSession } from "@/lib/account";
+import { useProfile } from "@/lib/profile";
+
+const SESSIONS_PER_PAGE = 8;
+
+/** The existing forgot-password flow; it always answers the same, whether or not the email exists. */
+async function sendResetLink(email: string) {
+  const res = await fetch(`${getApiBase()}/api/v1/auth/password/forgot`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) throw new Error("We couldn't send the email. Please try again in a few minutes.");
+}
+
+/** For someone who forgot the current password, or signed up without one. */
+function ResetLink() {
+  const confirm = useConfirm();
+  const { data: profile } = useProfile();
+  const reset = useMutation({ mutationFn: sendResetLink });
+  if (!profile) return null;
+  return (
+    <div className="space-y-2 border-t pt-4">
+      <p className="text-sm text-muted-foreground">
+        {profile.hasPassword ? "Forgot your current password?" : "You sign in without a password. We can email you a link to set one."}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={reset.isPending || reset.isSuccess}
+        onClick={async () => {
+          const ok = await confirm({
+            title: "Email a reset link?",
+            description: `We'll send it to ${profile.email}. Using the link signs you out on your devices.`,
+            confirmLabel: "Send link",
+          });
+          if (ok !== null) reset.mutate(profile.email);
+        }}
+      >
+        {reset.isPending ? <Loader2 className="animate-spin" /> : <Mail />}
+        {profile.hasPassword ? "Email me a reset link" : "Email me a link to set one"}
+      </Button>
+      {reset.isSuccess && (
+        <p role="status" className="text-sm text-success">
+          Check {profile.email} for the link.
+        </p>
+      )}
+      {reset.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {reset.error.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** This device first, then the most recently used. */
+function sortSessions(sessions: AuthSession[]): AuthSession[] {
+  return [...sessions].sort(
+    (a, b) => Number(b.isCurrent) - Number(a.isCurrent) || Date.parse(b.lastUsedAt) - Date.parse(a.lastUsedAt)
+  );
+}
 
 const SESSIONS_QUERY_KEY = ["auth", "sessions"] as const;
 
@@ -53,15 +120,18 @@ export default function AccountSecurityPage() {
     },
   });
 
-  const rows = sessions.data?.data.sessions ?? [];
+  const confirm = useConfirm();
+  const rows = useMemo(() => sortSessions(sessions.data?.data.sessions ?? []), [sessions.data]);
+  const paged = useClientPage(rows, SESSIONS_PER_PAGE);
 
   return (
-    <PageShell width="narrow">
+    <PageShell width="wide">
       <PageHeader
-        title="Account & security"
+        title="Password & sessions"
         description="Manage your password and see where you're signed in."
       />
 
+      <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -123,7 +193,7 @@ export default function AccountSecurityPage() {
               </p>
             )}
             {changePasswordMut.isSuccess && (
-              <p role="status" className="rounded-md border border-green-500/30 bg-green-500/10 px-3 py-2 text-sm text-green-700 dark:text-green-400">
+              <p role="status" className="rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
                 Password updated. Other devices have been signed out.
               </p>
             )}
@@ -143,6 +213,9 @@ export default function AccountSecurityPage() {
               )}
             </Button>
           </form>
+          <div className="mt-5">
+            <ResetLink />
+          </div>
         </CardContent>
       </Card>
 
@@ -152,29 +225,38 @@ export default function AccountSecurityPage() {
             <MonitorSmartphone className="h-4 w-4" />
             Active sessions
           </CardTitle>
-          <CardDescription>Everywhere you&apos;re currently signed in.</CardDescription>
+          <CardDescription>
+            Everywhere you&apos;re currently signed in{rows.length > 1 ? `: ${rows.length.toLocaleString()} sessions` : ""}.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {sessions.isPending && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading sessions…
+            <div className="space-y-3" data-testid="sessions-loading">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
             </div>
           )}
           {sessions.isError && (
-            <p role="alert" className="text-sm text-destructive">
+            <Alert variant="error" onRetry={() => sessions.refetch()}>
               {formatQueryError(sessions.error, "Could not load your sessions.")}
-            </p>
+            </Alert>
           )}
           {sessions.isSuccess && rows.length === 0 && (
             <p className="text-sm text-muted-foreground">No active sessions found.</p>
           )}
+          {revokeMut.isError && (
+            <Alert variant="error" className="mb-3">
+              {formatQueryError(revokeMut.error, "Could not sign that device out.")}
+            </Alert>
+          )}
           <ul className="divide-y">
-            {rows.map((session) => (
+            {paged.pageRows.map((session) => (
               <li key={session.id} className="flex items-center justify-between gap-4 py-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">
+                  <p className="flex items-center gap-2 text-sm font-medium">
                     {session.isCurrent ? "This device" : "Another device"}
+                    {session.isCurrent && <Badge tone="success">Current</Badge>}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Signed in {formatTimestamp(session.createdAt)} · last active{" "}
@@ -186,7 +268,15 @@ export default function AccountSecurityPage() {
                     variant="outline"
                     size="sm"
                     disabled={revokeMut.isPending && revokeMut.variables === session.id}
-                    onClick={() => revokeMut.mutate(session.id)}
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: "Sign this device out?",
+                        description: `It was last active ${formatTimestamp(session.lastUsedAt)}. It will have to sign in again.`,
+                        confirmLabel: "Sign out",
+                        destructive: true,
+                      });
+                      if (ok !== null) revokeMut.mutate(session.id);
+                    }}
                   >
                     <LogOut className="mr-1.5 h-3.5 w-3.5" />
                     Sign out
@@ -195,8 +285,10 @@ export default function AccountSecurityPage() {
               </li>
             ))}
           </ul>
+          <Pagination page={paged.page} pageSize={paged.pageSize} total={paged.total} onPageChange={paged.setPage} label="sessions" />
         </CardContent>
       </Card>
+      </div>
     </PageShell>
   );
 }

@@ -163,6 +163,13 @@ export interface ResearchOverview {
   captures: { runsLast7Days: number; leadsLast7Days: number };
 }
 
+export interface ResearchInsights {
+  topCompanies: { name: string; people: number; verified: number }[];
+  /** Weeks start on Monday (UTC), oldest first. */
+  capturesByWeek: { week: string; captured: number; rejected: number }[];
+  jobMoves: { from: string; to: string; people: number }[];
+}
+
 export type PeopleFilters = Partial<{
   q: string;
   state: "verified" | "candidate";
@@ -195,6 +202,7 @@ export function useResearchApi() {
   return useMemo(
     () => ({
       overview: () => apiFetch<ResearchOverview>(`${BASE}/overview`),
+      insights: () => apiFetch<ResearchInsights>(`${BASE}/overview/insights`),
       people: (filters: PeopleFilters) => apiFetch<Paged & { people: PersonSummary[] }>(`${BASE}/people${query(filters)}`),
       person: (id: string) => apiFetch<{ person: PersonDetail }>(`${BASE}/people/${encodeURIComponent(id)}`),
       companies: (filters: { q?: string; page?: number }) =>

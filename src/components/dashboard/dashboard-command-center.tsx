@@ -143,7 +143,7 @@ export function DashboardCommandCenter({ summary }: { summary?: DashboardSummary
                 <Zap className="h-4 w-4 text-primary" />
                 Enrichment
               </div>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{runningJobs.length}</p>
+              <p className="mt-1 text-[2.125rem] tabular-nums font-serif font-normal leading-tight">{runningJobs.length}</p>
               <p className="text-xs text-muted-foreground">jobs running or queued</p>
             </div>
             <div className="rounded-lg border bg-muted/20 p-3">
@@ -151,7 +151,7 @@ export function DashboardCommandCenter({ summary }: { summary?: DashboardSummary
                 <CheckSquare className="h-4 w-4 text-primary" />
                 Decisions
               </div>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{openDecisions.length}</p>
+              <p className="mt-1 text-[2.125rem] tabular-nums font-serif font-normal leading-tight">{openDecisions.length}</p>
               <p className="text-xs text-muted-foreground">awaiting review</p>
             </div>
             <div className="rounded-lg border bg-muted/20 p-3">
@@ -159,7 +159,7 @@ export function DashboardCommandCenter({ summary }: { summary?: DashboardSummary
                 <Flame className="h-4 w-4 text-orange-500" />
                 Signals
               </div>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{hotAccounts.length}</p>
+              <p className="mt-1 text-[2.125rem] tabular-nums font-serif font-normal leading-tight">{hotAccounts.length}</p>
               <p className="text-xs text-muted-foreground">hot accounts</p>
             </div>
           </div>

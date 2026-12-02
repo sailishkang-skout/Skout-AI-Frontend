@@ -30,6 +30,8 @@ vi.mock("@/lib/regional-brief", () => ({
   }),
 }));
 
+const openView = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
 function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -111,6 +113,7 @@ describe("RegionalBriefPage", () => {
     mockListSlots.mockRejectedValue(new ApiError("Slots service failed", 500));
 
     renderPage();
+    openView("Manage versions");
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toBeTruthy();
@@ -158,14 +161,18 @@ describe("RegionalBriefPage", () => {
 
     renderPage();
 
-    // Verify slot heading
-    const headings = await screen.findAllByRole("heading", { name: /market economics/i });
-    expect(headings.length).toBeGreaterThan(0);
-
     // Verify TAM metrics rendered
     expect(await screen.findByText(/\$405/i)).toBeTruthy();
     expect(await screen.findByText(/16.*201/i)).toBeTruthy();
     expect(await screen.findByText(/62.*006/i)).toBeTruthy();
+    expect(mockListSlots).not.toHaveBeenCalled();
+
+    openView("Guidelines");
+    expect(await screen.findByText("US software market is largest globally")).toBeTruthy();
+
+    openView("Manage versions");
+    expect(await screen.findByRole("heading", { name: /market economics/i })).toBeTruthy();
+    expect(await screen.findByText(/US market is largest/)).toBeTruthy();
   });
 
   it("displays not-loaded state when TAM data is not yet loaded", async () => {
@@ -197,7 +204,6 @@ describe("RegionalBriefPage", () => {
   });
 
   it("requests slots from the API one page of 10 at a time", async () => {
-    window.scrollTo = vi.fn();
     const slots = Array.from({ length: 25 }, (_, i) => ({
       id: `slot-${i}`,
       layerType: "country",
@@ -216,20 +222,20 @@ describe("RegionalBriefPage", () => {
     mockListVersions.mockResolvedValue({ data: [], total: 0 });
 
     renderPage();
+    openView("Manage versions");
 
-    expect((await screen.findAllByText(/Showing 1–10 of 25/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/1–10 of 25 slots/)).length).toBeGreaterThan(0);
     expect(mockListSlots).toHaveBeenCalledWith({ limit: 10, offset: 0 });
     await waitFor(() => expect(mockListVersions).toHaveBeenCalledTimes(10));
 
     fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]!);
-    expect((await screen.findAllByText(/Showing 11–20 of 25/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/11–20 of 25 slots/)).length).toBeGreaterThan(0);
     expect(mockListSlots).toHaveBeenCalledWith({ limit: 10, offset: 10 });
     await waitFor(() => expect(mockListVersions).toHaveBeenCalledWith("slot-10"));
     expect(mockListVersions).not.toHaveBeenCalledWith("slot-20");
   });
 
   it("pages locally when an older API ignores limit and returns every slot", async () => {
-    window.scrollTo = vi.fn();
     const slots = Array.from({ length: 25 }, (_, i) => ({
       id: `slot-${i}`,
       layerType: "country",
@@ -245,8 +251,9 @@ describe("RegionalBriefPage", () => {
     mockListVersions.mockResolvedValue({ data: [], total: 0 });
 
     renderPage();
+    openView("Manage versions");
 
-    expect((await screen.findAllByText(/Showing 1–10 of 25/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/1–10 of 25 slots/)).length).toBeGreaterThan(0);
     // Country slots show the country name, not the raw id
     expect((await screen.findAllByText("United Kingdom")).length).toBeGreaterThan(0);
     await waitFor(() => expect(mockListVersions).toHaveBeenCalledTimes(10));
@@ -254,12 +261,12 @@ describe("RegionalBriefPage", () => {
     expect(mockListVersions).not.toHaveBeenCalledWith("slot-10");
 
     fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]!);
-    expect((await screen.findAllByText(/Showing 11–20 of 25/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/11–20 of 25 slots/)).length).toBeGreaterThan(0);
     await waitFor(() => expect(mockListVersions).toHaveBeenCalledWith("slot-10"));
     expect(mockListVersions).not.toHaveBeenCalledWith("slot-20");
 
     fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]!);
-    expect((await screen.findAllByText(/Showing 21–25 of 25/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/21–25 of 25 slots/)).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: "Next" })[0]!.hasAttribute("disabled")).toBe(true);
   });
 
@@ -305,6 +312,7 @@ describe("RegionalBriefPage", () => {
     mockApproveVersion.mockResolvedValue({ id: "v-1", status: "approved" });
 
     renderPage();
+    openView("Manage versions");
 
     const approveBtn = await screen.findByRole("button", { name: /^Approve$/i });
     fireEvent.click(approveBtn);

@@ -64,28 +64,6 @@ export function useSignalsApi() {
   };
 }
 
-const SIGNAL_ICON: Record<string, string> = {
-  recent_funding: "💰",
-  recent_hiring: "📈",
-  headcount_growth: "📈",
-  leadership_change: "👤",
-  tech_adopted: "🔧",
-  tech_dropped: "🔧",
-  tech_adoption: "🔧",
-  product_launch: "🚀",
-  market_expansion: "🌐",
-  new_office: "🏢",
-  acquisition: "🤝",
-  website_change: "🌐",
-  engagement_decay: "⚠️",
-  negative_sentiment: "⚠️",
-  budget_freeze: "🧊",
-};
-
-export function signalIcon(signalType: string): string {
-  return SIGNAL_ICON[signalType] ?? "🎯";
-}
-
 export function signalLabel(signalType: string): string {
   return signalType
     .split("_")

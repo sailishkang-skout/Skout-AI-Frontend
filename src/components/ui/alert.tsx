@@ -86,7 +86,7 @@ export function Alert({
     <div
       role="alert"
       className={cn(
-        "flex items-start gap-3 rounded-xl border px-4 py-3.5 shadow-sm",
+        "flex items-start gap-3 rounded-xl border px-4 py-3.5",
         container,
         className
       )}

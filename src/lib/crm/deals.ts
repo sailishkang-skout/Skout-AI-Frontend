@@ -1,5 +1,5 @@
 import { useCrmServiceFetch } from "../crm-api-client";
-import type { CrmListEnvelope, Deal, DealInput, DealPatch, DealsSummary, DealStatus } from "@/types/crm";
+import type { CrmListEnvelope, Deal, DealInput, DealPatch, DealsSummary, DealStatus, WinLoss } from "@/types/crm";
 
 export function useDealsApi() {
   const fetchApi = useCrmServiceFetch();
@@ -26,6 +26,9 @@ export function useDealsApi() {
     get: (id: string) => fetchApi<Deal>(`/api/v1/deals/${id}`),
 
     getSummary: () => fetchApi<DealsSummary>("/api/v1/deals/summary"),
+
+    /** Closed Won and Closed Lost deals of the last few calendar months. */
+    getWinLoss: (months: number) => fetchApi<WinLoss>(`/api/v1/deals/win-loss?months=${months}`),
 
     /** GTM revamp — GTM Funnel chart's "opportunities" stage: deals created in the last 30 days. */
     getCreatedCount: () => fetchApi<{ workspaceId: string; count: number }>("/api/v1/deals/created-count"),

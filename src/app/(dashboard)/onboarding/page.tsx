@@ -820,7 +820,7 @@ export default function OnboardingPage() {
             aria-valuemax={100}
           >
             <div
-              className="h-full rounded-full bg-gradient-to-r from-primary to-primary/70 transition-all duration-500"
+              className="h-full rounded-full bg-primary transition-all duration-500"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -831,11 +831,11 @@ export default function OnboardingPage() {
         {/* ------------------------------------------------ Welcome */}
         {phase === "welcome" && (
           <div className="flex flex-col items-center gap-6 py-10 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-primary to-primary/60 text-primary-foreground shadow-lg">
+            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
               <Sparkles className="h-10 w-10" />
             </div>
             <div className="space-y-3">
-              <h1 className="text-3xl font-bold sm:text-4xl">Welcome to Skout AI 👋</h1>
+              <h1 className="font-serif text-4xl font-normal leading-tight sm:text-5xl">Welcome to Skout AI</h1>
               <p className="mx-auto max-w-md text-base text-muted-foreground">
                 Let&apos;s personalize your workspace in under 2 minutes. We&apos;ll recommend the
                 best companies and contacts for your business.
@@ -1210,7 +1210,7 @@ export default function OnboardingPage() {
               ))}
             </div>
             <p className="text-center text-xs text-muted-foreground">
-              HubSpot connects natively under Settings → CRM after onboarding.
+              HubSpot connects natively under Settings → Integrations after onboarding.
             </p>
           </div>
         )}
@@ -1343,7 +1343,7 @@ export default function OnboardingPage() {
                   <Sparkles className="h-10 w-10" />
                 </div>
                 <div className="space-y-2">
-                  <h1 className="text-2xl font-bold">🎯 Initial ICP Re-score Job Running...</h1>
+                  <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">Scoring your prospects…</h1>
                   <p className="text-sm text-muted-foreground">
                     Based on your target profile, Skout is re-scoring all prospects in the background.
                   </p>
@@ -1390,11 +1390,11 @@ export default function OnboardingPage() {
               </div>
             ) : (
               <>
-                <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-500 to-emerald-400 text-white shadow-lg">
+                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-success text-success-foreground">
                   <PartyPopper className="h-10 w-10" />
                 </div>
                 <div className="space-y-3">
-                  <h1 className="text-3xl font-bold">🎉 You&apos;re ready.</h1>
+                  <h1 className="font-serif text-4xl font-normal leading-tight sm:text-5xl">You&apos;re ready.</h1>
                   <p className="mx-auto max-w-md text-base text-muted-foreground">
                     Based on your answers we&apos;ve prepared your workspace — your ICP is configured
                     and search defaults are set.

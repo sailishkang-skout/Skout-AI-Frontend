@@ -44,7 +44,7 @@ describe("draftFromStep", () => {
     expect(legacy.variants.A).toEqual({ subject: "Old subject", body: "<p>Old</p>", weight: 50 });
   });
 
-  it("turns God Mode on when variant C is enabled", () => {
+  it("turns Custom on when variant C is enabled", () => {
     const draft = draftFromStep(mkStep({ variants: [mkVariant("C", { enabled: true, weight: 25 })] }));
     expect(draft.godMode).toBe(true);
     expect(draft.variants.C.weight).toBe(25);
@@ -97,7 +97,7 @@ describe("patchFromDraft", () => {
     ]);
   });
 
-  it("God Mode persists real percentages and enables C", () => {
+  it("Custom persists real percentages and enables C", () => {
     const step = mkStep({
       variants: [mkVariant("A"), mkVariant("B"), mkVariant("C", { enabled: true, weight: 25 })],
     });

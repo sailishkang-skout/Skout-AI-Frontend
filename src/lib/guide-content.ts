@@ -143,7 +143,7 @@ export const GUIDE_CONTENT: Record<GuideSlug, { sections: GuideSectionContent[] 
         steps: [
           "Paste your Unipile DSN / API key on the same Integrations page.",
           "Open Deliverability → LinkedIn / WhatsApp and complete hosted auth for each account.",
-          "Use Inbox to message, and add LinkedIn steps in God Mode sequences.",
+          "Use Inbox to message, and add LinkedIn steps in Custom sequences.",
         ],
       },
       {
@@ -160,11 +160,11 @@ export const GUIDE_CONTENT: Record<GuideSlug, { sections: GuideSectionContent[] 
       {
         title: "Three ways to start",
         body: [
-          "Manually from scratch — God Mode (C) visual builder: email, LinkedIn, call, WhatsApp, wait, condition, goal.",
+          "Manually from scratch — Custom (C) visual builder: email, LinkedIn, call, WhatsApp, wait, condition, goal.",
           "Use existing templates — Mode A (email-first SaaS VP) or Mode B (LinkedIn-first connect). Same engine underneath.",
           "Do it with Dexter AI — describe the goal; Dexter drafts a Mode C cadence you can edit.",
         ],
-        note: "A and B are opinionated defaults. C is God Mode. Platform safety (suppression, eligibility, business hours) cannot be bypassed.",
+        note: "A and B are opinionated defaults. C is Custom. Platform safety (suppression, eligibility, business hours) cannot be bypassed.",
       },
       {
         title: "Visual builder & Yes/No branches",
@@ -178,7 +178,7 @@ export const GUIDE_CONTENT: Record<GuideSlug, { sections: GuideSectionContent[] 
       {
         title: "A/B/C step copy",
         body: [
-          "Sendable steps can hold variants A+B by default. Variant C is extra testing in God Mode.",
+          "Sendable steps can hold variants A+B by default. Variant C is extra testing in Custom.",
           "Weights control traffic. Assignment is sticky per prospect.",
         ],
       },
@@ -388,7 +388,7 @@ export const GUIDE_CONTENT: Record<GuideSlug, { sections: GuideSectionContent[] 
       {
         title: "Connect HubSpot",
         steps: [
-          "Open Settings → CRM (/settings/crm).",
+          "Open Settings → Connections → Integrations and choose HubSpot.",
           "Click Connect HubSpot and approve OAuth.",
           "Import: All contacts or a HubSpot list → pick/create a Skout list (free, up to 500 per run).",
           "Export: from a Skout list, push enriched contacts (1 credit per contact).",

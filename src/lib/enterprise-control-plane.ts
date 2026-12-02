@@ -49,10 +49,3 @@ export function useEnterpriseControlPlaneApi() {
       fetchApi<{ data: Record<string, number> }>("/api/v1/admin/journey-metrics"),
   };
 }
-
-export function useModelPerformanceApi() {
-  const fetchApi = useApiFetch();
-  return {
-    getReport: () => fetchApi<Record<string, unknown>>("/api/v1/model-performance"),
-  };
-}

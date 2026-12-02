@@ -28,6 +28,8 @@ export function useMeetingsApi() {
       /** Calendar view — inclusive range on scheduledAt (ISO datetime). */
       from?: string;
       to?: string;
+      /** Direction on scheduledAt (default ascending). */
+      sort?: "asc" | "desc";
     }) => {
       const query = new URLSearchParams();
       if (params?.limit !== undefined) query.set("limit", String(params.limit));
@@ -37,6 +39,7 @@ export function useMeetingsApi() {
       if (params?.companyId) query.set("companyId", params.companyId);
       if (params?.from) query.set("from", params.from);
       if (params?.to) query.set("to", params.to);
+      if (params?.sort) query.set("sort", params.sort);
       const qs = query.toString();
       return fetchApi<CrmListEnvelope<Meeting>>(`/api/v1/meetings${qs ? `?${qs}` : ""}`);
     },

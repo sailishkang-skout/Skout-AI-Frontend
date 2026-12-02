@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckSquare, Loader2, Plus, SkipForward, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination } from "@/components/ui/pagination";
 import { TaskFormSheet } from "@/components/crm/task-form-sheet";
 import { CallButton } from "@/components/crm/call-button";
 import { useTasksApi } from "@/lib/crm/tasks";
@@ -51,6 +52,8 @@ function dueFilterRange(filter: DueFilter): { dueBefore?: string; dueAfter?: str
   return {};
 }
 
+const PAGE_SIZE = 25;
+
 export default function TasksPage() {
   const queryClient = useQueryClient();
   const tasksApi = useTasksApi();
@@ -65,17 +68,22 @@ export default function TasksPage() {
 
   const dueRange = useMemo(() => dueFilterRange(dueFilter), [dueFilter]);
 
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [statusFilter, assigneeFilter, dueFilter, entityFilter]);
+
   const tasks = useQuery({
-    queryKey: ["crm", "tasks", { status: statusFilter, assigneeFilter, dueFilter, entityFilter, userId }],
+    queryKey: ["crm", "tasks", { status: statusFilter, assigneeFilter, dueFilter, entityFilter, userId, page }],
     queryFn: () =>
       tasksApi.list({
-        limit: 100,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
         status: statusFilter === "all" ? undefined : statusFilter,
         assignedTo: assigneeFilter === "me" ? userId : undefined,
         relatedEntityType: entityFilter === "all" ? undefined : entityFilter,
         ...dueRange,
       }),
     enabled: authReady && (assigneeFilter !== "me" || Boolean(userId)),
+    placeholderData: keepPreviousData,
   });
 
   const complete = useMutation({
@@ -282,6 +290,8 @@ export default function TasksPage() {
           })}
         </div>
       )}
+
+      <Pagination page={page} pageSize={PAGE_SIZE} total={tasks.data?.total ?? 0} onPageChange={setPage} disabled={tasks.isFetching} label="tasks" />
 
       <TaskFormSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
     </PageShell>

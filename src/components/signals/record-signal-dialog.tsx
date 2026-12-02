@@ -11,17 +11,17 @@ import { formatQueryError } from "@/lib/api-client";
 import { ACCOUNT_SIGNALS_QUERY_KEY, useSignalsApi } from "@/lib/signals";
 
 const SIGNAL_TYPE_OPTIONS = [
-  { value: "recent_funding", label: "💰 Recent Funding" },
-  { value: "recent_hiring", label: "📈 Recent Hiring / Expansion" },
-  { value: "leadership_change", label: "👤 Leadership Change" },
-  { value: "tech_adopted", label: "🔧 Tech Adopted" },
-  { value: "product_launch", label: "🚀 Product Launch" },
-  { value: "market_expansion", label: "🌐 Market Expansion" },
-  { value: "new_office", label: "🏢 New Office" },
-  { value: "acquisition", label: "🤝 Acquisition" },
-  { value: "budget_freeze", label: "🧊 Budget Freeze (Risk)" },
-  { value: "engagement_decay", label: "⚠️ Engagement Decay (Risk)" },
-  { value: "negative_sentiment", label: "⚠️ Negative Sentiment (Risk)" },
+  { value: "recent_funding", label: "Recent Funding" },
+  { value: "recent_hiring", label: "Recent Hiring / Expansion" },
+  { value: "leadership_change", label: "Leadership Change" },
+  { value: "tech_adopted", label: "Tech Adopted" },
+  { value: "product_launch", label: "Product Launch" },
+  { value: "market_expansion", label: "Market Expansion" },
+  { value: "new_office", label: "New Office" },
+  { value: "acquisition", label: "Acquisition" },
+  { value: "budget_freeze", label: "Budget Freeze (Risk)" },
+  { value: "engagement_decay", label: "Engagement Decay (Risk)" },
+  { value: "negative_sentiment", label: "Negative Sentiment (Risk)" },
 ];
 
 export function RecordSignalDialog({

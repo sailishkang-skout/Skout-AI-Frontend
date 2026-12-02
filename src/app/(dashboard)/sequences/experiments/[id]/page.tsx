@@ -131,7 +131,7 @@ export default function SequenceExperimentPage() {
               <div>
                 <div className="mb-1 flex flex-wrap items-center gap-2">
                   <FlaskConical className="h-5 w-5 text-primary" />
-                  <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{exp.name}</h1>
+                  <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">{exp.name}</h1>
                   <Badge tone={statusTone(exp.status)} className="capitalize">{exp.status}</Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">

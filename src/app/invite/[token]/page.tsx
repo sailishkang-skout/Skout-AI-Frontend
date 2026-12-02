@@ -146,7 +146,7 @@ export default function AcceptInvitePage() {
         {invite.isError && (
           <div className="flex flex-col items-center gap-3 text-center">
             <XCircle className="h-10 w-10 text-destructive" />
-            <h1 className="text-lg font-semibold">Invitation not found</h1>
+            <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">Invitation not found</h1>
             <p className="text-sm text-muted-foreground">This invite link is invalid or has been revoked.</p>
             <Button variant="outline" onClick={() => router.push("/dashboard")}>Go to dashboard</Button>
           </div>
@@ -156,7 +156,7 @@ export default function AcceptInvitePage() {
         {inviteData?.accepted && (
           <div className="flex flex-col items-center gap-3 text-center">
             <CheckCircle className="h-10 w-10 text-green-500" />
-            <h1 className="text-lg font-semibold">Already accepted</h1>
+            <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">Already accepted</h1>
             <p className="text-sm text-muted-foreground">This invitation has already been accepted.</p>
             <Button onClick={() => router.push("/dashboard")}>Go to dashboard</Button>
           </div>
@@ -166,7 +166,7 @@ export default function AcceptInvitePage() {
         {inviteData && !inviteData.accepted && inviteData.expired && (
           <div className="flex flex-col items-center gap-3 text-center">
             <XCircle className="h-10 w-10 text-destructive" />
-            <h1 className="text-lg font-semibold">Invitation expired</h1>
+            <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">Invitation expired</h1>
             <p className="text-sm text-muted-foreground">Ask your workspace admin to send a new invite.</p>
           </div>
         )}
@@ -179,7 +179,7 @@ export default function AcceptInvitePage() {
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-xl font-bold text-primary">
                 {inviteData.workspaceName[0]?.toUpperCase()}
               </div>
-              <h1 className="text-xl font-semibold">You&apos;re invited!</h1>
+              <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">You&apos;re invited!</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 Join <strong>{inviteData.workspaceName}</strong> as {inviteData.role === "owner" || inviteData.role === "admin" ? "an" : "a"}{" "}
                 <strong className="capitalize">{inviteData.role === "member" || !inviteData.role ? "team member" : inviteData.role}</strong>.

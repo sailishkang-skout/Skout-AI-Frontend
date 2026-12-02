@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { ChartLoading } from "@/components/ui/chart-loading";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Coins, List, Search, Users, Zap, Briefcase, Mail } from "lucide-react";
@@ -15,11 +17,16 @@ import { DASHBOARD_FUNNEL_KEY, DASHBOARD_SUMMARY_KEY, useDashboardApi } from "@/
 import { useDealsApi } from "@/lib/crm/deals";
 import { useMeetingsApi } from "@/lib/crm/meetings";
 import { Skeleton } from "@/components/ui/skeleton";
-import { GtmFunnel } from "@/components/dashboard/gtm-funnel";
 import { AiInsightsFeed } from "@/components/dashboard/ai-insights-feed";
 import { DashboardActivityFeed } from "@/components/dashboard/dashboard-activity-feed";
 import { FeatureLock } from "@/components/access/feature-lock";
 import { useFeatureOn } from "@/lib/access";
+
+// Recharts is heavy; load it after the page itself is usable.
+const GtmFunnel = dynamic(() => import("@/components/dashboard/gtm-funnel").then((m) => m.GtmFunnel), {
+  ssr: false,
+  loading: () => <ChartLoading className="h-[348px]" />,
+});
 
 export default function DashboardPage() {
   const authReady = useAuthReady();
@@ -194,13 +201,13 @@ function StatCard({
   return (
     <Link href={href}>
       <Card className="transition-colors hover:bg-muted/40">
-        <CardContent className="flex items-center gap-3 pt-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Icon className="h-5 w-5" />
-          </div>
+        <CardContent className="p-4">
           <div>
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="text-xl font-semibold tabular-nums">{value}</p>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </p>
+            <p className="text-3xl tabular-nums font-serif font-normal leading-tight">{value}</p>
           </div>
         </CardContent>
       </Card>

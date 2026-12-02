@@ -60,7 +60,7 @@ export default function WarmupConversationsPage() {
     <PageShell>
       <PageHeader
         title="Conversations and signals"
-        description="Warm-up threads require a mailbox filter (upstream API). Empty lists are normal until warm-up mail is exchanged."
+        description="Pick a mailbox to see its warm-up emails. The list stays empty until the first ones are exchanged."
       />
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -79,7 +79,7 @@ export default function WarmupConversationsPage() {
       </div>
 
       {!mailboxId && (
-        <Alert className="mb-4">Choose a mailbox to load conversations. Listing all mailboxes is not supported by the API.</Alert>
+        <Alert className="mb-4">Choose a mailbox to see its conversations.</Alert>
       )}
 
       {conversations.isError && (

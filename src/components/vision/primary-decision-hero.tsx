@@ -38,7 +38,7 @@ export function PrimaryDecisionHero({
   }
 
   return (
-    <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
+    <Card className="border-primary/20 bg-ai/50">
       <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">

@@ -103,7 +103,7 @@ export default function DealDetailPage() {
         <CardContent className="space-y-3 p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl font-semibold">{data.name}</h1>
+              <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">{data.name}</h1>
               <p className="text-lg font-semibold tabular-nums text-primary">{formatMoney(data.amount, data.currency)}</p>
             </div>
             <div className="flex shrink-0 gap-2">

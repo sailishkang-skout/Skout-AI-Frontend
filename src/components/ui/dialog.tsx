@@ -47,7 +47,7 @@ export function Dialog({
     <>
       <button
         type="button"
-        className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-[1px]"
+        className="fixed inset-0 z-[200] bg-black/45"
         aria-label="Close dialog"
         onClick={onClose}
       />
@@ -56,13 +56,13 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby="dialog-title"
         className={cn(
-          "fixed left-1/2 top-1/2 z-[201] w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-background shadow-xl",
+          "fixed left-1/2 top-1/2 z-[201] w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover shadow-[0_22px_44px_-18px_rgba(28,20,12,0.42)]",
           className
         )}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b px-4 py-4">
           <div className="min-w-0">
-            <h2 id="dialog-title" className="text-base font-semibold leading-tight">
+            <h2 id="dialog-title" className="font-serif text-2xl font-normal leading-tight">
               {title}
             </h2>
             {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}

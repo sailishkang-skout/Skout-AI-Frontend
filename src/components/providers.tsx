@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmProvider } from "@/components/ui/confirm";
 import {
   MutationCache,
   QueryCache,
@@ -62,7 +63,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <AuthProvider>
           {resolvedAuthMode === "custom" ? <ExtensionAuthSync /> : <StubExtensionAuthSync />}
           <CreditsModalProvider>
-            <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+            <QueryClientProvider client={queryClient}>
+              <ConfirmProvider>{children}</ConfirmProvider>
+            </QueryClientProvider>
           </CreditsModalProvider>
         </AuthProvider>
       </PostHogProvider>

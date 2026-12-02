@@ -172,7 +172,7 @@ function ImageNodeView({ node, updateAttributes, selected, getPos, editor }: Nod
               width: "100%",
               height: "auto",
               borderRadius: 3,
-              outline: !selected && hovered ? "2px dashed #93c5fd" : "none",
+              outline: !selected && hovered ? "2px dashed hsl(var(--primary) / 0.5)" : "none",
               outlineOffset: 2,
             }}
           />
@@ -182,7 +182,7 @@ function ImageNodeView({ node, updateAttributes, selected, getPos, editor }: Nod
             <div
               style={{
                 position: "absolute", inset: 0,
-                border: "2px solid #3b82f6",
+                border: "2px solid hsl(var(--primary))",
                 borderRadius: 3,
                 pointerEvents: "none",
                 zIndex: 10,
@@ -208,7 +208,7 @@ function ImageNodeView({ node, updateAttributes, selected, getPos, editor }: Nod
                 alignItems: "center",
                 gap: 2,
                 background: "rgba(255,255,255,0.95)",
-                border: "1px solid #e2e8f0",
+                border: "1px solid hsl(var(--border))",
                 borderRadius: 8,
                 padding: "4px 8px",
                 boxShadow: "0 2px 12px rgba(0,0,0,.18)",
@@ -235,8 +235,8 @@ function ImageNodeView({ node, updateAttributes, selected, getPos, editor }: Nod
                     border: "none",
                     borderRadius: 5,
                     cursor: "pointer",
-                    background: align === a ? "#3b82f6" : "transparent",
-                    color:      align === a ? "#fff"    : "#64748b",
+                    background: align === a ? "hsl(var(--primary))" : "transparent",
+                    color:      align === a ? "#fff"    : "hsl(var(--muted-foreground))",
                     display: "flex",
                     alignItems: "center",
                     lineHeight: 0,
@@ -249,7 +249,7 @@ function ImageNodeView({ node, updateAttributes, selected, getPos, editor }: Nod
               ))}
 
               {width && align !== "full" && (
-                <span style={{ marginLeft: 4, fontSize: 11, color: "#94a3b8", fontFamily: "monospace" }}>
+                <span style={{ marginLeft: 4, fontSize: 11, color: "hsl(var(--muted-foreground))", fontFamily: "monospace" }}>
                   {width}px
                 </span>
               )}
@@ -266,7 +266,7 @@ function ImageNodeView({ node, updateAttributes, selected, getPos, editor }: Nod
                 ...(h.pos as React.CSSProperties),
                 width: 14,
                 height: 14,
-                background: "#3b82f6",
+                background: "hsl(var(--primary))",
                 border: "2.5px solid #fff",
                 borderRadius: "50%",
                 cursor: h.cursor,

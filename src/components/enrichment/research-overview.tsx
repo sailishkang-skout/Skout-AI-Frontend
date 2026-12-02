@@ -8,8 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useResearchApi } from "@/lib/enrichment-research";
 import { useWorkspaceRole } from "@/lib/workspace-role";
-import { JobChangeRow } from "./job-changes";
+import { JobChangeList } from "./job-changes";
 import { useEnrichmentRelease } from "./release-gate";
+import { ResearchInsights } from "./research-insights";
 
 function Stat({ label, value, href, note }: { label: string; value: number; href: string; note?: string }) {
   return (
@@ -100,6 +101,7 @@ export function ResearchOverview() {
           <Stat label="Companies" value={companies.total} href="/enrichment/companies" />
           <Stat label="Job changes to review" value={jobChanges.pendingReview} href="/enrichment/job-changes" note={`${captures.leadsLast7Days.toLocaleString()} leads captured in the last 7 days`} />
         </div>
+        {people.total > 0 && <ResearchInsights people={people} enabled={enabled} />}
         {changes.isError && (
           <Alert variant="warning" onRetry={() => changes.refetch()}>
             {formatQueryError(changes.error, "Could not load the latest job changes.")}
@@ -113,9 +115,7 @@ export function ResearchOverview() {
                 Review all
               </Link>
             </div>
-            {uniqueChanges.map((change) => (
-              <JobChangeRow key={change.id} change={change} />
-            ))}
+            <JobChangeList changes={uniqueChanges} />
           </div>
         )}
       </CardContent>

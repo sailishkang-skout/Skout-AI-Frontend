@@ -1,339 +1,30 @@
 "use client";
 
-import { ACCESS_QUERY_KEY, type AccessState } from "@/lib/access";
-import { featureForAppPath, isFeatureOn, type FeatureMap } from "@/lib/feature-nav";
-import { useAuthAdapter, AUTH_ENABLED, useAuthUserMenu } from "@/lib/auth";
+import { AUTH_ENABLED, useAuthUserMenu } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  Activity,
-  Link2,
-  Plug,
-  AlertTriangle,
-  BadgeCheck,
-  BarChart3,
-  Bell,
-  BellRing,
-  BookOpen,
-  Briefcase,
-  Building2,
-  Calendar,
-  CalendarClock,
-  CheckSquare,
-  ChevronRight,
-  Crosshair,
-  Flame,
-  GitMerge,
-  Globe,
-  Globe2,
-  Hash,
-  HeartPulse,
-  Inbox,
-  Kanban,
-  Layers,
-  LayoutDashboard,
-  List,
-  Mail,
-  MailCheck,
-  MessageSquare,
-  Mic,
-  Network,
-  OctagonX,
-  Phone,
-  Radar,
-  Search,
-  ShieldCheck,
-  Settings,
-  Sparkles,
-  Target,
-  TrendingUp,
-  Trophy,
-  Upload,
-  UserPlus,
-  ListOrdered,
-  Users,
-  Users2,
-  RefreshCw,
-  X,
-  Zap,
-  CodeXml,
-  Linkedin,
-  Table2,
-} from "lucide-react";
+import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, X, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useApiFetch, useAuthReady } from "@/lib/api-client";
-import {
-  CREDITS_QUERY_KEY,
-  useEnrichmentApi,
-  WORKSPACE_CURRENT_QUERY_KEY,
-} from "@/lib/enrichment";
+import { CREDITS_QUERY_KEY, useEnrichmentApi, WORKSPACE_CURRENT_QUERY_KEY } from "@/lib/enrichment";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { useProductTourOptional } from "@/components/onboarding/product-tour-provider";
-import { hasNavPermission } from "@/lib/nav-permissions";
-
-/** Renders as the last item under the Help group — same look as a normal NavLink. */
-function RestartTourButton({ onNavigate }: { onNavigate?: () => void }) {
-  const tour = useProductTourOptional();
-  if (!tour) return null;
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        tour.restartTour();
-        onNavigate?.();
-      }}
-      className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-    >
-      <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="truncate">Take product tour</span>
-    </button>
-  );
-}
-
-export type NavItem = {
-  href: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  comingSoon?: boolean;
-  /** Product tour spotlight target id (data-tour) */
-  tourId?: string;
-  /** Only match this exact pathname — use when `href` is also a prefix of sibling routes (e.g. a group's "/crm" overview vs "/crm/companies"). */
-  exact?: boolean;
-  /** Permission key(s) returned by the authenticated /me endpoint — any one key in a list is enough. */
-  requiredPermission?: string | readonly string[];
-  /** Renders as a collapsible submenu instead of a link — `href` is unused when set. */
-  children?: NavItem[];
-};
-
-export type NavGroup = {
-  label: string;
-  items: NavItem[];
-};
-
-/**
- * Drops items the user cannot open (missing permission, or an area whose early access feature switch
- * is off); a submenu (at any depth) with nothing left is dropped too.
- */
-function filterNavItem(item: NavItem, granted: readonly string[], features?: Partial<FeatureMap>): NavItem | null {
-  if (!hasNavPermission(item.requiredPermission, granted)) return null;
-  if (!item.children) {
-    const feature = featureForAppPath(item.href);
-    return feature && !isFeatureOn(features, feature) ? null : item;
-  }
-  const children = item.children
-    .map((child) => filterNavItem(child, granted, features))
-    .filter((child): child is NavItem => child !== null);
-  return children.length ? { ...item, children } : null;
-}
-
-/** Whether the current path is any link inside this item, at any depth. */
-function containsPath(item: NavItem, pathname: string): boolean {
-  if (item.children?.length) return item.children.some((child) => containsPath(child, pathname));
-  return pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
-}
-
-function filterNavGroups(
-  groups: NavGroup[],
-  granted: readonly string[],
-  features?: Partial<FeatureMap>
-): NavGroup[] {
-  return groups
-    .map((group) => ({
-      ...group,
-      items: group.items
-        .map((item) => filterNavItem(item, granted, features))
-        .filter((item): item is NavItem => item !== null),
-    }))
-    .filter((group) => group.items.length > 0);
-}
-
-// Sidebar order follows the user's journey, not an alphabetical feature list:
-// Discover (who to sell to) -> Outreach (how to reach them) -> Intelligence (what's
-// happening) -> CRM (what to manage) -> Automation (what Skout does for you) -> Settings.
-
-export const homeNav: NavGroup[] = [
-  {
-    label: "Home",
-    items: [{ href: "/dashboard", label: "Command Center", icon: LayoutDashboard, tourId: "nav-dashboard" }],
-  },
-];
-
-export const pipelineNav: NavGroup[] = [
-  {
-    label: "Pipeline",
-    items: [
-      { href: "/crm", label: "CRM Overview", icon: BarChart3, exact: true },
-      { href: "/crm/deals", label: "Deals", icon: Briefcase },
-      { href: "/crm/companies", label: "Accounts", icon: Building2 },
-      { href: "/crm/contacts", label: "Contacts", icon: Users2 },
-      { href: "/crm/360", label: "Account 360", icon: Crosshair, tourId: "nav-account-360" },
-      { href: "/crm/tasks", label: "Tasks", icon: CheckSquare },
-      { href: "/crm/meetings", label: "Meetings", icon: CalendarClock },
-      { href: "/crm/calendar", label: "Calendar", icon: Calendar },
-      { href: "/crm/identity-merge", label: "Identity merge review", icon: GitMerge, tourId: "nav-identity-merge" },
-    ],
-  },
-];
-
-export const prospectsNav: NavGroup[] = [
-  {
-    label: "Prospects",
-    items: [
-      { href: "/prospects/search", label: "Search & Discover", icon: Search, tourId: "nav-prospect-search" },
-      { href: "/tam", label: "Market (TAM)", icon: Radar, tourId: "nav-tam" },
-      { href: "/lists", label: "Lists & Smart Lists", icon: List, tourId: "nav-lists" },
-      { href: "/smart-lists", label: "Smart lists", icon: Sparkles, tourId: "nav-smart-lists" },
-      { href: "/prospects/add", label: "Add prospect", icon: UserPlus, tourId: "nav-add-prospect" },
-      {
-        href: "/enrichment",
-        label: "Enrichment",
-        icon: Zap,
-        tourId: "nav-enrichment",
-        children: [
-          // Normal enrichment: email, phone and firmographic lookups through providers.
-          { href: "/enrichment", label: "Overview", icon: LayoutDashboard, exact: true, requiredPermission: "enrichment:read" },
-          { href: "/enrichment/workbooks", label: "Workbooks", icon: Table2, requiredPermission: "enrichment:read" },
-          // Only when the workspace has WORKBOOKS_V2 on (filterNavItem drops it otherwise).
-          { href: "/enrichment/workbooks-v2", label: "Workbooks V2 (beta)", icon: Table2, requiredPermission: "enrichment:read" },
-          { href: "/enrichment/providers", label: "Providers", icon: Plug, requiredPermission: "enrichment:admin" },
-        ],
-      },
-      // LinkedIn Enrichment: profiles captured with the Skout extension. Its own feature,
-      // separate from provider enrichment above.
-      {
-        href: "/enrichment/linkedin",
-        label: "LinkedIn Enrichment",
-        icon: Linkedin,
-        tourId: "nav-linkedin-enrichment",
-        children: [
-          { href: "/enrichment/linkedin", label: "Overview", icon: LayoutDashboard, exact: true, requiredPermission: "enrichment:read" },
-          { href: "/enrichment/job-changes", label: "Job changes", icon: Activity, requiredPermission: "enrichment:read" },
-          { href: "/enrichment/people", label: "People", icon: Users2, requiredPermission: "enrichment:read" },
-          { href: "/enrichment/companies", label: "Companies", icon: Building2, requiredPermission: "enrichment:read" },
-          { href: "/enrichment/capture", label: "Capture", icon: UserPlus, requiredPermission: "enrichment:capture" },
-          { href: "/enrichment/capture-queue", label: "Capture queue", icon: ListOrdered, requiredPermission: "enrichment:read" },
-          { href: "/enrichment/add", label: "Add LinkedIn link", icon: Link2, requiredPermission: "enrichment:enrich" },
-          { href: "/enrichment/campaigns", label: "Campaigns", icon: Mail, requiredPermission: "enrichment:read" },
-        ],
-      },
-      { href: "/import", label: "Import", icon: Upload, tourId: "nav-import" },
-    ],
-  },
-];
-
-export const engageNav: NavGroup[] = [
-  {
-    label: "Engage",
-    items: [
-      { href: "/sequences", label: "Sequences", icon: Mail, tourId: "nav-sequences" },
-      {
-        href: "/inbox",
-        label: "Inbox",
-        icon: Inbox,
-        tourId: "nav-inbox",
-        children: [
-          { href: "/inbox", label: "Conversations", icon: Inbox, exact: true },
-          { href: "/inbox/manual-review", label: "Manual review", icon: BadgeCheck },
-        ],
-      },
-      { href: "/settings/calling", label: "Calling", icon: Phone, tourId: "nav-calling" },
-      { href: "/linkedin/voice", label: "LinkedIn Voice", icon: Mic, tourId: "nav-linkedin-voice" },
-      { href: "/deliverability", label: "Deliverability", icon: Target, tourId: "nav-deliverability" },
-      {
-        href: "/warmup",
-        label: "Email Warm-up",
-        icon: Flame,
-        tourId: "nav-email-warmup",
-        children: [
-          { href: "/warmup", label: "Overview", icon: LayoutDashboard, exact: true },
-          { href: "/warmup/mailboxes", label: "Mailboxes", icon: Mail },
-          { href: "/warmup/control", label: "Warm-up control", icon: Zap },
-          { href: "/warmup/health", label: "Health and risk", icon: HeartPulse },
-          { href: "/warmup/conversations", label: "Conversations", icon: MessageSquare },
-          { href: "/warmup/domains", label: "Domains", icon: Globe2 },
-          { href: "/warmup/pools", label: "Pools", icon: Layers },
-          { href: "/warmup/network", label: "Partner network", icon: Network },
-          { href: "/warmup/operations", label: "Kill switches", icon: OctagonX },
-        ],
-      },
-      { href: "/settings/draft-auto-approve", label: "Draft auto-approve", icon: BadgeCheck, tourId: "nav-draft-auto-approve" },
-    ],
-  },
-];
-
-export const workflowsNav: NavGroup[] = [
-  {
-    label: "Workflows",
-    items: [
-      { href: "/dexter", label: "Dexter Orchestrator", icon: Sparkles, tourId: "nav-dexter-orchestrator" },
-      { href: "/workflows", label: "Workflow Studio", icon: GitMerge, tourId: "nav-workflow-studio" },
-      { href: "/settings/automation-rules", label: "Automation rules", icon: Sparkles, tourId: "nav-automation-rules" },
-      { href: "/settings/automation-policy", label: "Policy Gateway", icon: ShieldCheck, tourId: "nav-automation-policy" },
-    ],
-  },
-];
-
-export const intelligenceNav: NavGroup[] = [
-  {
-    label: "Intelligence",
-    items: [
-      { href: "/signals", label: "Signal Center", icon: Flame, tourId: "nav-signal-center" },
-      { href: "/admin/revenue", label: "Revenue Intelligence", icon: BarChart3, tourId: "nav-revenue-intelligence" },
-      { href: "/crm/intelligence", label: "CRM Intelligence", icon: Kanban, tourId: "nav-deal-intelligence" },
-      {
-        href: "/intelligence/email",
-        label: "Email Intelligence",
-        icon: MailCheck,
-        tourId: "nav-email-intelligence",
-        children: [
-          { href: "/intelligence/email", label: "Overview", icon: LayoutDashboard, exact: true },
-          { href: "/intelligence/email/verify", label: "Verify", icon: BadgeCheck },
-          { href: "/intelligence/email/discover", label: "Discover", icon: Search },
-          { href: "/intelligence/email/patterns", label: "Patterns", icon: Sparkles },
-          { href: "/intelligence/email/warmup", label: "Warm-up", icon: Zap },
-        ],
-      },
-      { href: "/admin/competitive", label: "Win / loss", icon: Trophy, tourId: "nav-competitive" },
-      { href: "/admin/reporting", label: "Reporting & forecasting", icon: BarChart3, tourId: "nav-reporting" },
-      { href: "/admin/gtm-learning", label: "GTM-learning report", icon: TrendingUp, tourId: "nav-gtm-learning" },
-      { href: "/admin/cro", label: "CRO Copilot", icon: ShieldCheck, tourId: "nav-cro-copilot" },
-      { href: "/admin/control-plane", label: "Control Plane", icon: ShieldCheck, tourId: "nav-control-plane" },
-      { href: "/admin/incidents", label: "Incidents", icon: AlertTriangle, tourId: "nav-incidents" },
-      { href: "/decisions", label: "Decision views", icon: CheckSquare, tourId: "nav-decisions" },
-      { href: "/ai/review", label: "AI Review", icon: Sparkles, tourId: "nav-ai-review" },
-    ],
-  },
-];
-
-export const settingsNav: NavGroup[] = [
-  {
-    label: "Settings & Help",
-    items: [
-      { href: "/analytics", label: "Analytics", icon: BarChart3, tourId: "nav-analytics" },
-      { href: "/settings/account", label: "Account & security", icon: ShieldCheck, tourId: "nav-account-security" },
-      { href: "/settings/workspace", label: "Workspace", icon: Users, tourId: "nav-workspace" },
-      { href: "/settings/team", label: "Team", icon: Users2, tourId: "nav-team" },
-      { href: "/settings/icp", label: "ICP Settings", icon: Target, tourId: "nav-icp-settings" },
-      { href: "/settings/crm", label: "CRM sync", icon: Settings, tourId: "nav-crm" },
-      { href: "/settings/integrations", label: "Integrations", icon: Zap, tourId: "nav-integrations" },
-      { href: "/settings/developers", label: "Developers", icon: CodeXml, tourId: "nav-developers" },
-      { href: "/settings/regional-brief", label: "Regional Brief", icon: Globe, tourId: "nav-regional-brief" },
-      { href: "/settings/numbers", label: "Phone numbers", icon: Hash, tourId: "nav-phone-numbers" },
-      { href: "/settings/compliance", label: "Compliance center", icon: ShieldCheck, tourId: "nav-compliance" },
-      { href: "/settings/sso", label: "SSO & SCIM", icon: ShieldCheck, tourId: "nav-sso" },
-      { href: "/settings/alert-rules", label: "Signal alerts", icon: BellRing, tourId: "nav-alert-rules" },
-      { href: "/settings/notifications", label: "Notifications", icon: Bell, tourId: "nav-notifications" },
-      // Not in the new spec's visible groups — kept here rather than dropped from the nav
-      // entirely, since it's a real working page with no other listed home for it.
-      { href: "/settings/corpus", label: "Corpus pipeline", icon: RefreshCw, tourId: "nav-corpus" },
-      { href: "/guides", label: "Setup guides", icon: BookOpen, tourId: "nav-guides" },
-      { href: "/onboarding", label: "Setup wizard", icon: Crosshair, tourId: "nav-icp-wizard" },
-    ],
-  },
-];
+import { openCommandPalette } from "@/lib/command-palette-events";
+import { useNavPrefetch } from "@/lib/nav-prefetch";
+import {
+  activeEntry,
+  entryHref,
+  filterNavGroups,
+  footerNav,
+  settingsNav,
+  sidebarGroups,
+  type NavGroup,
+  type NavItem,
+} from "./nav-config";
+import { useNavAccess } from "./use-nav-access";
 
 interface WorkspaceData {
   data: {
@@ -350,177 +41,171 @@ interface MeData {
   permissions?: string[];
 }
 
-function NavLink({
-  href,
-  label,
-  icon: Icon,
-  comingSoon,
-  tourId,
-  exact,
-  onNavigate,
-}: NavItem & { onNavigate?: () => void }) {
-  const pathname = usePathname();
-  const active = !comingSoon && (pathname === href || (!exact && pathname.startsWith(`${href}/`)));
-
-  if (comingSoon) {
-    return (
-      <span
-        className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground/60"
-        title="Coming in Phase 1"
-      >
-        <Icon className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
-        <span className="truncate">{label}</span>
-        <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
-          Soon
-        </span>
-      </span>
-    );
-  }
-
+function SidebarLink({ item, active, rail, onNavigate }: { item: NavItem; active: boolean; rail?: boolean; onNavigate?: () => void }) {
+  const Icon = item.icon;
   return (
     <Link
-      href={href}
+      href={entryHref(item)}
       onClick={onNavigate}
-      data-tour={tourId}
+      data-tour={item.tourId}
+      aria-current={active ? "page" : undefined}
+      {...(rail ? { title: item.label, "aria-label": item.label } : {})}
       className={cn(
-        "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-300",
-        active
-          ? "bg-primary text-primary-foreground animate-in fade-in duration-300"
-          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        "flex items-center rounded-md text-sm font-medium transition-colors",
+        rail ? "h-9 w-full justify-center" : "gap-3 px-3 py-2",
+        active ? "bg-selected text-selected-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
       )}
     >
-      <Icon
-        className={cn(
-          "h-4 w-4 shrink-0",
-          active && "animate-in zoom-in-50 spin-in-12 duration-500"
-        )}
-        aria-hidden
-      />
-      <span className="truncate">{label}</span>
+      {Icon && <Icon className={cn("h-4 w-4 shrink-0", active && "text-primary")} aria-hidden />}
+      {!rail && <span className="truncate">{item.label}</span>}
     </Link>
   );
 }
 
-function NavLinkGroup({
-  item,
-  onNavigate,
-}: {
-  item: NavItem;
-  onNavigate?: () => void;
-}) {
-  const pathname = usePathname();
-  const children = item.children ?? [];
-  const childActive = children.some((child) => containsPath(child, pathname));
-  const [open, setOpen] = useState(childActive);
+const COLLAPSED_GROUPS_KEY = "skout.sidebar.collapsedGroups";
 
-  // Auto-expand when navigation lands on a child route (e.g. deep link or client nav).
+/** Which nav groups the user has folded away, remembered per browser. */
+function useCollapsedGroups() {
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   useEffect(() => {
-    if (childActive) setOpen(true);
-  }, [childActive]);
-
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-        data-tour={item.tourId}
-        className={cn(
-          "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-          childActive
-            ? "text-foreground"
-            : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-        )}
-      >
-        <item.icon
-          className={cn(
-            "h-4 w-4 shrink-0",
-            childActive && "animate-in zoom-in-50 spin-in-12 duration-500"
-          )}
-          aria-hidden
-        />
-        <span className="flex-1 truncate text-left">{item.label}</span>
-        <ChevronRight
-          className={cn("h-3.5 w-3.5 shrink-0 transition-transform", open && "rotate-90")}
-          aria-hidden
-        />
-      </button>
-      {open && (
-        <div className="ml-4 mt-0.5 space-y-1 border-l pl-3">
-          {children.map((child) =>
-            child.children && child.children.length > 0 ? (
-              <NavLinkGroup key={`group:${child.href}`} item={child} onNavigate={onNavigate} />
-            ) : (
-              <NavLink key={child.href} {...child} onNavigate={onNavigate} />
-            )
-          )}
-        </div>
-      )}
-    </div>
-  );
+    try {
+      const saved = JSON.parse(localStorage.getItem(COLLAPSED_GROUPS_KEY) ?? "[]");
+      if (Array.isArray(saved)) setCollapsed(saved.filter((v): v is string => typeof v === "string"));
+    } catch {
+      // Storage unavailable or corrupt: every group starts open.
+    }
+  }, []);
+  const save = (next: string[]) => {
+    try {
+      localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify(next));
+    } catch {
+      // Not remembered; the change still applies for this visit.
+    }
+    return next;
+  };
+  const toggle = (label: string) =>
+    setCollapsed((prev) => save(prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label]));
+  const expand = (label: string) =>
+    setCollapsed((prev) => (prev.includes(label) ? save(prev.filter((l) => l !== label)) : prev));
+  return { collapsed, toggle, expand };
 }
 
 function NavSection({
   groups,
+  active,
   onNavigate,
+  rail,
 }: {
   groups: NavGroup[];
+  active?: NavItem;
   onNavigate?: () => void;
+  /** Collapsed sidebar: icons only, no group headings. */
+  rail?: boolean;
 }) {
+  const pathname = usePathname();
+  const tour = useProductTourOptional();
+  const { collapsed, toggle, expand } = useCollapsedGroups();
+  // Landing on a page reopens the group it lives in, so the active link is never hidden on arrival.
+  const activeGroup = groups.find((group) => active && group.items.includes(active))?.label;
+  useEffect(() => {
+    if (activeGroup) expand(activeGroup);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeGroup, pathname]);
+
   return (
     <>
-      {groups.map((group) => (
-        <div key={group.label} className="space-y-1">
-          <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-            {group.label}
-          </p>
-          {group.items.map((item) =>
-            item.children && item.children.length > 0 ? (
-              <NavLinkGroup key={item.href} item={item} onNavigate={onNavigate} />
-            ) : (
-              <NavLink key={item.href} {...item} onNavigate={onNavigate} />
-            )
-          )}
-        </div>
-      ))}
+      {groups.map((group, i) => {
+        // Every group stays open during the product tour so its targets are visible.
+        const open = rail || !collapsed.includes(group.label) || tour?.phase === "tour";
+        return (
+          <div key={group.label} className={cn("space-y-0.5", rail && i > 0 && "mt-2 border-t pt-2")}>
+            {/* DM Serif Display has one weight, so a hairline stroke makes the heading bolder; the
+                browser's synthetic bold smears it. */}
+            {!rail && (
+              <button
+                type="button"
+                onClick={() => toggle(group.label)}
+                aria-expanded={open}
+                className="group flex w-full items-center justify-between rounded-md px-3 pb-1 pt-4 text-left font-serif text-[21px] leading-tight text-selected-foreground transition-colors [-webkit-text-stroke:0.4px_currentColor] hover:text-foreground"
+              >
+                <span>{group.label}</span>
+                <ChevronRight
+                  className={cn(
+                    "h-3.5 w-3.5 shrink-0 opacity-0 transition-[transform,opacity] group-hover:opacity-100 group-focus-visible:opacity-100",
+                    open && "rotate-90",
+                    !open && "opacity-100"
+                  )}
+                  aria-hidden
+                />
+              </button>
+            )}
+            {open && group.items.map((item) => <SidebarLink key={item.label} item={item} active={item === active} rail={rail} onNavigate={onNavigate} />)}
+          </div>
+        );
+      })}
     </>
   );
+}
+
+/** The app path of the sidebar link an event came from, without the /app base path. */
+function navHref(target: EventTarget): string {
+  const href = target instanceof Element ? target.closest("a")?.getAttribute("href") : null;
+  return href ? href.replace(/^\/app(?=\/)/, "") : "";
 }
 
 export function SidebarPanel({
   className,
   onNavigate,
   onClose,
+  collapsed = false,
+  onToggleCollapsed,
 }: {
   className?: string;
   onNavigate?: () => void;
   onClose?: () => void;
+  /** Desktop only: shrink to an icon rail. */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }) {
-  const apiFetch = useApiFetch();
-  const authReady = useAuthReady();
-  const { data: me } = useQuery<MeData>({
-    queryKey: ["me"],
-    queryFn: () => apiFetch("/api/v1/me"),
-    enabled: authReady,
-    staleTime: 30_000,
-  });
-  const grantedPermissions = me?.permissions ?? [];
-  // Read-only: AccessGate loads the switches; until it has, nothing is hidden (the API still enforces).
-  const { data: access } = useQuery<AccessState>({ queryKey: ACCESS_QUERY_KEY, enabled: false });
-  const displayGroups = filterNavGroups([
-    ...homeNav,
-    ...prospectsNav,
-    ...pipelineNav,
-    ...engageNav,
-    ...workflowsNav,
-    ...intelligenceNav,
-    ...settingsNav,
-  ], grantedPermissions, access?.features);
+  const pathname = usePathname();
+  const access = useNavAccess();
+  const prefetch = useNavPrefetch();
+  const groups = filterNavGroups(sidebarGroups, access);
+  const active = activeEntry(groups.flatMap((group) => group.items), pathname);
+  const inSettings = settingsNav.some((group) => group.items.some((item) => item.href === pathname || item.subpages?.includes(pathname)));
 
   return (
-    <aside className={cn("flex h-full flex-col bg-muted/30", className)}>
-      <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
-        <span className="text-lg font-semibold tracking-tight">Skout AI</span>
+    <aside className={cn("flex h-full flex-col bg-sidebar", className)}>
+      <div
+        className={cn(
+          "flex h-14 shrink-0 items-center border-b",
+          collapsed ? "justify-center px-2" : "justify-between px-4"
+        )}
+      >
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+          >
+            <PanelLeftOpen className="h-4 w-4" aria-hidden />
+          </button>
+        ) : (
+          <span className="font-serif text-[26px] leading-none tracking-[-0.01em] text-foreground">Skout AI</span>
+        )}
+        {!collapsed && onToggleCollapsed && (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            className="hidden h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground lg:inline-flex"
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+          >
+            <PanelLeftClose className="h-4 w-4" aria-hidden />
+          </button>
+        )}
         {onClose && (
           <button
             type="button"
@@ -532,11 +217,50 @@ export function SidebarPanel({
           </button>
         )}
       </div>
-      <nav className="flex-1 overflow-y-auto p-2">
-        <NavSection groups={displayGroups} onNavigate={onNavigate} />
-        <RestartTourButton onNavigate={onNavigate} />
+      <nav
+        aria-label="Main"
+        className="custom-scrollbar flex-1 overflow-y-auto p-2"
+        onPointerOver={(e) => prefetch.start(navHref(e.target))}
+        onPointerLeave={prefetch.cancel}
+        onFocus={(e) => prefetch.start(navHref(e.target))}
+      >
+        <NavSection groups={groups} active={active} onNavigate={onNavigate} rail={collapsed} />
       </nav>
+      <div className="shrink-0 space-y-0.5 border-t p-2">
+        {footerNav.map((item) => (
+          <SidebarLink
+            key={item.href}
+            item={item}
+            active={item.href === "/settings/workspace" ? inSettings : pathname.startsWith(item.href)}
+            rail={collapsed}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </div>
     </aside>
+  );
+}
+
+/** Opens the Ctrl/⌘K command palette: search records or jump to any page. */
+function SearchTrigger() {
+  const [shortcut, setShortcut] = useState("Ctrl K");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setShortcut("⌘K");
+  }, []);
+  return (
+    <button
+      type="button"
+      onClick={openCommandPalette}
+      aria-label="Search or jump to a page"
+      aria-keyshortcuts="Control+K Meta+K"
+      className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-card text-sm text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:w-9 max-md:justify-center md:w-64 md:px-3 xl:w-80"
+    >
+      <Search className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="hidden flex-1 truncate text-left md:inline">Search or jump to…</span>
+      <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted-foreground md:inline">
+        {shortcut}
+      </kbd>
+    </button>
   );
 }
 
@@ -572,7 +296,7 @@ export function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
   const role = me?.role ?? "member";
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:gap-3 sm:px-6">
+    <header className="glass-chrome relative z-30 flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:gap-3 sm:px-6">
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         {onMenuClick && (
           <button
@@ -586,23 +310,24 @@ export function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
             </svg>
           </button>
         )}
-        <p className="min-w-0 truncate text-sm text-muted-foreground">
+        <p className="min-w-0 shrink truncate text-sm text-muted-foreground">
           <span className="sm:hidden font-medium text-foreground">Skout</span>
           <span className="hidden sm:inline">
             Workspace: <span className="font-medium text-foreground">{workspaceName}</span>
           </span>
         </p>
+        <SearchTrigger />
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         {credits !== null && credits !== undefined && (
-          <span className="hidden items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 sm:flex">
+          <span className="hidden items-center gap-1 px-1 text-xs font-medium tabular-nums text-muted-foreground sm:flex">
             <Zap className="h-3 w-3" />
             {credits.toLocaleString()}
           </span>
         )}
         <NotificationBell />
         <ThemeToggle />
-        <span className="hidden rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize md:inline">
+        <span className="hidden text-xs font-medium capitalize text-muted-foreground md:inline">
           {role}
         </span>
         {AUTH_ENABLED && UserMenu ? (

@@ -1,5 +1,7 @@
 "use client";
 
+import { AddProspectsMenu } from "@/components/prospects/add-prospects-menu";
+import { X as XIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
@@ -22,6 +24,7 @@ import { useAuthReady } from "@/lib/api-client";
 import { formatJobTime } from "@/lib/enrichment-display";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination, useClientPage } from "@/components/ui/pagination";
 import type { EnrichmentBatch, ProspectList } from "@/types/api";
 
 export default function ListsPage() {
@@ -79,6 +82,7 @@ export default function ListsPage() {
   });
 
   const listData = useMemo(() => lists.data?.data ?? [], [lists.data]);
+  const paged = useClientPage(listData, 24);
 
   const stats = useMemo(() => {
     const totalProspects = listData.reduce((sum, l) => sum + l.prospectCount, 0);
@@ -136,11 +140,7 @@ export default function ListsPage() {
         actions={
           <>
             <GuideLink slug="lists-enrich" label="Lists guide" compact />
-            <Link href="/import">
-              <Button variant="outline" size="sm">
-                Import CSV / Excel / PDF
-              </Button>
-            </Link>
+            <AddProspectsMenu />
           </>
         }
       />
@@ -316,7 +316,7 @@ export default function ListsPage() {
         {runSuccess && (
           <div className="mb-4 flex items-center justify-between rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-300">
             <span>{runSuccess}</span>
-            <button type="button" onClick={() => setRunSuccess(null)} className="ml-4 text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-200">✕</button>
+            <button type="button" aria-label="Dismiss" onClick={() => setRunSuccess(null)} className="ml-4 text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-200"><XIcon className="h-4 w-4" aria-hidden /></button>
           </div>
         )}
 
@@ -346,8 +346,9 @@ export default function ListsPage() {
             ))}
           </div>
         ) : listData.length ? (
+          <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {listData.map((list) => (
+            {paged.pageRows.map((list) => (
               <ListCard
                 key={list.id}
                 list={list}
@@ -372,6 +373,8 @@ export default function ListsPage() {
               />
             ))}
           </div>
+          <Pagination page={paged.page} pageSize={paged.pageSize} total={paged.total} onPageChange={paged.setPage} label="lists" />
+          </>
         ) : (
           !lists.error && (
             <Card className="border-dashed">
@@ -419,7 +422,7 @@ function StatCard({
         </div>
         <div>
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-2xl font-semibold tabular-nums">{value}</p>
+          <p className="text-[2.125rem] tabular-nums font-serif font-normal leading-tight">{value}</p>
         </div>
       </CardContent>
     </Card>

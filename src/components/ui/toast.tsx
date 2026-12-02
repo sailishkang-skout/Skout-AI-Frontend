@@ -84,11 +84,11 @@ export function Toaster() {
           <div
             key={t.id}
             className={cn(
-              "pointer-events-auto flex items-start gap-3 rounded-xl border p-4 shadow-xl backdrop-blur-md transition-all animate-in fade-in slide-in-from-bottom-3 duration-200",
-              isSuccess && "border-emerald-500/30 bg-card/95 text-foreground shadow-emerald-500/5",
-              isError && "border-rose-500/40 bg-card/95 text-foreground shadow-rose-500/5",
-              isInfo && "border-blue-500/30 bg-card/95 text-foreground shadow-blue-500/5",
-              !isSuccess && !isError && !isInfo && "border-border/80 bg-card/95 text-foreground"
+              "pointer-events-auto flex items-start gap-3 rounded-xl border p-4 shadow-xl transition-all animate-in fade-in slide-in-from-bottom-3 duration-200",
+              isSuccess && "border-emerald-500/30 bg-popover text-foreground",
+              isError && "border-rose-500/40 bg-popover text-foreground",
+              isInfo && "border-blue-500/30 bg-popover text-foreground",
+              !isSuccess && !isError && !isInfo && "border-border/80 bg-popover text-foreground"
             )}
           >
             <div className="shrink-0 pt-0.5">

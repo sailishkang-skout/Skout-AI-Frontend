@@ -90,24 +90,24 @@ export function EarlyAccessForm() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="auth-card w-full max-w-[min(100vw-2rem,26rem)] space-y-8 rounded-2xl border bg-card p-6 sm:p-8">
       <div>
-        <h1 className="text-xl font-semibold">You&apos;re on the list</h1>
+        <h1>You&apos;re on the list</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Skout is in early access. We review every request and email you an invite code.
         </p>
       </div>
 
       <form onSubmit={saveDetails} className="space-y-3" noValidate>
-        <label className="block space-y-1 text-sm">
+        <label className="block space-y-1.5 text-sm font-medium">
           <span>Company</span>
           <Input aria-label="Company" value={company} onChange={(e) => setCompany(e.target.value)} maxLength={120} />
         </label>
-        <label className="block space-y-1 text-sm">
+        <label className="block space-y-1.5 text-sm font-medium">
           <span>Role</span>
           <Input aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)} maxLength={120} />
         </label>
-        <label className="block space-y-1 text-sm">
+        <label className="block space-y-1.5 text-sm font-medium">
           <span>What will you use Skout for? (optional)</span>
           <textarea
             aria-label="What will you use Skout for?"
@@ -115,7 +115,7 @@ export function EarlyAccessForm() {
             onChange={(e) => setUseCase(e.target.value)}
             maxLength={1000}
             rows={3}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            className="w-full rounded-[0.625rem] border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           />
         </label>
         {detailsMessage && (
@@ -131,6 +131,7 @@ export function EarlyAccessForm() {
       <form onSubmit={unlock} className="space-y-3 border-t pt-6">
         <p className="text-sm font-medium">Have an invite code?</p>
         <Input
+          className="text-center font-semibold tracking-[0.3em] tabular-nums"
           aria-label="Invite code"
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}

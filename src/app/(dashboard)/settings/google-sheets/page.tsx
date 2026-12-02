@@ -45,7 +45,7 @@ function GoogleSheetsSettings() {
   }, [authReady, returned, mutate]);
 
   return (
-    <PageShell width="narrow">
+    <PageShell width="wide">
       <PageHeader title="Google Sheets" description="Your connection for adding spreadsheet rows to workbooks." />
       {returned.error ? <Alert variant="error">Google Sheets wasn’t connected: the sign-in was cancelled or refused.</Alert> : null}
       {complete.isPending ? <Alert>Finishing the connection…</Alert> : null}

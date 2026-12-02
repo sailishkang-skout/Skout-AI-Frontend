@@ -362,7 +362,7 @@ export default function DexterOrchestratorPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Dexter Orchestrator</h1>
+            <h1 className="font-serif text-3xl font-normal leading-tight text-foreground sm:text-4xl">Dexter Orchestrator</h1>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
@@ -545,7 +545,7 @@ export default function DexterOrchestratorPage() {
                     size="sm"
                     onClick={() => invoke.mutate()}
                     disabled={!planId || invoke.isPending || isInvoked}
-                    className="gap-1.5 bg-emerald-600 hover:bg-emerald-500"
+                    className="gap-1.5 bg-action text-action-foreground hover:bg-action/90"
                   >
                     {invoke.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                     {invoke.isPending ? "Invoking…" : isInvoked ? "Invoked" : "Invoke plan"}
@@ -745,7 +745,7 @@ export default function DexterOrchestratorPage() {
                       </Button>
                       <Button
                         size="sm"
-                        className="h-7 gap-1 bg-emerald-600 text-xs text-white hover:bg-emerald-500"
+                        className="h-7 gap-1 bg-action text-xs text-action-foreground hover:bg-action/90"
                         disabled={approve.isPending}
                         onClick={() => {
                           setPlanId(String(p.id));

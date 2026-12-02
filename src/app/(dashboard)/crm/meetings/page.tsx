@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Loader2, Plus, Trash2, Video } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -10,12 +10,15 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination } from "@/components/ui/pagination";
 import { MeetingFormSheet } from "@/components/crm/meeting-form-sheet";
 import { useMeetingsApi } from "@/lib/crm/meetings";
 import { useAuthReady, formatQueryError } from "@/lib/api-client";
 import { useWorkspaceRole, isForbiddenError } from "@/lib/workspace-role";
 import { formatDateTime } from "@/lib/crm-display";
 import type { Meeting } from "@/types/crm";
+
+const PAGE_SIZE = 25;
 
 export default function MeetingsPage() {
   const queryClient = useQueryClient();
@@ -26,10 +29,21 @@ export default function MeetingsPage() {
   const [editingMeeting, setEditingMeeting] = useState<Meeting | undefined>();
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const [view, setView] = useState<"upcoming" | "past">("upcoming");
+  const [page, setPage] = useState(0);
+  // Fixed for this visit: a moving boundary would shift rows between pages.
+  const [now] = useState(() => new Date().toISOString());
+
   const meetings = useQuery({
-    queryKey: ["crm", "meetings"],
-    queryFn: () => meetingsApi.list({ limit: 100 }),
+    queryKey: ["crm", "meetings", { view, page, now }],
+    queryFn: () =>
+      meetingsApi.list({
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
+        ...(view === "upcoming" ? { from: now, sort: "asc" as const } : { to: now, sort: "desc" as const }),
+      }),
     enabled: authReady,
+    placeholderData: keepPreviousData,
   });
 
   const remove = useMutation({
@@ -47,9 +61,7 @@ export default function MeetingsPage() {
     },
   });
 
-  const rows = [...(meetings.data?.data ?? [])].sort(
-    (a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()
-  );
+  const rows = meetings.data?.data ?? [];
 
   return (
     <PageShell data-testid="page-crm-meetings">
@@ -77,6 +89,23 @@ export default function MeetingsPage() {
       )}
       {deleteError && <Alert variant="warning" dismissible>{deleteError}</Alert>}
 
+      <div role="group" aria-label="Which meetings" className="flex gap-2">
+        {(["upcoming", "past"] as const).map((v) => (
+          <Button
+            key={v}
+            size="sm"
+            variant={view === v ? "default" : "outline"}
+            aria-pressed={view === v}
+            onClick={() => {
+              setView(v);
+              setPage(0);
+            }}
+          >
+            {v === "upcoming" ? "Upcoming" : "Past"}
+          </Button>
+        ))}
+      </div>
+
       {meetings.isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -89,7 +118,7 @@ export default function MeetingsPage() {
             <div className="rounded-full bg-muted p-4">
               <CalendarClock className="h-8 w-8 text-muted-foreground" />
             </div>
-            <p className="font-medium">No meetings yet</p>
+            <p className="font-medium">{view === "upcoming" ? "No upcoming meetings" : "No past meetings"}</p>
           </CardContent>
         </Card>
       ) : (
@@ -150,6 +179,8 @@ export default function MeetingsPage() {
           ))}
         </div>
       )}
+
+      <Pagination page={page} pageSize={PAGE_SIZE} total={meetings.data?.total ?? 0} onPageChange={setPage} disabled={meetings.isFetching} label="meetings" />
 
       <MeetingFormSheet open={sheetOpen} onClose={() => setSheetOpen(false)} meeting={editingMeeting} />
     </PageShell>

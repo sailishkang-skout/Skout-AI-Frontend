@@ -7,13 +7,21 @@ import type { DashboardOverview } from "@/types/crm";
 import { ChartSkeleton } from "@/components/ui/chart-skeleton";
 import { ChartErrorState } from "@/components/ui/chart-error-state";
 
+/** Ember chart series, in fixed order (validated for colour-blind separation in both themes). */
 const STAGE_COLORS = [
+  "hsl(var(--chart-1))",
+  "hsl(var(--chart-2))",
+  "hsl(var(--chart-3))",
+  "hsl(var(--chart-4))",
+  "hsl(var(--chart-5))",
   "hsl(var(--muted-foreground))",
-  "hsl(var(--chart-1, 210 100% 50%))",
-  "hsl(var(--chart-2, 280 100% 50%))",
-  "hsl(var(--chart-3, 340 100% 50%))",
-  "hsl(var(--primary))",
 ];
+
+/** Neighbouring slices never share a colour, including the last slice and the first. */
+function stageColor(index: number, count: number): string {
+  const n = STAGE_COLORS.length;
+  return STAGE_COLORS[index > 0 && index === count - 1 && index % n === 0 ? 2 : index % n]!;
+}
 
 function formatTotal(value: number, currency: string): string {
   if (value >= 1_000_000) return `${currency} ${(value / 1_000_000).toFixed(1)}M`;
@@ -105,7 +113,7 @@ export function DealDistributionDonut({
                   {chartData.map((entry, index) => (
                     <Cell
                       key={entry.name}
-                      fill={STAGE_COLORS[index % STAGE_COLORS.length]}
+                      fill={stageColor(index, chartData.length)}
                       className="cursor-pointer"
                     />
                   ))}
@@ -113,7 +121,7 @@ export function DealDistributionDonut({
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-xl font-bold tabular-nums">{formatTotal(totalValue, totalCurrency)}</span>
+              <span className="text-2xl tabular-nums font-serif font-normal leading-tight">{formatTotal(totalValue, totalCurrency)}</span>
               <span className="text-xs text-muted-foreground">Total Open</span>
             </div>
           </div>

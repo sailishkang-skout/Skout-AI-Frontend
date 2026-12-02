@@ -2,21 +2,28 @@
 
 /** R13.4 — auto-activation rules settings page. */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, History, ListChecks, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { GuideLink } from "@/components/guides/guide-link";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Combobox } from "@/components/ui/combobox";
+import { useConfirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { KNOWN_SIGNAL_TYPES, SignalIcon } from "@/components/signals/signal-icon";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useActivationRulesApi } from "@/lib/automation-rules";
+import { useEnrichmentApi } from "@/lib/enrichment";
+import { useSequencesApi } from "@/lib/sequences";
+import { signalLabel } from "@/lib/signals";
 import type { ActivationRule, ActivationTargetAction } from "@/types/api";
 
 const MAX_ACTIVE_RULES = 5;
@@ -27,7 +34,21 @@ const ACTION_LABEL: Record<ActivationTargetAction, string> = {
   enroll_sequence: "Enroll in sequence",
 };
 
+/** The workspace's lists and sequences, for choosing a target and for naming the one a rule has. */
+function useTargets(enabled: boolean) {
+  const enrichmentApi = useEnrichmentApi();
+  const sequencesApi = useSequencesApi();
+  const lists = useQuery({ queryKey: ["lists"], queryFn: enrichmentApi.listLists, enabled });
+  const sequences = useQuery({ queryKey: ["sequences"], queryFn: sequencesApi.list, enabled });
+  const names = useMemo(
+    () => new Map([...(lists.data?.data ?? []), ...(sequences.data?.data ?? [])].map((t) => [t.id, t.name] as const)),
+    [lists.data, sequences.data]
+  );
+  return { lists, sequences, names, loading: lists.isLoading || sequences.isLoading };
+}
+
 export default function AutomationRulesPage() {
+  const confirm = useConfirm();
   const authReady = useAuthReady();
   const rulesApi = useActivationRulesApi();
   const queryClient = useQueryClient();
@@ -40,6 +61,7 @@ export default function AutomationRulesPage() {
     enabled: authReady,
   });
 
+  const targets = useTargets(authReady);
   const activeCount = (rules.data?.data ?? []).filter((r) => r.enabled).length;
 
   const toggleEnabled = useMutation({
@@ -53,7 +75,7 @@ export default function AutomationRulesPage() {
   });
 
   return (
-    <PageShell width="narrow">
+    <PageShell width="wide">
       <PageHeader
         title="Auto-activation rules"
         description="When a prospect crosses a score threshold (and, optionally, matches a signal), automatically activate, list, or enroll them — capped at 5 active rules so automation stays reviewable."
@@ -75,66 +97,116 @@ export default function AutomationRulesPage() {
       )}
 
       {rules.isError && (
-        <Alert variant="error">{formatQueryError(rules.error, "Could not load rules.")}</Alert>
+        <Alert variant="error" onRetry={() => rules.refetch()}>
+          {formatQueryError(rules.error, "Could not load rules.")}
+        </Alert>
+      )}
+      {(toggleEnabled.isError || remove.isError) && (
+        <Alert variant="error">{formatQueryError(toggleEnabled.error ?? remove.error, "Could not change that rule.")}</Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Rules</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {rules.isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
-          ) : (rules.data?.data.length ?? 0) === 0 ? (
-            <p className="text-sm text-muted-foreground">
+      {rules.isLoading && (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="rules-loading">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-48 w-full rounded-lg" />
+          ))}
+        </div>
+      )}
+
+      {rules.isSuccess && rules.data.data.length === 0 && (
+        <Card className="border-dashed">
+          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+            <ListChecks className="h-8 w-8 text-muted-foreground" aria-hidden />
+            <p className="max-w-sm text-sm text-muted-foreground">
               No rules yet. Create one to automate what happens when a prospect scores high.
             </p>
-          ) : (
-            <div className="divide-y">
-              {rules.data!.data.map((rule) => (
-                <div key={rule.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="font-medium">{rule.name}</p>
-                      <Badge tone={rule.enabled ? "success" : "muted"}>
-                        {rule.enabled ? "Active" : "Disabled"}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      score ≥ {rule.scoreThreshold}
-                      {rule.signalType ? ` + signal "${rule.signalType}"` : ""} →{" "}
-                      {ACTION_LABEL[rule.targetAction]}
-                      {rule.targetId ? ` (${rule.targetId})` : ""}
-                    </p>
+            <Button variant="outline" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" />
+              New rule
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {(rules.data?.data ?? []).map((rule) => {
+          const targetName = rule.targetId ? targets.names.get(rule.targetId) : undefined;
+          return (
+            <li key={rule.id} className="min-w-0">
+              <Card className="flex h-full flex-col">
+                <CardContent className="flex flex-1 flex-col gap-4 p-5">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="min-w-0 break-words text-base font-semibold">{rule.name}</h2>
+                    <Badge tone={rule.enabled ? "success" : "muted"} className="shrink-0">
+                      {rule.enabled ? "Active" : "Disabled"}
+                    </Badge>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setRunsForRule(rule)}>
-                      View runs
-                    </Button>
+                  <dl className="flex-1 space-y-2.5 text-sm">
+                    <div>
+                      <dt className="text-xs font-medium text-muted-foreground">When</dt>
+                      <dd className="mt-0.5">
+                        Score is {rule.scoreThreshold} or higher
+                        {rule.signalType && (
+                          <span className="mt-1 flex items-center gap-1.5">
+                            <SignalIcon type={rule.signalType} className="text-primary" />
+                            and “{signalLabel(rule.signalType)}” is active
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-medium text-muted-foreground">Then</dt>
+                      <dd className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5">
+                        {ACTION_LABEL[rule.targetAction]}
+                        {rule.targetId && (
+                          <>
+                            <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                            <span className="min-w-0 break-words font-medium">
+                              {targetName ?? (targets.loading ? "…" : "a list or sequence that is no longer available")}
+                            </span>
+                          </>
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={toggleEnabled.isPending}
+                      disabled={toggleEnabled.isPending || (!rule.enabled && activeCount >= MAX_ACTIVE_RULES)}
                       onClick={() => toggleEnabled.mutate({ id: rule.id, enabled: !rule.enabled })}
                     >
                       {rule.enabled ? "Disable" : "Enable"}
                     </Button>
-                    <button
-                      type="button"
-                      className="text-muted-foreground hover:text-destructive"
-                      aria-label="Delete rule"
+                    <Button variant="ghost" size="sm" onClick={() => setRunsForRule(rule)}>
+                      <History className="h-4 w-4" />
+                      View runs
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="ml-auto px-2 text-muted-foreground hover:text-destructive"
+                      aria-label={`Delete rule ${rule.name}`}
                       disabled={remove.isPending}
-                      onClick={() => remove.mutate(rule.id)}
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: "Delete this rule?",
+                          description: `“${rule.name}” stops running. What it already did stays as it is.`,
+                          confirmLabel: "Delete rule",
+                          destructive: true,
+                        });
+                        if (ok !== null) remove.mutate(rule.id);
+                      }}
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                </CardContent>
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
 
       <CreateRuleDialog open={createOpen} onClose={() => setCreateOpen(false)} />
       {runsForRule && <RuleRunsDialog rule={runsForRule} onClose={() => setRunsForRule(null)} />}
@@ -142,96 +214,137 @@ export default function AutomationRulesPage() {
   );
 }
 
+const EMPTY_RULE = {
+  name: "",
+  scoreThreshold: "80",
+  signalType: "",
+  targetAction: "activate" as ActivationTargetAction,
+  targetId: "",
+};
+
 function CreateRuleDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const rulesApi = useActivationRulesApi();
   const queryClient = useQueryClient();
-
-  const [name, setName] = useState("");
-  const [scoreThreshold, setScoreThreshold] = useState("80");
-  const [signalType, setSignalType] = useState("");
-  const [targetAction, setTargetAction] = useState<ActivationTargetAction>("activate");
-  const [targetId, setTargetId] = useState("");
+  const targets = useTargets(open);
+  const [form, setForm] = useState(EMPTY_RULE);
+  const patch = (next: Partial<typeof EMPTY_RULE>) => setForm((f) => ({ ...f, ...next }));
 
   const create = useMutation({
     mutationFn: () =>
       rulesApi.create({
-        name: name.trim(),
-        scoreThreshold: Number(scoreThreshold),
-        signalType: signalType.trim() || undefined,
-        targetAction,
-        targetId: targetId.trim() || undefined,
+        name: form.name.trim(),
+        scoreThreshold: Number(form.scoreThreshold),
+        signalType: form.signalType || undefined,
+        targetAction: form.targetAction,
+        targetId: needsTarget ? form.targetId : undefined,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["activation-rules"] });
-      setName("");
-      setScoreThreshold("80");
-      setSignalType("");
-      setTargetAction("activate");
-      setTargetId("");
+      setForm(EMPTY_RULE);
       onClose();
     },
   });
 
-  const needsTarget = targetAction !== "activate";
+  const needsTarget = form.targetAction !== "activate";
+  const score = Number(form.scoreThreshold);
+  const scoreOk = form.scoreThreshold.trim() !== "" && Number.isInteger(score) && score >= 0 && score <= 100;
+  const toList = form.targetAction === "add_to_list";
+  const source = toList ? targets.lists : targets.sequences;
+  const options = (source.data?.data ?? []).map((t) => ({
+    value: t.id,
+    label: t.name,
+    detail: "prospectCount" in t ? `${t.prospectCount.toLocaleString()} prospects` : "status" in t ? String(t.status) : undefined,
+  }));
 
   return (
-    <Dialog open={open} onClose={onClose} title="New auto-activation rule">
-      <div className="space-y-4">
-        {create.isError && (
-          <Alert variant="error">{formatQueryError(create.error, "Could not create rule.")}</Alert>
-        )}
+    <Dialog open={open} onClose={onClose} title="New auto-activation rule" className="max-w-lg">
+      <form
+        className="space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        {create.isError && <Alert variant="error">{formatQueryError(create.error, "Could not create rule.")}</Alert>}
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">Rule name</span>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Hot leads → outbound" />
+          <Input value={form.name} maxLength={255} onChange={(e) => patch({ name: e.target.value })} placeholder="Hot leads to outbound" />
         </label>
-        <div className="grid grid-cols-2 gap-3">
+
+        <fieldset className="space-y-3 rounded-lg border p-4">
+          <legend className="px-1 text-sm font-semibold">When</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium">Score is at least</span>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                value={form.scoreThreshold}
+                aria-invalid={!scoreOk}
+                onChange={(e) => patch({ scoreThreshold: e.target.value })}
+              />
+              <span className={scoreOk ? "block text-xs text-muted-foreground" : "block text-xs text-destructive"}>
+                A whole number from 0 to 100.
+              </span>
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium">And this signal is active</span>
+              <Select value={form.signalType} onChange={(e) => patch({ signalType: e.target.value })}>
+                <option value="">Any (no signal needed)</option>
+                {KNOWN_SIGNAL_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {signalLabel(type)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset className="space-y-3 rounded-lg border p-4">
+          <legend className="px-1 text-sm font-semibold">Then</legend>
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium">Score threshold (0-100)</span>
-            <Input
-              type="number"
-              min={0}
-              max={100}
-              value={scoreThreshold}
-              onChange={(e) => setScoreThreshold(e.target.value)}
-            />
+            <span className="text-sm font-medium">Action</span>
+            <Select
+              value={form.targetAction}
+              onChange={(e) => patch({ targetAction: e.target.value as ActivationTargetAction, targetId: "" })}
+            >
+              <option value="activate">{ACTION_LABEL.activate}</option>
+              <option value="add_to_list">{ACTION_LABEL.add_to_list}</option>
+              <option value="enroll_sequence">{ACTION_LABEL.enroll_sequence}</option>
+            </Select>
           </label>
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium">Signal type (optional)</span>
-            <Input
-              value={signalType}
-              onChange={(e) => setSignalType(e.target.value)}
-              placeholder="e.g. hiring"
-            />
-          </label>
-        </div>
-        <label className="block space-y-1.5">
-          <span className="text-sm font-medium">Action</span>
-          <Select value={targetAction} onChange={(e) => setTargetAction(e.target.value as ActivationTargetAction)}>
-            <option value="activate">Activate prospect</option>
-            <option value="add_to_list">Add to list</option>
-            <option value="enroll_sequence">Enroll in sequence</option>
-          </Select>
-        </label>
-        {needsTarget && (
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium">
-              {targetAction === "add_to_list" ? "List ID" : "Sequence ID"}
-            </span>
-            <Input value={targetId} onChange={(e) => setTargetId(e.target.value)} placeholder="uuid" />
-          </label>
-        )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={onClose}>
+          {needsTarget && (
+            <div className="space-y-1.5">
+              <span className="text-sm font-medium">{toList ? "List" : "Sequence"}</span>
+              <Combobox
+                key={form.targetAction}
+                aria-label={toList ? "List" : "Sequence"}
+                value={form.targetId}
+                onChange={(targetId) => patch({ targetId })}
+                options={options}
+                loading={source.isLoading}
+                error={source.isError ? formatQueryError(source.error, "Could not load them.") : undefined}
+                placeholder={toList ? "Choose a list" : "Choose a sequence"}
+                searchPlaceholder={toList ? "Search lists" : "Search sequences"}
+                emptyText={toList ? "No lists found." : "No sequences found."}
+              />
+            </div>
+          )}
+        </fieldset>
+
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            onClick={() => create.mutate()}
-            disabled={!name.trim() || (needsTarget && !targetId.trim()) || create.isPending}
-          >
+          <Button type="submit" disabled={!form.name.trim() || !scoreOk || (needsTarget && !form.targetId) || create.isPending}>
+            {create.isPending && <Loader2 className="animate-spin" />}
             Create rule
           </Button>
         </div>
-      </div>
+      </form>
     </Dialog>
   );
 }
@@ -253,7 +366,9 @@ function RuleRunsDialog({ rule, onClose }: { rule: ActivationRule; onClose: () =
   return (
     <Dialog open onClose={onClose} title={`Runs — ${rule.name}`}>
       <div className="space-y-3">
-        {runs.isLoading ? (
+        {runs.isError && <Alert variant="error">{formatQueryError(runs.error, "Could not load this rule's runs.")}</Alert>}
+        {reverse.isError && <Alert variant="error">{formatQueryError(reverse.error, "Could not reverse that run.")}</Alert>}
+        {runs.isError ? null : runs.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : (runs.data?.data.length ?? 0) === 0 ? (
           <p className="text-sm text-muted-foreground">This rule hasn&apos;t fired yet.</p>
@@ -262,7 +377,7 @@ function RuleRunsDialog({ rule, onClose }: { rule: ActivationRule; onClose: () =
             {runs.data!.data.map((run) => (
               <div key={run.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <div>
-                  <p className="font-medium">{run.actionTaken}</p>
+                  <p className="font-medium">{ACTION_LABEL[run.actionTaken as ActivationTargetAction] ?? run.actionTaken}</p>
                   <p className="text-xs text-muted-foreground">
                     prospect {run.prospectId} · {new Date(run.createdAt).toLocaleString()}
                   </p>

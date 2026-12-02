@@ -33,17 +33,17 @@ import { ALL_NODE_TYPES, NodeConfigPanel } from "./node-config-panel";
 const DRAG_MIME = "application/x-automation-node-type";
 
 const NODE_COLORS: Record<AutomationNodeType, string> = {
-  trigger: "#7c3aed",
-  condition: "#eab308",
-  delay: "#64748b",
-  action_http: "#0ea5e9",
-  action_notification: "#22c55e",
-  action_crm_writeback: "#f97316",
-  action_sequence_enroll: "#ec4899",
-  action_ai: "#a855f7",
-  action_enrichment: "#14b8a6",
-  action_crm_sync: "#f59e0b",
-  approval: "#ef4444",
+  trigger: "#A9561F",
+  condition: "#8F6200",
+  delay: "#6F6A62",
+  action_http: "#2F62A4",
+  action_notification: "#3A7630",
+  action_crm_writeback: "#9A5A8E",
+  action_sequence_enroll: "#4F6F9F",
+  action_ai: "#7A3D15",
+  action_enrichment: "#2F7A6A",
+  action_crm_sync: "#7D6A1E",
+  approval: "#B5382A",
 };
 
 const NODE_ICONS: Record<AutomationNodeType, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {

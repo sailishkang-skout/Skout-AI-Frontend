@@ -11,13 +11,18 @@ import { isOnboardingComplete } from "@/lib/scoring";
 
 interface IcpEnforcementProps {
   children: React.ReactNode;
+  /**
+   * A completed profile fetched at or after this time counts as verified, so the app need not wait
+   * for a second identical request. Anything older, or incomplete, waits for a fresh check.
+   */
+  verifiedSince?: number;
 }
 
 /**
  * Fail-closed app gate. Authenticated users cannot render or navigate through
  * the workspace until the onboarding wizard has been explicitly completed.
  */
-export function IcpEnforcement({ children }: IcpEnforcementProps) {
+export function IcpEnforcement({ children, verifiedSince }: IcpEnforcementProps) {
   // Playwright CI runs with E2E_AUTH_BYPASS=true and stub auth; the backend seed
   // does not include a completed onboarding profile, so the gate would block every
   // dashboard spec waiting for data-testid page shells that never mount.
@@ -25,10 +30,10 @@ export function IcpEnforcement({ children }: IcpEnforcementProps) {
     return children;
   }
 
-  return <IcpEnforcementInner>{children}</IcpEnforcementInner>;
+  return <IcpEnforcementInner verifiedSince={verifiedSince}>{children}</IcpEnforcementInner>;
 }
 
-function IcpEnforcementInner({ children }: IcpEnforcementProps) {
+function IcpEnforcementInner({ children, verifiedSince }: IcpEnforcementProps) {
   const pathname = usePathname();
   const router = useRouter();
   const icpApi = useIcpApi();
@@ -61,7 +66,7 @@ function IcpEnforcementInner({ children }: IcpEnforcementProps) {
       <main className="flex min-h-svh items-center justify-center bg-background p-6">
         <div className="w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm">
           <ShieldAlert className="mx-auto h-10 w-10 text-destructive" />
-          <h1 className="mt-4 text-lg font-semibold">Unable to verify setup</h1>
+          <h1 className="font-serif text-3xl font-normal leading-tight mt-4 sm:text-4xl">Unable to verify setup</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {formatQueryError(query.error, "We could not verify your onboarding status.")}
           </p>
@@ -72,6 +77,9 @@ function IcpEnforcementInner({ children }: IcpEnforcementProps) {
       </main>
     );
   }
+
+  const alreadyVerified = verifiedSince !== undefined && complete && query.dataUpdatedAt >= verifiedSince;
+  if (alreadyVerified) return children;
 
   if (query.isPending || (query.isFetching && !query.isFetchedAfterMount) || !query.isFetchedAfterMount) {
     return (

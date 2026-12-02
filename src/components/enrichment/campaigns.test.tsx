@@ -255,6 +255,16 @@ describe("CampaignsHome", () => {
     expect(within(list).queryByText("Job change: X")).toBeNull();
     expect(screen.getByText("No job changes are waiting for review.")).toBeTruthy();
   });
+
+  it("offers Go multichannel on each campaign, opening its own sequence when it has one", async () => {
+    home([], [campaign({ sequenceId: "seq-1" }), campaign({ id: "44444444-4444-4444-8444-444444444444", name: "Second" })]);
+    renderWithClient(<CampaignsHome />);
+    const list = await screen.findByTestId("campaign-list");
+    const links = await within(list).findAllByRole("link", { name: /^Go multichannel with/ });
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/sequences/seq-1", "/sequences"]);
+    // Not in the page header any more.
+    expect(screen.getAllByRole("link", { name: /Go multichannel/ })).toHaveLength(2);
+  });
 });
 
 describe("CampaignDetailView", () => {

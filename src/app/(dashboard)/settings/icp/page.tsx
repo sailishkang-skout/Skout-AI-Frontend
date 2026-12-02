@@ -108,7 +108,7 @@ function IcpSettingsContent() {
   const setupRequired = Boolean(returnPath);
 
   return (
-    <PageShell width="narrow">
+    <PageShell width="wide">
       <PageHeader
         title="ICP settings"
         description="Ideal Customer Profile for AI scoring and enrichment prioritization."
@@ -219,7 +219,7 @@ export default function IcpSettingsPage() {
   return (
     <Suspense
       fallback={
-        <PageShell width="narrow">
+        <PageShell width="wide">
           <PageHeader title="ICP settings" description="Loading…" />
         </PageShell>
       }

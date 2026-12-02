@@ -116,7 +116,7 @@ export default function ContactDetailPage() {
         <CardContent className="space-y-3 p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl font-semibold">
+              <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">
                 {data.firstName} {data.lastName}
               </h1>
               {data.title && (

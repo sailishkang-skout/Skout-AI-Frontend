@@ -14,7 +14,7 @@ export default function GatePage({
   return (
     <main className="flex min-h-svh items-center justify-center bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">
       <div className="w-full max-w-sm rounded-xl border bg-card p-6 shadow-sm">
-        <h1 className="text-xl font-semibold">Early access</h1>
+        <h1 className="font-serif text-3xl font-normal leading-tight sm:text-4xl">Early access</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Skout isn&apos;t open to the public yet. Enter the access code to continue.
         </p>

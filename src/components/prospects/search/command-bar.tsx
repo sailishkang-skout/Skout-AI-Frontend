@@ -33,7 +33,7 @@ export function CommandBar({
     <div className="space-y-2">
       <form
         role="search"
-        className="flex min-h-[58px] flex-wrap items-center gap-2 rounded-2xl border-[1.5px] border-primary bg-card py-2 pl-4 pr-2 shadow-[0_0_0_4px_hsl(var(--primary)/0.12)]"
+        className="flex min-h-[58px] flex-wrap items-center gap-2 rounded-2xl border-[1.5px] border-primary bg-card py-2 pl-4 pr-2"
         onSubmit={(e) => {
           e.preventDefault();
           onSubmit();
