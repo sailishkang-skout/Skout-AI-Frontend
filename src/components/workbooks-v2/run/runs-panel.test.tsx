@@ -1,7 +1,8 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api-client";
+import { CREDITS_QUERY_KEY } from "@/lib/enrichment";
 import type { WorkbookRun } from "@/lib/workbooks-v2-runs";
 import { answerWith, fakeApi, newClient, sent, type Routes } from "../test-api";
 import { RunsPanel } from "./runs-panel";
@@ -125,5 +126,37 @@ describe("Runs panel", () => {
     held = [];
     show();
     expect(await screen.findByText("Nothing has been run in this workbook yet.")).toBeTruthy();
+  });
+});
+
+describe("the credit balance while runs charge", () => {
+  const balance = vi.fn(async () => ({ balance: 100 }));
+  function Balance() {
+    useQuery({ queryKey: CREDITS_QUERY_KEY, queryFn: balance });
+    return null;
+  }
+  afterEach(() => cleanup());
+
+  it("is read again when what the runs have used changes, and not otherwise", async () => {
+    vi.clearAllMocks();
+    let held = [run({ creditsUsed: 0 })];
+    const answer = (status: WorkbookRun["status"], creditsUsed: number) => () => {
+      held = [run({ status, creditsUsed })];
+      return { data: held[0] };
+    };
+    answerWith({ [`GET ${W}`]: () => ({ data: held }), [`POST ${W}/r1/pause`]: answer("paused", 0), [`POST ${W}/r1/resume`]: answer("completed", 6) });
+    render(
+      <QueryClientProvider client={newClient()}>
+        <Panel />
+        <Balance />
+      </QueryClientProvider>
+    );
+    await row();
+    expect(balance).toHaveBeenCalledTimes(1);
+    await click("Pause");
+    await screen.findByRole("button", { name: "Resume" });
+    expect(balance).toHaveBeenCalledTimes(1);
+    await click("Resume");
+    await vi.waitFor(() => expect(balance).toHaveBeenCalledTimes(2));
   });
 });

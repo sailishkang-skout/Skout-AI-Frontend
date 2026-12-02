@@ -157,9 +157,15 @@ describe("CSV import", () => {
     it("waits for a deduplication choice", async () => {
       await openPreview();
       expect(importButton().disabled).toBe(true);
-      expect(screen.getByText("Choose how to find duplicates.")).toBeTruthy();
+      const reason = screen.getByText("Choose how to find duplicates.");
+      // The reason comes before the button and is what a screen reader reads for it.
+      expect(reason.compareDocumentPosition(importButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(importButton().getAttribute("aria-describedby")).toBe(reason.id);
+      expect(screen.getByText(/Required\. If your file has nothing to match on/)).toBeTruthy();
       dedupeBy(/None/);
       expect(importButton().disabled).toBe(false);
+      expect(importButton().getAttribute("aria-describedby")).toBeNull();
+      expect(screen.queryByText(/Required\. If your file/)).toBeNull();
     });
 
     it("sends the corrected mapping, including a new column made from a header", async () => {

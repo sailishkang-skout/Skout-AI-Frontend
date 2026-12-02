@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authQueryOptions, useAuthReady } from "@/lib/api-client";
+import { CREDITS_QUERY_KEY } from "@/lib/enrichment";
 import { isActive, mergeRuns, runsKey, useRunsApi, type RunControl, type WorkbookRun } from "@/lib/workbooks-v2-runs";
 import { rowsKey } from "../use-row-window";
 
@@ -34,6 +35,15 @@ export function useRuns(workbookId: string) {
     before.current = active;
     if (ended) void client.invalidateQueries({ queryKey: rowsKey(workbookId) });
   }, [active, client, workbookId]);
+
+  // A run charges as it goes: read the balance in the top bar again whenever what the runs have used changes.
+  const spent = runs.data?.reduce((total, r) => total + r.creditsUsed, 0);
+  const spentBefore = useRef<number>();
+  useEffect(() => {
+    if (spent === undefined) return;
+    if (spentBefore.current !== undefined && spentBefore.current !== spent) void client.invalidateQueries({ queryKey: CREDITS_QUERY_KEY });
+    spentBefore.current = spent;
+  }, [spent, client]);
 
   const put = useCallback((run: WorkbookRun) => client.setQueryData<WorkbookRun[]>(runsKey(workbookId), (held) => mergeRuns(held ?? [], [run])), [client, workbookId]);
   const [failed, setFailed] = useState<{ runId: string; error: unknown } | null>(null);
