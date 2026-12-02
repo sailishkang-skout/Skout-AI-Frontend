@@ -31,6 +31,8 @@ export interface RunPreview {
   dataCredits: { max: number; typical: number | null; available: number };
   aiActions: { expected: number; available: number; premium: { expected: number; available: number } };
   confirmation?: { required: boolean; summary: string; rows: number; exact: boolean; skipped: Array<{ code: string; reason: string; rows: number }>; token?: string };
+  /** For actions: what is acted on. For a webhook, the origin the rows are sent to. */
+  actionTarget?: string;
   requiresConfirmation: boolean;
   sourcesAvailable: boolean;
   previewToken: string;
@@ -74,6 +76,9 @@ export const RUN_STATUS: Record<WorkbookRun["status"], string> = { queued: "Queu
 
 /** The rows a preview says will be worked on: run now, run after another column, or filled for free. */
 export const willRun = (preview: RunPreview) => preview.rows.toRun + preview.rows.waiting + preview.rows.fromCache;
+
+/** True when a preview asks for confirmation but carries no token to confirm with, as the one inside a refusal does. */
+export const lacksConfirmationToken = (preview: RunPreview) => Boolean(preview.confirmation?.required) && !preview.confirmation?.token;
 
 /** A newer preview the API sent with its refusal, because the one confirmed no longer holds. */
 export function previewFrom(error: unknown): RunPreview | null {

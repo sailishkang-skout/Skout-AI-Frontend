@@ -9,12 +9,22 @@ import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import type { WorkbookColumn } from "@/lib/workbooks-v2-import";
-import { SCOPES, errorCode, previewFrom, useRunsApi, willRun, type RunPreview, type RunScope, type WorkbookRun } from "@/lib/workbooks-v2-runs";
+import { SCOPES, errorCode, lacksConfirmationToken, previewFrom, useRunsApi, willRun, type RunPreview, type RunScope, type WorkbookRun } from "@/lib/workbooks-v2-runs";
 import { explainError, needsMessage } from "@/lib/workbooks-v2-errors";
 
 const n = (value: number) => value.toLocaleString("en-US");
-/** Refusals that mean: look at the numbers again. */
-const STALE = new Set(["PREVIEW_STALE", "CONFIRMATION_STALE", "CONFIRMATION_EXPIRED", "CONFIRMATION_USED", "CONFIRMATION_REQUIRED", "OVERWRITE_CONFIRMATION_REQUIRED"]);
+const AGAIN = "Check the new numbers and confirm again.";
+const CHANGED = `Something changed since this preview, so nothing was started. ${AGAIN}`;
+/** Refusals that mean: look at the numbers again. What is said for each. */
+const STALE: Record<string, string> = {
+  PREVIEW_STALE: CHANGED,
+  CONFIRMATION_STALE: CHANGED,
+  OVERWRITE_CONFIRMATION_REQUIRED: CHANGED,
+  CONFIRMATION_REQUIRED: `This run has to be confirmed, so nothing was started. ${AGAIN}`,
+  CONFIRMATION_EXPIRED: `That confirmation had expired, or a newer preview replaced it, so nothing was started. ${AGAIN}`,
+  CONFIRMATION_INVALID: `That confirmation wasn’t accepted, so nothing was started. ${AGAIN}`,
+  CONFIRMATION_USED: "That confirmation had already started a run, so nothing new was started. Open Runs to see it before running again.",
+};
 
 export interface RunChoice {
   columnId: string;
@@ -48,7 +58,7 @@ export function RunDialog({
   const choice = { columnId: column.id, scope, ...(rowIds ? { rowIds } : {}) };
   // The settings are part of the key, so changing them asks again.
   const key = ["workbooks-v2", workbookId, "preview", column.id, scope, rowIds?.join(",") ?? "", JSON.stringify(column.config)];
-  const preview = useQuery({ ...authQueryOptions, queryKey: key, queryFn: () => api.preview(workbookId, choice), enabled: authReady, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false });
+  const preview = useQuery({ ...authQueryOptions, queryKey: key, queryFn: () => api.preview(workbookId, choice), enabled: authReady, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const [overwrite, setOverwrite] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -65,6 +75,13 @@ export function RunDialog({
   };
 
   const data = preview.data;
+  // A tick belongs to the preview it was given for: if another arrives, for whatever reason, it has to be given again.
+  const shown = data ? `${data.previewToken}:${data.confirmation?.token ?? ""}` : "";
+  const [tickedFor, setTickedFor] = useState(shown);
+  if (tickedFor !== shown) {
+    setTickedFor(shown);
+    reset();
+  }
   const start = async (allowPartial: boolean) => {
     if (!data || starting) return;
     setStarting(true);
@@ -80,13 +97,15 @@ export function RunDialog({
       onStarted(run);
     } catch (error) {
       const code = errorCode(error);
-      if (code && STALE.has(code)) {
+      if (code && Object.hasOwn(STALE, code)) {
         // Nothing started. What changed has to be seen and confirmed afresh.
         reset();
         const next = previewFrom(error);
-        if (next) client.setQueryData(key, next);
+        // The old token is never sent again. A preview that came with the refusal has no token of its own, so when one
+        // is needed the preview is asked for afresh.
+        if (next && !lacksConfirmationToken(next)) client.setQueryData(key, next);
         else void preview.refetch();
-        setProblem("Something changed since this preview, so nothing was started. Check the new numbers and confirm again.");
+        setProblem(STALE[code]!);
       } else {
         setProblem(explainError(error, "The run could not be started."));
       }
@@ -95,7 +114,7 @@ export function RunDialog({
   };
 
   const short = data ? column.type === "enrichment" && data.dataCredits.max > data.dataCredits.available : false;
-  const unconfirmed = data ? (data.requiresConfirmation && !overwrite) || (Boolean(data.confirmation?.required) && !confirmed) : true;
+  const unconfirmed = data ? (data.requiresConfirmation && !overwrite) || (Boolean(data.confirmation?.required) && (!confirmed || lacksConfirmationToken(data))) : true;
   const nothing = data ? willRun(data) === 0 : true;
   const noAllowance = data && column.type === "ai" && data.aiActions.expected > 0 && data.aiActions.available === 0;
 
@@ -139,6 +158,11 @@ export function RunDialog({
                   {n(data.rows.rerun)} cell{data.rows.rerun === 1 ? " already has" : "s already have"} a value. Run {data.rows.rerun === 1 ? "it" : "them"} again: a value is replaced, and charged, only if a different one is found.
                 </span>
               </label>
+            ) : null}
+            {column.operation === "send_to_webhook" && data.actionTarget ? (
+              <p className="rounded-md border p-3">
+                Rows are sent to <span className="break-all font-mono font-medium">{data.actionTarget}</span>
+              </p>
             ) : null}
             {data.confirmation?.required ? (
               <label className="flex items-start gap-2 rounded-md border p-3">
