@@ -65,6 +65,34 @@ describe("Workbook page", () => {
   });
   afterEach(() => cleanup());
 
+  it("opens the export a notification names while the workbook is already open, and again after it is closed", async () => {
+    const base = api.getMockImplementation()!;
+    api.mockImplementation(async (path: string, init?: { method?: string }) => {
+      const found = path.match(/\/exports\/(x\d)$/);
+      return found ? { data: { id: found[1], status: "ready", delivery: "email", rows: found[1] === "x1" ? 11_000 : 22_000, rowsDone: 0, error: null, emailed: true, createdAt: "" } } : base(path, init);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const closed = vi.fn();
+    const page = (exportId: string | null) => (
+      <QueryClientProvider client={client}>
+        <WorkbookScreen workbookId="w1" viewId={null} onViewId={() => {}} exportId={exportId} onExportClosed={closed} />
+      </QueryClientProvider>
+    );
+    const view = render(page(null));
+    await screen.findByTestId("sheet");
+    expect(screen.queryByRole("region", { name: "Your export" })).toBeNull();
+    view.rerender(page("x1"));
+    expect(await screen.findByText("Your export of 11,000 rows is ready.")).toBeTruthy();
+    view.rerender(page("x2"));
+    expect(await screen.findByText("Your export of 22,000 rows is ready.")).toBeTruthy();
+    await click("Dismiss");
+    expect(closed).toHaveBeenCalledTimes(1);
+    view.rerender(page(null));
+    expect(screen.queryByRole("region", { name: "Your export" })).toBeNull();
+    view.rerender(page("x2"));
+    expect(await screen.findByRole("region", { name: "Your export" })).toBeTruthy();
+  });
+
   it("shows the workbook's name, a way back, and its grid", async () => {
     show();
     expect(await screen.findByRole("heading", { name: /Leads/ })).toBeTruthy();

@@ -187,6 +187,54 @@ describe("Export", () => {
     expect(document.body.textContent).toMatch(words);
   });
 
+  it("doesn't claim nothing was sent for a file removed after its link was emailed", async () => {
+    const removed = "A person was erased and this file may have held them, so it was removed. Export again.";
+    routes[`GET ${W}`] = () => ({ data: [item({ id: "old", status: "failed", error: removed, delivery: "email", rows: 20_000, emailed: true })] });
+    show();
+    const view = await screen.findByRole("button", { name: "View" });
+    await act(async () => void fireEvent.click(view));
+    expect(screen.getByRole("alert").textContent).toBe(removed);
+  });
+
+  it("says nothing was sent for one that failed before any email", async () => {
+    routes[`GET ${W}`] = () => ({ data: [item({ id: "old", status: "failed", error: "The export was interrupted.", delivery: "email", rows: 20_000, emailed: null })] });
+    show();
+    const view = await screen.findByRole("button", { name: "View" });
+    await act(async () => void fireEvent.click(view));
+    expect(screen.getByRole("alert").textContent).toBe("The export was interrupted. Nothing was sent. Try again.");
+  });
+
+  it("shows what became of a file whose download is refused, instead of leaving it Ready", async () => {
+    const removed = "A person was erased and this file may have held them, so it was removed. Export again.";
+    routes[`GET ${W}`] = () => ({ data: [item({ id: "old", delivery: "email", rows: 20_000, emailed: true })] });
+    routes[`GET ${W}/old`] = () => ({ data: item({ id: "old", status: "failed", error: removed, delivery: "email", rows: 20_000, emailed: true }) });
+    blob.mockRejectedValue(new ApiError("This export failed. Export again.", 409, { code: "EXPORT_NOT_READY" }));
+    show();
+    const view = await screen.findByRole("button", { name: "View" });
+    await act(async () => void fireEvent.click(view));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Download" })));
+    expect(await screen.findByText(removed)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Download/ })).toBeNull();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("does the same on the page an emailed link opens", async () => {
+    let state = item({ delivery: "email", rows: 20_000, emailed: true });
+    routes[`GET ${W}/x1`] = () => ({ data: state });
+    render(
+      <QueryClientProvider client={newClient()}>
+        <LinkedExport workbook={{ id: "w1", name: "Leads" }} exportId="x1" onClose={() => {}} />
+      </QueryClientProvider>
+    );
+    const button = await screen.findByRole("button", { name: "Download CSV" });
+    state = item({ status: "expired", delivery: "email", rows: 20_000, emailed: true });
+    blob.mockRejectedValue(new ApiError("This file has expired. Export again.", 410, { code: "EXPORT_EXPIRED" }));
+    await act(async () => void fireEvent.click(button));
+    expect(await screen.findByText("This file has expired. Export again.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
+    expect(screen.queryByText(/could not be downloaded/)).toBeNull();
+  });
+
   it("shows a refusal and a failed download", async () => {
     routes[`POST ${W}`] = () => {
       throw new ApiError("You may not export.", 403, { message: "You may not export." });
@@ -220,5 +268,6 @@ describe("Export", () => {
     };
     linked();
     expect((await screen.findByRole("alert")).textContent).toContain("This export can’t be opened.");
+    expect(screen.getByRole("alert").textContent).not.toContain("Reload");
   });
 });
