@@ -277,6 +277,7 @@ export const settingsNav: NavGroup[] = [
         // Where Google sends people back after signing in.
         subpages: ["/settings/calendar", "/settings/google-sheets"],
       },
+      { href: "/settings/data-providers", label: "Data providers", tourId: "nav-data-providers" },
       { href: "/settings/developers", label: "Developers", tourId: "nav-developers" },
     ],
   },

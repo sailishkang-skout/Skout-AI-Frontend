@@ -32,9 +32,10 @@ import { ProspectResults, type RevealKind, type RevealState } from "@/components
 import { SelectionDock } from "@/components/prospects/search/selection-dock";
 import type { ProspectSnapshotInput, ProspectSummary, SearchProspectsResponse } from "@/types/api";
 import { useFeatureOn } from "@/lib/access";
-import { useWorkbookPermissions } from "@/lib/workbook-permissions";
+import { useWorkbookAccess } from "@/lib/workbook-access";
 import { useWorkbookImportApi } from "@/lib/workbooks-v2-import";
 import { MAX_CHOSEN, additionSummary, useWorkbookProspectsApi } from "@/lib/workbooks-v2-prospects";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 /** People per page. Each further page is its own search. */
 const PAGE_SIZES = [10, 25, 50] as const;
@@ -433,7 +434,7 @@ export default function ProspectSearchPage() {
 
   // WB2-021 — "Add to workbook": offered when the workspace has Workbooks V2 and this person may edit it.
   const workbooksV2 = useFeatureOn("workbooks_v2");
-  const { canEdit: canEditWorkbooks } = useWorkbookPermissions();
+  const { canEdit: canEditWorkbooks } = useWorkbookAccess();
   const canAddToWorkbook = workbooksV2 && canEditWorkbooks;
   const workbookImportApi = useWorkbookImportApi();
   const workbookProspectsApi = useWorkbookProspectsApi();
@@ -442,7 +443,7 @@ export default function ProspectSearchPage() {
     queryFn: () => workbookImportApi.workbooks(),
     enabled: authReady && canAddToWorkbook && selected.size > 0,
   });
-  const [workbookNote, setWorkbookNote] = useState<ReturnType<typeof additionSummary> | null>(null);
+  const [workbookNote, setWorkbookNote] = useState<(ReturnType<typeof additionSummary> & { workbookId?: string }) | null>(null);
   const addToWorkbook = useMutation({
     mutationFn: async (workbook: { id: string; name: string }) => {
       const ids = Array.from(selected);
@@ -452,13 +453,13 @@ export default function ProspectSearchPage() {
     },
     onMutate: () => setWorkbookNote(null),
     onSuccess: ({ item, chosen, workbook }) => {
-      setWorkbookNote(additionSummary(item, chosen, workbook.name));
+      setWorkbookNote({ ...additionSummary(item, chosen, workbook.name), workbookId: workbook.id });
       // A failed addition keeps the selection, so it can be sent again; nobody is added twice.
       if (item.status !== "failed") setSelected(new Set());
       queryClient.invalidateQueries({ queryKey: ["workbooks-v2"] });
     },
     onError: (err) => {
-      const message = err instanceof ApiError ? formatQueryError(err, "Couldn't add prospects to that workbook.") : (err as Error).message;
+      const message = err instanceof ApiError ? explainError(err, "Couldn't add prospects to that workbook.") : (err as Error).message;
       setWorkbookNote({ tone: "error", text: message || "Couldn't add prospects to that workbook." });
     },
   });
@@ -747,7 +748,7 @@ export default function ProspectSearchPage() {
                 <p>{workbookNote.text}</p>
                 <span className="mt-1 flex gap-4">
                   {workbookNote.tone !== "error" ? (
-                    <Link href="/enrichment/workbooks-v2" className="font-medium underline underline-offset-4">
+                    <Link href={`/enrichment/workbooks-v2${workbookNote.workbookId ? `/${workbookNote.workbookId}` : ""}`} className="font-medium underline underline-offset-4">
                       Open Workbooks V2
                     </Link>
                   ) : null}

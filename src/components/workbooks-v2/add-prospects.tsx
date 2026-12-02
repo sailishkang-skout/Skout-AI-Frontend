@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListPlus } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { useEnrichmentApi } from "@/lib/enrichment";
 import { useSmartListApi } from "@/lib/smart-lists";
 import { isRunning, useWorkbookImportApi, type WorkbookImport } from "@/lib/workbooks-v2-import";
@@ -19,6 +19,7 @@ import { SheetSources } from "./sheet-sources";
 import { SheetsPicker } from "./sheets-picker";
 import { ImportConfirm } from "./import-confirm";
 import { ImportProgress } from "./import-progress";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 type Kind = "list" | "smart_list" | "apollo" | "google_sheets";
 const TABS: Record<Kind, string> = { list: "Lists", smart_list: "Smart lists", apollo: "Apollo", google_sheets: "Google Sheets" };
@@ -27,12 +28,14 @@ const n = (value: number) => value.toLocaleString("en-US");
 
 /** Choose a list or smart list, look through who is in it, and pick who to add; or go to Apollo or Google Sheets. */
 function SourcePicker({
+  startKind,
   workbookId,
   busy,
   error,
   onAdd,
   onPreview,
 }: {
+  startKind?: Kind;
   workbookId: string;
   busy: boolean;
   error: string | null;
@@ -44,7 +47,7 @@ function SourcePicker({
   const smartApi = useSmartListApi();
   const api = useWorkbookProspectsApi();
   const authReady = useAuthReady();
-  const [kind, setKind] = useState<Kind>("list");
+  const [kind, setKind] = useState<Kind>(startKind ?? "list");
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -112,7 +115,7 @@ function SourcePicker({
 
       {loadingSources.isError ? (
         <Alert variant="error" onRetry={() => void loadingSources.refetch()}>
-          {formatQueryError(loadingSources.error, "Your lists could not be loaded.")}
+          {explainError(loadingSources.error, "Your lists could not be loaded.")}
         </Alert>
       ) : !sources ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
@@ -135,7 +138,7 @@ function SourcePicker({
       {sourceId ? (
         members.isError ? (
           <Alert variant="error" onRetry={() => void members.refetch()}>
-            {formatQueryError(members.error, "These prospects could not be loaded.")}
+            {explainError(members.error, "These prospects could not be loaded.")}
           </Alert>
         ) : !members.data ? (
           <p className="text-sm text-muted-foreground">Loading prospects…</p>
@@ -218,12 +221,12 @@ function SourcePicker({
 }
 
 /** "Add rows" from Skout lists, smart lists, Apollo and Google Sheets, and how that addition is going. */
-export function AddProspects({ workbook }: { workbook: { id: string; name: string } }) {
+export function AddProspects({ workbook, startKind }: { workbook: { id: string; name: string }; startKind?: Kind }) {
   const api = useWorkbookProspectsApi();
   const imports = useWorkbookImportApi();
   const client = useQueryClient();
   const authReady = useAuthReady();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startKind !== undefined);
   const [importId, setImportId] = useState<string | null>(null);
   const close = useCallback(() => setOpen(false), []);
 
@@ -269,7 +272,10 @@ export function AddProspects({ workbook }: { workbook: { id: string; name: strin
   }, [status, refresh]);
   // Another workbook has its own additions.
   const { reset: resetAdd } = add;
+  const shownFor = useRef(workbook.id);
   useEffect(() => {
+    if (shownFor.current === workbook.id) return;
+    shownFor.current = workbook.id;
     setImportId(null);
     setOpen(false);
     resetAdd();
@@ -291,12 +297,13 @@ export function AddProspects({ workbook }: { workbook: { id: string; name: strin
             }}
           >
             <ListPlus aria-hidden />
-            Add rows
+            {/* Opened from the workbook's own "Add rows", this only opens the chooser again. */}
+            {startKind ? "Choose again" : "Add rows"}
           </Button>
         </div>
         {importId && current.isError && !item ? (
           <Alert variant="error" onRetry={() => void current.refetch()}>
-            {formatQueryError(current.error, "This addition could not be loaded.")}
+            {explainError(current.error, "This addition could not be loaded.")}
           </Alert>
         ) : null}
         {item?.status === "awaiting_confirmation" && item.preview ? (
@@ -315,7 +322,7 @@ export function AddProspects({ workbook }: { workbook: { id: string; name: strin
             item={item}
             closeLabel="Done"
             downloading={download.isPending}
-            downloadError={download.error ? formatQueryError(download.error, "The report could not be downloaded.") : null}
+            downloadError={download.error ? explainError(download.error, "The report could not be downloaded.") : null}
             onDownload={() => download.mutate(item.id)}
             onClose={() => setImportId(null)}
           />
@@ -324,9 +331,10 @@ export function AddProspects({ workbook }: { workbook: { id: string; name: strin
       </CardContent>
       <Dialog open={open} onClose={close} title={`Add rows to “${workbook.name}”`} className="max-w-2xl">
         <SourcePicker
+          startKind={startKind}
           workbookId={workbook.id}
           busy={add.isPending}
-          error={add.error ? formatQueryError(add.error, "The prospects could not be added.") : null}
+          error={add.error ? explainError(add.error, "The prospects could not be added.") : null}
           onAdd={(source, selection) => add.mutate({ source, selection })}
           onPreview={show}
         />

@@ -8,6 +8,8 @@ export interface IntegrationItem {
   docsUrl: string;
   category?: "enrichment" | "messaging" | "gtm_import";
   connected: boolean;
+  /** False when this provider's keys can't be tested. */
+  testable?: boolean;
   keyHint: string | null;
   status: string | null;
   lastValidatedAt: string | null;

@@ -6,8 +6,6 @@ import type { ImportPreview, WorkbookColumn, WorkbookImport } from "@/lib/workbo
 import { CsvImport } from "./csv-import";
 
 const api = {
-  workbooks: vi.fn(),
-  createWorkbook: vi.fn(),
   columns: vi.fn(),
   upload: vi.fn(),
   list: vi.fn(),
@@ -62,7 +60,7 @@ function item(over: Omit<Partial<WorkbookImport>, "counts"> & { counts?: Partial
 const show = (canEdit = true) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <CsvImport canEdit={canEdit} />
+      <CsvImport workbook={{ id: "wb-1", name: "Leads" }} canEdit={canEdit} />
     </QueryClientProvider>
   );
 
@@ -86,30 +84,25 @@ async function openPreview() {
   await screen.findByText("Map the columns");
 }
 
+/** Matches a message that holds these words among what else it says. */
+const containing = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+
 describe("CSV import", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    api.workbooks.mockResolvedValue({
-      data: [
-        { id: "wb-1", name: "Leads", rowCount: 1200, rowLimit: 100000 },
-        { id: "wb-2", name: "Accounts", rowCount: 0, rowLimit: 100000 },
-      ],
-      total: 2,
-    });
     api.columns.mockResolvedValue(COLUMNS);
     api.list.mockResolvedValue([]);
   });
   afterEach(() => cleanup());
 
   describe("choosing a file", () => {
-    it("uploads it to the chosen workbook", async () => {
+    it("uploads it to this workbook", async () => {
       api.upload.mockResolvedValue(item());
       api.get.mockResolvedValue(item());
       show();
       await screen.findByText("Choose a CSV file");
-      fireEvent.change(screen.getByLabelText("Workbook"), { target: { value: "wb-2" } });
       const file = pickFile();
-      await waitFor(() => expect(api.upload).toHaveBeenCalledWith("wb-2", file));
+      await waitFor(() => expect(api.upload).toHaveBeenCalledWith("wb-1", file));
     });
 
     it.each([
@@ -124,15 +117,13 @@ describe("CSV import", () => {
       expect(api.upload).not.toHaveBeenCalled();
     });
 
-    it("keeps the workbook fixed while a file is on its way", async () => {
+    it("says that a file is on its way", async () => {
       api.upload.mockReturnValue(new Promise(() => {}));
       show();
       await screen.findByText("Choose a CSV file");
       pickFile();
       expect(await screen.findByText("Uploading and checking the file…")).toBeTruthy();
-      expect((screen.getByLabelText("Workbook") as HTMLSelectElement).disabled).toBe(true);
-      fireEvent.change(screen.getByPlaceholderText("Workbook name"), { target: { value: "Other" } });
-      expect((screen.getByRole("button", { name: "Create" }) as HTMLButtonElement).disabled).toBe(true);
+      expect(fileInput().disabled).toBe(true);
     });
 
     it("shows why the server refused it", async () => {
@@ -144,21 +135,6 @@ describe("CSV import", () => {
       expect(screen.queryByText("Map the columns")).toBeNull();
     });
 
-    it("creates a workbook to import into", async () => {
-      api.createWorkbook.mockResolvedValue({ data: { id: "wb-2", name: "Fresh", rowCount: 0, rowLimit: 100000 } });
-      show();
-      await screen.findByText("Choose a CSV file");
-      fireEvent.change(screen.getByPlaceholderText("Workbook name"), { target: { value: "  Fresh " } });
-      fireEvent.click(screen.getByRole("button", { name: "Create" }));
-      await waitFor(() => expect(api.createWorkbook).toHaveBeenCalledWith("Fresh"));
-    });
-
-    it("offers a workbook first when there are none", async () => {
-      api.workbooks.mockResolvedValue({ data: [], total: 0 });
-      show();
-      await screen.findByText("No workbooks yet");
-      expect(fileInput()).toBeNull();
-    });
   });
 
   describe("preview and mapping", () => {
@@ -181,9 +157,15 @@ describe("CSV import", () => {
     it("waits for a deduplication choice", async () => {
       await openPreview();
       expect(importButton().disabled).toBe(true);
-      expect(screen.getByText("Choose how to find duplicates.")).toBeTruthy();
+      const reason = screen.getByText("Choose how to find duplicates.");
+      // The reason comes before the button and is what a screen reader reads for it.
+      expect(reason.compareDocumentPosition(importButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(importButton().getAttribute("aria-describedby")).toBe(reason.id);
+      expect(screen.getByText(/Required\. If your file has nothing to match on/)).toBeTruthy();
       dedupeBy(/None/);
       expect(importButton().disabled).toBe(false);
+      expect(importButton().getAttribute("aria-describedby")).toBeNull();
+      expect(screen.queryByText(/Required\. If your file/)).toBeNull();
     });
 
     it("sends the corrected mapping, including a new column made from a header", async () => {
@@ -349,7 +331,7 @@ describe("CSV import", () => {
       const failed = item({ status: "failed", preview: null, progress: 20, error: { code: "IMPORT_FAILED", message: "The import stopped because of a problem on our side." }, report: { available: true, rows: 1 } });
       api.get.mockResolvedValue(failed);
       await openRunning(failed);
-      expect(await screen.findByText("The import stopped because of a problem on our side.")).toBeTruthy();
+      expect(await screen.findByText(containing("The import stopped because of a problem on our side."))).toBeTruthy();
       expect(screen.getByRole("button", { name: "Download skipped rows (1)" })).toBeTruthy();
       expect(screen.queryByText(/rows were added/)).toBeNull();
     });
@@ -363,7 +345,7 @@ describe("CSV import", () => {
     const refreshed = (part: string) => invalidated.mock.calls.some(([f]) => JSON.stringify(f?.queryKey) === JSON.stringify(["workbooks-v2", "wb-1", part]));
     render(
       <QueryClientProvider client={client}>
-        <CsvImport canEdit />
+        <CsvImport workbook={{ id: "wb-1", name: "Leads" }} canEdit />
       </QueryClientProvider>
     );
     await screen.findByText("40%");
@@ -371,7 +353,7 @@ describe("CSV import", () => {
     await screen.findByText("Completed", {}, { timeout: 12_000 });
     await waitFor(() => expect(refreshed("rows")).toBe(true));
     expect(refreshed("columns")).toBe(true);
-    expect(api.workbooks.mock.calls.length).toBeGreaterThan(1);
+    expect(refreshed("detail")).toBe(true);
   }, 20_000);
 
   it("lets someone without edit access follow imports but not start one", async () => {

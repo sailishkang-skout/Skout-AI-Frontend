@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,6 +48,7 @@ export function MappingStep({
 }) {
   const [choices, setChoices] = useState<Choice[]>(() => initialChoices(preview));
   const [dedupe, setDedupe] = useState<DedupeState>({ key: null });
+  const blockerId = useId();
   // A CRM or Apollo field goes only where it fits; a file's column may go anywhere, and rows that don't fit are reported.
   const crm = isRecordImport(upload);
   const check = checkMapping(preview.headers, choices, columns, dedupe, crm);
@@ -152,6 +153,7 @@ export function MappingStep({
 
       <fieldset className="space-y-2">
         <legend className="mb-1 text-sm font-semibold">Skip duplicates by</legend>
+        {dedupe.key ? null : <p className="text-xs text-muted-foreground">Required. If your file has nothing to match on, choose “None (import every row)”.</p>}
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           {DEDUPE_OPTIONS.map((option) => (
             <label key={option.value} className="flex items-center gap-2">
@@ -269,14 +271,20 @@ export function MappingStep({
         </Alert>
       ) : null}
 
+      {/* Above the buttons, so the reason Import is disabled is read before the button is reached. */}
+      {blocker ? (
+        <p id={blockerId} role="status" className="text-sm font-medium text-foreground">
+          {blocker}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" disabled={busy || blocker !== null} onClick={() => onConfirm(confirmBody(choices, dedupe, check.keyHeader, sheet ? idColumn : undefined))}>
+        <Button type="button" aria-describedby={blocker ? blockerId : undefined} disabled={busy || blocker !== null} onClick={() => onConfirm(confirmBody(choices, dedupe, check.keyHeader, sheet ? idColumn : undefined))}>
           {busy ? "Working…" : crm && !total ? "Import all records" : `Import ${total.toLocaleString("en-US")} ${crm ? "record" : "row"}${total === 1 ? "" : "s"}`}
         </Button>
         <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
           Cancel
         </Button>
-        {blocker ? <p className="text-sm text-muted-foreground">{blocker}</p> : null}
       </div>
     </div>
   );

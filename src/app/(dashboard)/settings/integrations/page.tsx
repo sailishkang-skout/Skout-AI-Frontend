@@ -24,14 +24,13 @@ import { useGoogleCalendarApi } from "@/lib/google-calendar";
 import { SHEETS_CONNECTION_KEY, useGoogleSheetsApi } from "@/lib/google-sheets";
 import { type IntegrationItem, useIntegrationsApi } from "@/lib/integrations";
 
-type Category = "crm" | "messaging" | "calendar" | "import" | "enrichment";
+type Category = "crm" | "messaging" | "calendar" | "import";
 
 const CATEGORY_LABEL: Record<Category, string> = {
   crm: "CRM",
   messaging: "Messaging",
   calendar: "Calendar",
   import: "Import",
-  enrichment: "Enrichment",
 };
 
 interface Entry {
@@ -93,10 +92,11 @@ function IntegrationsPage() {
     },
     { key: "salesforce", category: "crm", name: "Salesforce", description: "Sync accounts, contacts and deals.", status: "unavailable", setup: null },
     { key: "pipedrive", category: "crm", name: "Pipedrive", description: "Sync people, organizations and deals.", status: "unavailable", setup: null },
-    ...items.map(
+    // Enrichment provider keys live on Settings → Data providers.
+    ...items.filter((item) => item.category !== "enrichment").map(
       (item): Entry => ({
         key: item.provider,
-        category: item.category === "messaging" ? "messaging" : item.category === "gtm_import" ? "import" : "enrichment",
+        category: item.category === "messaging" ? "messaging" : "import",
         name: item.name,
         description: item.description,
         status: providerStatus(item),
@@ -152,7 +152,7 @@ function IntegrationsPage() {
     <PageShell width="wide" data-testid="page-integrations">
       <PageHeader
         title="Integrations"
-        description="Connect your CRM, messaging, calendar, import and enrichment tools. Your own API keys are used before Skout's."
+        description="Connect your CRM, LinkedIn and WhatsApp messaging, calendar and Google Sheets, and import from other tools."
         actions={<GuideLink slug="integrations" label="Integrations guide" />}
       />
 
@@ -235,6 +235,13 @@ function IntegrationsPage() {
           ) : null}
         </Sheet>
       )}
+
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+        Your own enrichment provider API keys are under Data providers.
+        <Link href="/settings/data-providers" className="font-medium text-primary underline-offset-4 hover:underline">
+          Open Data providers
+        </Link>
+      </p>
     </PageShell>
   );
 }

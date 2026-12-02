@@ -7,10 +7,11 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ApiError, authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { ApiError, authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { SHEETS_CONNECTION_KEY, useGoogleSheetsApi } from "@/lib/google-sheets";
 import type { WorkbookImport } from "@/lib/workbooks-v2-import";
 import { useWorkbookSheetsApi } from "@/lib/workbooks-v2-sheets";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 /** Refusals that connecting Google again would fix. */
 export const SHEETS_CONNECTION_CODES = new Set(["SHEETS_NOT_CONNECTED", "SHEETS_RECONNECT_REQUIRED", "SHEETS_SCOPE_MISSING"]);
@@ -62,7 +63,7 @@ export function SheetsPicker({ workbookId, onPreview }: { workbookId: string; on
   if (connection.isError) {
     return (
       <Alert variant="error" onRetry={() => void connection.refetch()}>
-        {formatQueryError(connection.error, "Your Google Sheets connection could not be loaded.")}
+        {explainError(connection.error, "Your Google Sheets connection could not be loaded.")}
       </Alert>
     );
   }
@@ -86,7 +87,7 @@ export function SheetsPicker({ workbookId, onPreview }: { workbookId: string; on
             <span className="text-xs">You’ll finish in Settings; come back here afterwards.</span>
           </div>
         ) : null}
-        {connect.error ? <p className="mt-2">{formatQueryError(connect.error, "The connection could not be started.")}</p> : null}
+        {connect.error ? <p className="mt-2">{explainError(connect.error, "The connection could not be started.")}</p> : null}
       </Alert>
     );
   }
@@ -166,7 +167,7 @@ export function SheetsPicker({ workbookId, onPreview }: { workbookId: string; on
 
       {refused ? (
         <div className="space-y-2">
-          <Alert variant="error">{formatQueryError(refused, "The spreadsheet could not be read.")}</Alert>
+          <Alert variant="error">{explainError(refused, "The spreadsheet could not be read.")}</Alert>
           {SHEETS_CONNECTION_CODES.has(codeOf(refused) ?? "") ? (
             <p className="text-sm">
               <SheetsSettingsLink />

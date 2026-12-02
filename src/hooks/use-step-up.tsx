@@ -40,6 +40,24 @@ export function useStepUp() {
     [obtainReauthToken]
   );
 
+  /**
+   * Asks for the password first, then runs the action with the fresh token. For actions that always
+   * need a step-up (e.g. creating or rotating a live API key, PAPI-082), so the member is prompted
+   * before anything is sent. If the token is rejected anyway (expired), one more prompt and retry.
+   */
+  const requireStepUp = useCallback(
+    async <T,>(action: (reauthToken: string) => Promise<T>): Promise<T> => {
+      const token = await obtainReauthToken();
+      try {
+        return await action(token);
+      } catch (err) {
+        if (!isStepUpRequiredError(err)) throw err;
+        return action(await obtainReauthToken());
+      }
+    },
+    [obtainReauthToken]
+  );
+
   const modal = (
     <StepUpModal
       open={modalOpen}
@@ -51,11 +69,18 @@ export function useStepUp() {
       }}
       onCancel={() => {
         setModalOpen(false);
-        pendingRef.current?.reject(new Error("Step-up cancelled"));
+        pendingRef.current?.reject(new Error(STEP_UP_CANCELLED));
         pendingRef.current = null;
       }}
     />
   );
 
-  return { withStepUp, stepUpModal: modal };
+  return { withStepUp, requireStepUp, stepUpModal: modal };
+}
+
+const STEP_UP_CANCELLED = "Step-up cancelled";
+
+/** True when the member closed the re-authentication prompt; callers usually show nothing. */
+export function isStepUpCancelled(err: unknown): boolean {
+  return err instanceof Error && err.message === STEP_UP_CANCELLED;
 }

@@ -130,6 +130,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Matches a message that holds these words among what else it says. */
+const containing = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+
 describe("Add rows from Google Sheets", () => {
   it("is a choice under Add rows, and checks the connection only once chosen", async () => {
     show();
@@ -199,7 +202,7 @@ describe("Add rows from Google Sheets", () => {
     await within(dialog).findByLabelText("Spreadsheet link");
     type(LINK);
     click("Open");
-    expect(await within(dialog).findByText(`Refused: ${code}`)).toBeTruthy();
+    expect(await within(dialog).findByText(containing(`Refused: ${code}`))).toBeTruthy();
     expect(Boolean(within(dialog).queryByRole("link", { name: "Open Settings → Google Sheets" }))).toBe(settings);
   });
 
@@ -314,7 +317,7 @@ describe("Pull new rows", () => {
     imports.get.mockResolvedValue(skipped);
     show();
     fireEvent.click(await screen.findByRole("button", { name: /^Pull new rows from/ }));
-    expect(await screen.findByText("No rows were added to the workbook.")).toBeTruthy();
+    expect(await screen.findByText(/No rows were added to the workbook\./)).toBeTruthy();
   });
 
   it("reuses the key after a lost answer only", async () => {
@@ -336,7 +339,7 @@ describe("Pull new rows", () => {
     sheets.pull.mockRejectedValue(refusal("SHEETS_NOT_CONNECTED", "Google Sheets isn't connected."));
     show();
     fireEvent.click(await screen.findByRole("button", { name: /^Pull new rows from/ }));
-    expect(await screen.findByText("Google Sheets isn't connected.")).toBeTruthy();
+    expect(await screen.findByText(containing("Google Sheets isn't connected."))).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Settings → Google Sheets" }).getAttribute("href")).toBe("/settings/google-sheets");
   });
 

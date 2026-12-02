@@ -1,3 +1,4 @@
+import { FORMULA_ERRORS, evaluateRow, type FormulaCell } from "./workbook-formula";
 import { detectType } from "./workbooks-v2-clipboard";
 import { dataTypeLabel, type DataType, type WorkbookColumn } from "./workbooks-v2-import";
 import type { PasteResult, WorkbookCell, WorkbookRow } from "./workbooks-v2-rows";
@@ -7,6 +8,26 @@ export const MAX_PASTE_ROWS = 10_000;
 export const MAX_PASTE_CELLS = 100_000;
 export const MAX_COPY_ROWS = 10_000;
 export const SOURCE_COLUMN = "__source";
+
+/**
+ * The sources rows can be filtered by (WB2-028). The API also knows `salesforce` and `pipedrive`, which nothing imports
+ * from yet. "unknown": rows whose source is missing or not one the API writes.
+ */
+export const SOURCE_FILTERS = [
+  { value: "csv", label: "CSV" },
+  { value: "list", label: "List" },
+  { value: "smart_list", label: "Smart list" },
+  { value: "search", label: "Search" },
+  { value: "manual", label: "Added by hand" },
+  { value: "paste", label: "Pasted" },
+  { value: "hubspot", label: "HubSpot" },
+  { value: "apollo", label: "Apollo" },
+  { value: "google_sheets", label: "Google Sheets" },
+  { value: "webhook", label: "Webhook" },
+  { value: "archive", label: "Archived workbook" },
+  { value: "unknown", label: "Unknown source" },
+] as const;
+export type RowSource = (typeof SOURCE_FILTERS)[number]["value"];
 export const FROM_SKOUT = "From your Skout data";
 export const SUPPRESSED = "Suppressed";
 export const SUPPRESSED_NOTE = "This person is on your suppression list or has opted out. Enrichment, AI and action columns skip this row.";
@@ -14,7 +35,7 @@ export const SUPPRESSED_NOTE = "This person is on your suppression list or has o
 const n = (value: number) => value.toLocaleString("en-US");
 const plural = (count: number, word: string) => `${n(count)} ${word}${count === 1 ? "" : "s"}`;
 
-export const VERIFICATION: Record<string, string> = { valid: "Verified", catch_all: "Catch-all", risky: "Risky", unknown: "Unknown", unverified: "Not verified" };
+export const VERIFICATION: Record<string, string> = { valid: "Verified", catch_all: "Catch-all", risky: "Risky", unknown: "Unknown", unverified: "Not verified", invalid: "Invalid" };
 
 export function sourceLabel(source: WorkbookRow["source"]): string {
   const named = (kind: string, name: unknown) => (typeof name === "string" && name ? `${kind}: ${name}` : kind);
@@ -30,14 +51,42 @@ export function sourceLabel(source: WorkbookRow["source"]): string {
     return named("Google Sheets", tab);
   }
   if (source.type === "webhook") return "Webhook";
+  if (source.type === "archive") return "Archived workbook";
   if (source.type === "paste") return "Pasted";
   if (source.type === "manual") return "Added by hand";
-  return source.type;
+  return "Unknown source";
 }
 
 export function cellText(value: WorkbookCell["value"] | undefined): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  return value === null || value === undefined ? "" : String(value);
+  if (value === null || value === undefined) return "";
+  // Several named fields, as company data and AI columns can hold.
+  if (typeof value === "object") return Object.entries(value).map(([name, field]) => `${name}: ${cellText(field)}`).join("; ");
+  return String(value);
+}
+
+/**
+ * A saved row as the grid shows it: its formula columns worked out here from its other cells, including edits not yet
+ * saved, so they change as soon as an input does (WB2-061). The API works out and stores the same values for every row.
+ */
+export function withFormulas(row: WorkbookRow, columns: WorkbookColumn[], edits?: Record<string, string | null>): WorkbookRow {
+  const formulas = columns.filter((c) => c.type === "formula" && typeof c.config.fn === "string");
+  if (!formulas.length) return row;
+  const inputs = new Map<string, FormulaCell>(Object.entries(row.cells));
+  for (const [columnId, value] of Object.entries(edits ?? {})) inputs.set(columnId, { value });
+  for (const formula of formulas) inputs.delete(formula.id);
+  const cells = { ...row.cells };
+  for (const [columnId, result] of Array.from(evaluateRow(formulas, inputs, new Set(columns.map((c) => c.id))))) {
+    if (result.ok && result.value === null) delete cells[columnId];
+    else {
+      cells[columnId] = {
+        foundVia: null,
+        verification: null,
+        ...(result.ok ? { value: result.value, state: "found" } : { value: null, state: "error", reason: FORMULA_ERRORS[result.error] }),
+      };
+    }
+  }
+  return { ...row, cells };
 }
 
 /** What the Source column says: for a suppressed row, that first, so it is read and copied with the row. */
@@ -47,8 +96,11 @@ export const sourceText = (row: Pick<WorkbookRow, "source" | "suppressed">) => (
 export function cellProblem(cell: WorkbookCell | undefined, column: WorkbookColumn | undefined): string | null {
   if (cell?.state === "skipped" && cell.errorCode === "suppressed") return "Skipped because this person is suppressed or has opted out.";
   if (cell?.state !== "error") return null;
+  if (cell.reason) return `${cell.reason}. Check the column’s settings and the values it reads.`;
   const type = column?.config.dataType;
-  return column?.type === "input" && type ? `Doesn't fit this ${dataTypeLabel(type)} column. Kept as entered.` : "This cell has an error.";
+  return column?.type === "input" && type
+    ? `Doesn't fit this ${dataTypeLabel(type)} column, so it is kept as entered. Type a valid value to fix it.`
+    : "This cell has an error. Retry the row from its details, or change the values it reads.";
 }
 
 export interface GridColumnInfo {
@@ -58,18 +110,23 @@ export interface GridColumnInfo {
   editable: boolean;
   dataType: DataType | null;
   width: number;
+  frozen?: boolean;
 }
 
-/** The columns the grid shows: the workbook's own, less hidden ones, and where each row came from. */
-export function gridColumns(columns: WorkbookColumn[]): GridColumnInfo[] {
+/**
+ * The columns the grid shows: the workbook's own, less hidden ones, and where each row came from. `hidden` says which
+ * are hidden where that differs from what the columns themselves say, as in a saved view.
+ */
+export function gridColumns(columns: WorkbookColumn[], hidden?: ReadonlySet<string>): GridColumnInfo[] {
   const shown = columns
-    .filter((c) => !c.hidden)
+    .filter((c) => !(hidden ? hidden.has(c.id) : c.hidden))
     .map((c) => ({
       id: c.id,
       name: c.name,
       editable: c.type === "input",
       dataType: c.type === "input" ? (c.config.dataType ?? "text") : null,
-      width: typeof (c as { width?: unknown }).width === "number" ? (c as unknown as { width: number }).width : 180,
+      width: c.width ?? 180,
+      ...(c.frozen ? { frozen: true } : {}),
     }));
   return shown.length ? [...shown, { id: SOURCE_COLUMN, name: "Source", editable: false, dataType: null, width: 170 }] : [];
 }

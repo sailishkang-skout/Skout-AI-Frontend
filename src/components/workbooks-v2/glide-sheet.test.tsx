@@ -18,7 +18,7 @@ vi.mock("@glideapps/glide-data-grid", () => ({
 }));
 
 const view = (over: Partial<CellView> = {}): CellView => ({ text: "a", editable: true, ...over });
-const theme = { invalid: { bgCell: "amber" }, pending: { textDark: "grey" }, suppressed: { bgCell: "shaded" }, fixed: { bgCell: "plain" } };
+const theme = { invalid: { bgCell: "amber" }, pending: { textDark: "grey" }, suppressed: { bgCell: "shaded" }, attention: { bgCell: "#aa0" }, muted: { textDark: "#999" }, fixed: { bgCell: "plain" } };
 
 function show(over: Partial<SheetProps> = {}) {
   const props: SheetProps = {

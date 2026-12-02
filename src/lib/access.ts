@@ -62,3 +62,12 @@ export function useFeatureOn(feature: ProductFeature): boolean {
   const { data } = useQuery<AccessState>({ queryKey: ACCESS_QUERY_KEY, enabled: false });
   return isFeatureOn(data?.features, feature);
 }
+
+/**
+ * Whether a switch is known to be on, from the same loaded access state. For changes that must happen only then: unlike
+ * `useFeatureOn`, unknown counts as off.
+ */
+export function useFeatureGranted(feature: ProductFeature): boolean {
+  const { data } = useQuery<AccessState>({ queryKey: ACCESS_QUERY_KEY, enabled: false });
+  return data?.features?.[feature] === true;
+}

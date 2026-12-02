@@ -91,6 +91,9 @@ const previewButton = () => screen.getByRole("button", { name: "Preview records"
 const sentBody = (call = 0) => crmApi.preview.mock.calls[call]![1];
 const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
+/** Matches a message that holds these words among what else it says. */
+const containing = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+
 describe("Import from your CRM", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -330,7 +333,7 @@ describe("Import from your CRM", () => {
     show();
     await ready();
     fireEvent.click(previewButton());
-    expect(await screen.findByText(message)).toBeTruthy();
+    expect(await screen.findByText(containing(message))).toBeTruthy();
     expect(Boolean(screen.queryByRole("button", { name: "Reconnect HubSpot" }))).toBe(offersReconnect);
     expect(screen.queryByText("Map the columns")).toBeNull();
     if (offersReconnect) await waitFor(() => expect(crmApi.sources.mock.calls.length).toBeGreaterThan(1));

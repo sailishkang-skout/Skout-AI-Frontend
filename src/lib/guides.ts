@@ -21,7 +21,8 @@ export type GuideSlug =
   | "analytics"
   | "automation-rules"
   | "alert-notifications"
-  | "draft-auto-approve";
+  | "draft-auto-approve"
+  | "workbooks-v2";
 
 export type GuideGroup = "Discover" | "Activate" | "Outreach" | "CRM" | "Workspace";
 
@@ -37,6 +38,14 @@ export interface GuideMeta {
 export const GUIDE_GROUPS: GuideGroup[] = ["Discover", "Activate", "Outreach", "CRM", "Workspace"];
 
 export const GUIDES: GuideMeta[] = [
+  {
+    slug: "workbooks-v2",
+    title: "Workbooks V2 (beta)",
+    summary: "Add rows, add a column, run it, check the results and export: the whole flow, step by step.",
+    relatedHref: "/enrichment/workbooks-v2",
+    relatedLabel: "Workbooks V2",
+    group: "Discover",
+  },
   {
     slug: "search-icp",
     title: "ICP & prospect search",

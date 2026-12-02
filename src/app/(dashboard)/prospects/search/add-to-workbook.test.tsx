@@ -74,7 +74,7 @@ describe("Search — Add to workbook", () => {
     expect(sent()).toHaveLength(1);
     expect(sent()[0]![0]).toBe("/api/v1/workbooks-v2/w1/prospect-imports");
     expect(JSON.parse(sent()[0]![1].body)).toEqual({ source: { type: "search" }, selection: { prospectIds: ["p-1", "p-3"] } });
-    expect(screen.getByRole("link", { name: "Open Workbooks V2" }).getAttribute("href")).toBe("/enrichment/workbooks-v2");
+    expect(screen.getByRole("link", { name: "Open Workbooks V2" }).getAttribute("href")).toBe("/enrichment/workbooks-v2/w1");
     // The selection is spent, so the dock goes.
     expect(screen.queryByTestId("selection-dock")).toBeNull();
   });
@@ -94,7 +94,7 @@ describe("Search — Add to workbook", () => {
     await show();
     pick(2);
     await addTo(/Leads/);
-    expect(await screen.findByText("This workbook already holds its limit of 100,000 rows.")).toBeTruthy();
+    expect(await screen.findByText(/This workbook already holds its limit of 100,000 rows\. Delete rows you don’t need/)).toBeTruthy();
     expect(screen.getByTestId("selection-dock")).toBeTruthy();
     expect((screen.getByLabelText("Select Person 2") as HTMLInputElement).checked).toBe(true);
   });

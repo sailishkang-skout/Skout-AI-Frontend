@@ -10,10 +10,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { DEDUPE_OPTIONS, useWorkbookImportApi, type DedupeKey, type WorkbookColumn } from "@/lib/workbooks-v2-import";
 import { exampleRequest, keyColumns, lastResultText, useWorkbookWebhookApi, webhookKey, type WorkbookWebhook } from "@/lib/workbooks-v2-webhook";
 import { rowsKey } from "./use-row-window";
+import { explainError } from "@/lib/workbooks-v2-errors";
+import { useEditHint } from "@/lib/workbook-access";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
@@ -98,6 +100,7 @@ function DuplicateSetting({ webhook, columns, busy, onSave }: { webhook: Workboo
  * workbook's id as `key`, so nothing carries over to another workbook.
  */
 export function WebhookCard({ workbook, canEdit }: { workbook: { id: string; name: string }; canEdit: boolean }) {
+  const editHint = useEditHint("Someone who can edit this workbook can create one.");
   const workbookId = workbook.id;
   const api = useWorkbookWebhookApi();
   const columnsApi = useWorkbookImportApi();
@@ -165,7 +168,7 @@ export function WebhookCard({ workbook, canEdit }: { workbook: { id: string; nam
           {query.isPending ? <p className="text-muted-foreground">Loading…</p> : null}
           {query.isError ? (
             <Alert variant="warning" onRetry={() => void query.refetch()}>
-              {formatQueryError(query.error, "This workbook’s webhook could not be loaded.")}
+              {explainError(query.error, "This workbook’s webhook could not be loaded.")}
             </Alert>
           ) : null}
 
@@ -186,7 +189,7 @@ export function WebhookCard({ workbook, canEdit }: { workbook: { id: string; nam
                 {issue.isPending ? "Creating…" : "Create webhook"}
               </Button>
             ) : (
-              <p className="text-muted-foreground">No webhook has been set up. Someone who can edit this workbook can create one.</p>
+              <p className="text-muted-foreground">No webhook has been set up. {editHint}</p>
             )
           ) : null}
 
@@ -226,7 +229,7 @@ export function WebhookCard({ workbook, canEdit }: { workbook: { id: string; nam
                   </div>
                   {columns.isError ? (
                     <Alert variant="warning" onRetry={() => void columns.refetch()}>
-                      {formatQueryError(columns.error, "This workbook’s columns could not be loaded.")}
+                      {explainError(columns.error, "This workbook’s columns could not be loaded.")}
                     </Alert>
                   ) : null}
                   {columns.data ? (
@@ -257,8 +260,8 @@ export function WebhookCard({ workbook, canEdit }: { workbook: { id: string; nam
             </>
           ) : null}
 
-          {issue.error ? <Alert variant="error">{formatQueryError(issue.error, "A token could not be created. Try again.")}</Alert> : null}
-          {change.error ? <Alert variant="error">{formatQueryError(change.error, "That change could not be saved.")}</Alert> : null}
+          {issue.error ? <Alert variant="error">{explainError(issue.error, "A token could not be created. Try again.")}</Alert> : null}
+          {change.error ? <Alert variant="error">{explainError(change.error, "That change could not be saved.")}</Alert> : null}
         </section>
 
         {confirming ? (

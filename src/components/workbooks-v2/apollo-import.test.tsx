@@ -87,6 +87,9 @@ const previewButton = () => screen.getByRole("button", { name: "Preview contacts
 const radio = (name: string | RegExp) => screen.getByRole("radio", { name }) as HTMLInputElement;
 const sent = (call = 0) => ({ body: apollo.preview.mock.calls[call]![1], key: apollo.preview.mock.calls[call]![2] });
 
+/** Matches a message that holds these words among what else it says. */
+const containing = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+
 describe("Add rows from Apollo", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -283,7 +286,7 @@ describe("Add rows from Apollo", () => {
     apollo.preview.mockRejectedValue(refusal(code, `Refused: ${code}`, status));
     const dialog = await ready();
     fireEvent.click(previewButton());
-    expect(await within(dialog).findByText(`Refused: ${code}`)).toBeTruthy();
+    expect(await within(dialog).findByText(containing(`Refused: ${code}`))).toBeTruthy();
     expect(Boolean(within(dialog).queryByRole("link", { name: "Open Settings → Integrations" }))).toBe(settings);
     // The next attempt is a new request.
     fireEvent.click(previewButton());

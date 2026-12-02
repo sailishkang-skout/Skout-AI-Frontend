@@ -10,14 +10,19 @@ export interface SheetColumn {
   id: string;
   title: string;
   width: number;
+  /** Has actions of its own, opened from its heading. */
+  menu?: boolean;
 }
 
 export interface CellView {
   text: string;
   editable: boolean;
   loading?: boolean;
-  /** `invalid`: kept but flagged. `pending`: not saved yet. `suppressed`: a row columns will skip. */
-  tone?: "invalid" | "pending" | "suppressed";
+  /**
+   * `invalid`: flagged or failed. `pending`: not saved or not finished. `suppressed`: a row columns will skip.
+   * `attention`: needs a value filled in. `muted`: nothing found, or skipped.
+   */
+  tone?: "invalid" | "pending" | "suppressed" | "attention" | "muted";
   /** A label drawn under the value. */
   badge?: string;
 }
@@ -43,4 +48,13 @@ export interface SheetProps {
   onSelection: (selection: SheetSelection | null) => void;
   onVisibleRows: (first: number, last: number) => void;
   height: number;
+  /** How many columns stay in place on the left while the rest scroll. */
+  freeze?: number;
+  /** Ticked rows, as grid positions. */
+  selectedRows?: number[];
+  onSelectedRows?: (rows: number[]) => void;
+  /** A column being dragged wider or narrower, and `done` once let go. */
+  onResize?: (col: number, width: number, done: boolean) => void;
+  onMove?: (from: number, to: number) => void;
+  onHeaderMenu?: (col: number) => void;
 }

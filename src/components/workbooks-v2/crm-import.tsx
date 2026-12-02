@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useFeatureOn } from "@/lib/access";
-import { ApiError, authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { ApiError, authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { useCrmApi } from "@/lib/crm";
 import { OBJECT_LABEL, importBody, selectionProblem, useWorkbookCrmApi, type CrmObject, type CrmProvider, type CrmSelection } from "@/lib/workbooks-v2-crm";
 import { isRunning, useWorkbookImportApi } from "@/lib/workbooks-v2-import";
@@ -16,6 +16,7 @@ import { POLL_MS } from "./csv-import";
 import { CrmFieldPicker, CrmSelectionPicker } from "./crm-selection";
 import { ImportConfirm } from "./import-confirm";
 import { ImportProgress } from "./import-progress";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const KEY = "workbooks-v2";
 
@@ -32,21 +33,21 @@ const codeOf = (error: unknown) => (error instanceof ApiError ? (error.body as {
 const RECONNECT = new Set(["CRM_RECONNECT_REQUIRED", "CRM_SCOPE_MISSING", "CRM_NOT_CONNECTED"]);
 
 /** Shown where CRM is part of the workspace's plan; the API refuses it elsewhere. */
-export function CrmImport({ workbook }: { workbook: { id: string; name: string } }) {
-  return useFeatureOn("crm") ? <CrmImportCard workbook={workbook} /> : null;
+export function CrmImport({ workbook, startOpen }: { workbook: { id: string; name: string }; startOpen?: boolean }) {
+  return useFeatureOn("crm") ? <CrmImportCard workbook={workbook} startOpen={startOpen} /> : null;
 }
 
 /**
  * "Import from your CRM" (WB2-023): choose a connected CRM, contacts or companies, which records and which fields,
  * check the preview and mapping, confirm, and follow the import. The preview and progress are the CSV import's own.
  */
-function CrmImportCard({ workbook }: { workbook: { id: string; name: string } }) {
+function CrmImportCard({ workbook, startOpen = false }: { workbook: { id: string; name: string }; startOpen?: boolean }) {
   const api = useWorkbookCrmApi();
   const imports = useWorkbookImportApi();
   const crm = useCrmApi();
   const client = useQueryClient();
   const authReady = useAuthReady();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [provider, setProvider] = useState("");
   const [object, setObject] = useState<CrmObject>("contact");
   const [selection, setSelection] = useState<CrmSelection>({ kind: "all" });
@@ -167,7 +168,7 @@ function CrmImportCard({ workbook }: { workbook: { id: string; name: string } })
               {!item ? (
                 current.isError ? (
                   <Alert variant="error" onRetry={() => void current.refetch()}>
-                    {formatQueryError(current.error, "This import could not be loaded.")}
+                    {explainError(current.error, "This import could not be loaded.")}
                   </Alert>
                 ) : (
                   <p className="text-sm text-muted-foreground">Loading the import…</p>
@@ -193,7 +194,7 @@ function CrmImportCard({ workbook }: { workbook: { id: string; name: string } })
                     item={item}
                     closeLabel="Import more"
                     downloading={download.isPending}
-                    downloadError={download.error ? formatQueryError(download.error, "The report could not be downloaded.") : null}
+                    downloadError={download.error ? explainError(download.error, "The report could not be downloaded.") : null}
                     onDownload={() => download.mutate(item.id)}
                     onClose={restart}
                   />
@@ -202,7 +203,7 @@ function CrmImportCard({ workbook }: { workbook: { id: string; name: string } })
             </div>
           ) : sources.isError ? (
             <Alert variant="error" onRetry={() => void sources.refetch()}>
-              {formatQueryError(sources.error, "Your CRMs could not be loaded.")}
+              {explainError(sources.error, "Your CRMs could not be loaded.")}
             </Alert>
           ) : !sources.data ? (
             <p className="text-sm text-muted-foreground">Loading your CRMs…</p>
@@ -251,7 +252,7 @@ function CrmImportCard({ workbook }: { workbook: { id: string; name: string } })
                   ) : null}
                 </Alert>
               ) : null}
-              {connect.error ? <Alert variant="error">{formatQueryError(connect.error, "The connection could not be started.")}</Alert> : null}
+              {connect.error ? <Alert variant="error">{explainError(connect.error, "The connection could not be started.")}</Alert> : null}
 
               {connected ? (
                 <>
@@ -278,7 +279,7 @@ function CrmImportCard({ workbook }: { workbook: { id: string; name: string } })
                   {info.isError ? (
                     <div className="space-y-2">
                       <Alert variant="error" onRetry={() => void info.refetch()}>
-                        {formatQueryError(info.error, "These records could not be read.")}
+                        {explainError(info.error, "These records could not be read.")}
                       </Alert>
                       {reconnect && RECONNECT.has(codeOf(info.error) ?? "") ? connectButton(`Reconnect ${chosen!.label}`) : null}
                     </div>
@@ -304,7 +305,7 @@ function CrmImportCard({ workbook }: { workbook: { id: string; name: string } })
                       />
                       {preview.error ? (
                         <div className="space-y-2">
-                          <Alert variant="error">{formatQueryError(preview.error, "The records could not be previewed.")}</Alert>
+                          <Alert variant="error">{explainError(preview.error, "The records could not be previewed.")}</Alert>
                           {reconnect && RECONNECT.has(codeOf(preview.error) ?? "") ? connectButton(`Reconnect ${chosen!.label}`) : null}
                         </div>
                       ) : null}

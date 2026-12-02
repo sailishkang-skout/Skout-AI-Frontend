@@ -7,10 +7,11 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ApiError, authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { ApiError, authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { MAX_APOLLO_STAGES, apolloBody, apolloProblem, useWorkbookApolloApi, type ApolloSelection, type ApolloSource } from "@/lib/workbooks-v2-apollo";
 import type { WorkbookImport } from "@/lib/workbooks-v2-import";
 import { CrmFieldPicker } from "./crm-selection";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const n = (value: number) => value.toLocaleString("en-US");
 
@@ -145,7 +146,7 @@ export function ApolloPicker({ workbookId, onPreview }: { workbookId: string; on
     return (
       <div className="space-y-2">
         <Alert variant="error" onRetry={() => void source.refetch()}>
-          {formatQueryError(source.error, "Apollo could not be read.")}
+          {explainError(source.error, "Apollo could not be read.")}
         </Alert>
         {KEY_CODES.has(codeOf(source.error) ?? "") ? (
           <p className="text-sm">
@@ -201,7 +202,7 @@ export function ApolloPicker({ workbookId, onPreview }: { workbookId: string; on
       />
       {preview.error ? (
         <div className="space-y-2">
-          <Alert variant="error">{formatQueryError(preview.error, "The contacts could not be previewed.")}</Alert>
+          <Alert variant="error">{explainError(preview.error, "The contacts could not be previewed.")}</Alert>
           {KEY_CODES.has(codeOf(preview.error) ?? "") ? (
             <p className="text-sm">
               <SettingsLink>Open Settings → Integrations</SettingsLink>

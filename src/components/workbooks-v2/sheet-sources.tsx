@@ -5,11 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ApiError, authQueryOptions, formatQueryError, useAuthReady } from "@/lib/api-client";
+import { ApiError, authQueryOptions, useAuthReady } from "@/lib/api-client";
 import type { WorkbookImport } from "@/lib/workbooks-v2-import";
 import { sheetSourcesKey, useWorkbookSheetsApi, type SheetSource } from "@/lib/workbooks-v2-sheets";
 import { POLL_MS } from "./csv-import";
 import { SHEETS_CONNECTION_CODES, SheetsSettingsLink, codeOf } from "./sheets-picker";
+import { explainError } from "@/lib/workbooks-v2-errors";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
@@ -55,7 +56,7 @@ export function SheetSources({ workbookId, onImport }: { workbookId: string; onI
   if (sources.isError) {
     return (
       <Alert variant="warning" onRetry={() => void sources.refetch()}>
-        {formatQueryError(sources.error, "This workbook’s Google Sheets could not be loaded.")}
+        {explainError(sources.error, "This workbook’s Google Sheets could not be loaded.")}
       </Alert>
     );
   }
@@ -110,7 +111,7 @@ export function SheetSources({ workbookId, onImport }: { workbookId: string; onI
       </ul>
       {pull.error ? (
         <div className="space-y-2">
-          <Alert variant="error">{formatQueryError(pull.error, "New rows could not be pulled.")}</Alert>
+          <Alert variant="error">{explainError(pull.error, "New rows could not be pulled.")}</Alert>
           {SHEETS_CONNECTION_CODES.has(codeOf(pull.error) ?? "") ? (
             <p className="text-sm">
               <SheetsSettingsLink />
@@ -118,7 +119,7 @@ export function SheetSources({ workbookId, onImport }: { workbookId: string; onI
           ) : null}
         </div>
       ) : null}
-      {forget.error ? <Alert variant="error">{formatQueryError(forget.error, "That could not be stopped.")}</Alert> : null}
+      {forget.error ? <Alert variant="error">{explainError(forget.error, "That could not be stopped.")}</Alert> : null}
       <p className="text-xs text-muted-foreground">Rows are added only when you pull. Existing rows are never changed.</p>
     </section>
   );

@@ -11,7 +11,8 @@ export type Cells = Record<string, string | null>;
 export type Change =
   /** A row typed into the empty row. `temp` names it until the API gives it an id. */
   | { kind: "add"; key: string; temp: string; cells: Record<string, string> }
-  | { kind: "edit"; key: string; row: number | { temp: string }; cells: Cells }
+  /** `before`: what the cells held, for undoing the edit. */
+  | { kind: "edit"; key: string; row: number | { temp: string }; cells: Cells; before?: Cells }
   /** Anything else that must keep its place in the order, such as a paste. */
   | { kind: "task"; key: string; label: string; run: () => Promise<void>; refused?: (error: unknown) => void };
 
@@ -30,7 +31,7 @@ export interface QueueState {
 
 export interface QueueHandlers {
   add: (change: Extract<Change, { kind: "add" }>) => Promise<{ id: number }>;
-  edit: (rowId: number, cells: Cells) => Promise<void>;
+  edit: (rowId: number, cells: Cells, before?: Cells) => Promise<void>;
   /** A change the API refused: it will not be tried again. */
   refused: (change: Change, error: unknown) => void;
   /** Whether sending the same request again could work. */
@@ -104,7 +105,7 @@ export class EditQueue {
     const rowId = typeof change.row === "number" ? change.row : this.ids.get(change.row.temp);
     // The row it belonged to was never created.
     if (rowId === undefined) return;
-    await this.handlers.edit(rowId, change.cells);
+    await (change.before ? this.handlers.edit(rowId, change.cells, change.before) : this.handlers.edit(rowId, change.cells));
   }
 
   private async run() {
