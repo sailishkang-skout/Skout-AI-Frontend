@@ -334,8 +334,10 @@ export function DexterChat({ context, offsetLeft = false }: DexterChatProps) {
   });
 
   const confirmTool = useMutation({
-    mutationFn: (preview: ToolActionPreview) =>
-      api.executeTool(preview.toolName, preview.args),
+    mutationFn: (preview: ToolActionPreview) => {
+      if (!preview.previewId) throw new Error("This preview can no longer be confirmed. Ask again.");
+      return api.executeTool(preview.previewId);
+    },
     onSuccess: (res, preview) => {
       void queryClient.invalidateQueries({ queryKey: ["sequences"] });
       // §8.13 SP-13 — /ai/execute-tool's `result` carries each tool's full raw output (runId,
@@ -347,7 +349,7 @@ export function DexterChat({ context, offsetLeft = false }: DexterChatProps) {
       const isDraftContent = preview.toolName === "draft_content" && result?.success;
       setTurns((prev) =>
         prev.map((t) =>
-          t.toolPreview?.toolName === preview.toolName && !t.toolPreviewDone
+          t.toolPreview?.previewId === preview.previewId && !t.toolPreviewDone
             ? {
                 ...t,
                 toolPreviewDone: true,

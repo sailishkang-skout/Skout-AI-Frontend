@@ -32,6 +32,13 @@ export function useActivationRulesApi() {
     listRuns: (ruleId: string) =>
       fetchApi<{ data: ActivationRuleRun[] }>(`/api/v1/activation-rules/${ruleId}/runs`),
 
+    /** Runs a firing the Policy Gateway held for approval (owners and admins). */
+    approveRun: (runId: string) =>
+      fetchApi<{ data: { status: "approved" } }>(`/api/v1/activation-rules/runs/${runId}/approve`, {
+        method: "POST",
+      }),
+
+    /** Reverses a run, or dismisses a held one (nothing ran, so nothing is undone). */
     reverseRun: (runId: string) =>
       fetchApi<{ data: { reversed: boolean } }>(`/api/v1/activation-rules/runs/${runId}/reverse`, {
         method: "POST",
