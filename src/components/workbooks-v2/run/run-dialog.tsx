@@ -215,7 +215,9 @@ function Numbers({ preview, column }: { preview: RunPreview; column: WorkbookCol
         <dd className="font-medium tabular-nums">{typeof value === "number" ? n(value) : value}</dd>
       </div>
     ) : null;
-  const reasons = [...preview.missingInputs, ...(preview.confirmation?.skipped ?? [])];
+  // For an action, the confirmation's list names the missing inputs again: each reason is shown once, with its count.
+  const confirmed = preview.confirmation?.skipped ?? [];
+  const reasons = [...preview.missingInputs.filter((r) => !confirmed.some((c) => c.reason === r.reason)), ...confirmed];
   return (
     <div className="space-y-3">
       <dl aria-label="Rows" className="divide-y">
