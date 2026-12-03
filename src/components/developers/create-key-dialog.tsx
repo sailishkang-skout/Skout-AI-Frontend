@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -49,6 +49,7 @@ export function CreateKeyDialog({
   error,
   canCreateLiveKeys,
   liveKeyBlock,
+  suggestedIp = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -57,6 +58,8 @@ export function CreateKeyDialog({
   error: string | null;
   canCreateLiveKeys: boolean;
   liveKeyBlock: LiveKeyBlock | null;
+  /** The creator's current address, filled into the allowlist when the dialog opens. */
+  suggestedIp?: string | null;
 }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<"test" | "live">("test");
@@ -66,6 +69,11 @@ export function CreateKeyDialog({
   const [dailyCap, setDailyCap] = useState("");
   const [monthlyCap, setMonthlyCap] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Every key needs an allowlist (F-6); start from the address the creator is on.
+  useEffect(() => {
+    if (open && suggestedIp) setIps((cur) => (cur.trim() ? cur : suggestedIp));
+  }, [open, suggestedIp]);
 
   const toggleScope = (scope: ApiKeyScope) =>
     setScopes((cur) => (cur.includes(scope) ? cur.filter((s) => s !== scope) : [...cur, scope]));
@@ -77,6 +85,7 @@ export function CreateKeyDialog({
     const monthly = parseCap(monthlyCap);
     if (!name.trim()) return setFormError("Give the key a name.");
     if (scopes.length === 0) return setFormError("Pick at least one scope.");
+    if (parseIpList(ips).length === 0) return setFormError("Add at least one IP address the key will be used from.");
     if (!Number.isInteger(expires) || expires < 1 || expires > MAX_KEY_LIFETIME_DAYS) {
       return setFormError(`Expiry must be between 1 and ${MAX_KEY_LIFETIME_DAYS} days.`);
     }
@@ -128,7 +137,7 @@ export function CreateKeyDialog({
         </fieldset>
 
         <label className="block space-y-1 text-sm">
-          <span className="font-medium">IP allowlist (optional)</span>
+          <span className="font-medium">IP allowlist</span>
           <textarea
             className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
             rows={2}
@@ -136,7 +145,10 @@ export function CreateKeyDialog({
             onChange={(e) => setIps(e.target.value)}
             placeholder="203.0.113.10, 198.51.100.0/24"
           />
-          <span className="block text-xs text-muted-foreground">Leave empty to allow any IP. Separate entries with commas or new lines.</span>
+          <span className="block text-xs text-muted-foreground">
+            Required. The key works only from these addresses or blocks (/8 or narrower). Your current address is filled in; add your
+            servers&apos; addresses. Separate entries with commas or new lines.
+          </span>
         </label>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

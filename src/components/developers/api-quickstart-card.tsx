@@ -21,10 +21,12 @@ const EXAMPLES: Record<Example, { label: string; note: string; scope: string }> 
   },
 };
 
-/** The key the example uses: a usable test key first (safe to try), then a live one. Never the full key. */
+/**
+ * The key the example uses: a usable test key, never the full key. Live keys sign each request instead of
+ * sending the key (security review F-6), so a one-line curl only works with a test key.
+ */
 export function quickstartKey(keys: ApiKeyView[]): ApiKeyView | null {
-  const usable = keys.filter((k) => k.status === "active" || k.status === "grace");
-  return usable.find((k) => k.type === "test") ?? usable[0] ?? null;
+  return keys.find((k) => k.type === "test" && (k.status === "active" || k.status === "grace")) ?? null;
 }
 
 export function quickstartSnippet(example: Example, maskedKey: string): string {
@@ -109,7 +111,7 @@ export function ApiQuickstartCard() {
           {EXAMPLES[example].note}{" "}
           {key
             ? `The example uses your key "${key.name}". For security we only show its first characters; paste the full key you saved when you created it.`
-            : "Create a key above first; test keys are free and return sample data."}
+            : "Create a test key above first; test keys are free and return sample data. Live keys sign each request instead of sending the key: see the API docs."}
         </p>
       </CardContent>
     </Card>

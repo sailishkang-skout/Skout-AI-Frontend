@@ -46,11 +46,11 @@ function renderCard() {
 }
 
 describe("quickstart helpers (PAPI-085)", () => {
-  it("prefers a usable test key, then a live one, and skips revoked or expired keys", () => {
+  it("uses a usable test key only: live keys sign requests (F-6), so a Bearer curl can't use them", () => {
     const live = key({ id: "l", type: "live", masked_key: "sk_live_bbbbbbbbbbbb_••••" });
     const test = key({ id: "t" });
     expect(quickstartKey([live, test])?.id).toBe("t");
-    expect(quickstartKey([live, key({ id: "t", status: "revoked" })])?.id).toBe("l");
+    expect(quickstartKey([live, key({ id: "t", status: "revoked" })])).toBeNull();
     expect(quickstartKey([key({ status: "expired" })])).toBeNull();
   });
 
@@ -81,7 +81,7 @@ describe("ApiQuickstartCard (PAPI-085)", () => {
   it("uses a placeholder and says to create a key when there are none", async () => {
     mockListKeys.mockResolvedValue({ data: [] });
     renderCard();
-    expect(await screen.findByText(/Create a key above first/)).toBeTruthy();
+    expect(await screen.findByText(/Create a test key above first/)).toBeTruthy();
     expect(screen.getByTestId("quickstart-snippet").textContent).toContain("sk_test_your_key");
   });
 
