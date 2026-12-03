@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { RefOption } from "@/lib/workbooks-v2-columns";
-import { CONDITION_OPS, MAX_RULES, isGroup, newGroup, newRule, type ConditionDraft, type ConditionOp, type GroupDraft, type Match, type RuleDraft } from "@/lib/workbooks-v2-settings";
+import { CONDITION_OPS, MAX_RULES, SENIORITY_LEVELS, isGroup, newGroup, newRule, type ConditionDraft, type ConditionOp, type GroupDraft, type Match, type RuleDraft } from "@/lib/workbooks-v2-settings";
 
 /**
  * "Only run if" (WB2-075): comparisons chosen from lists, joined by "and" or "or", with one level of bracketed groups,
@@ -99,7 +99,19 @@ function Rule({ number, rule, options, onChange }: { number: string; rule: RuleD
           ))}
         </Select>
       </label>
-      {needs === "nothing" ? null : (
+      {needs === "seniority" ? (
+        <label className="min-w-32 flex-1 space-y-1">
+          <span className="sr-only">Condition {number} value</span>
+          <Select value={rule.value} onChange={(e) => onChange({ ...rule, value: e.target.value })}>
+            <option value="">Choose a seniority…</option>
+            {SENIORITY_LEVELS.map((l) => (
+              <option key={l.level} value={l.level}>
+                {l.label}
+              </option>
+            ))}
+          </Select>
+        </label>
+      ) : needs === "nothing" ? null : (
         <label className="min-w-32 flex-1 space-y-1">
           <span className="sr-only">Condition {number} value</span>
           <Input value={rule.value} maxLength={1000} placeholder={needs === "list" ? "Values, separated by commas" : "Value"} onChange={(e) => onChange({ ...rule, value: e.target.value })} />

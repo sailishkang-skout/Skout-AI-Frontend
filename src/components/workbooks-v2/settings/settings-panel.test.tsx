@@ -147,6 +147,20 @@ describe("Column settings", () => {
     });
   });
 
+  it("asks for a seniority of at least a level, from a list, on a text column only (PRD D8)", async () => {
+    await show(MAPPED);
+    await click("Add condition");
+    choose("Condition 1 column", SCORE);
+    choose("Condition 1 comparison", "seniority_at_least");
+    expect(summary()).toContain("isn’t a text column");
+    choose("Condition 1 column", FIRST);
+    expect(summary()).toBe("Choose a seniority for “First name”.");
+    choose("Condition 1 value", "vp");
+    expect(summary()).toBe("Run only if First name is a seniority of at least VP.");
+    await click("Save settings");
+    expect(saved().condition).toEqual({ match: "all", rules: [{ columnId: FIRST, op: "seniority_at_least", value: "vp" }] });
+  });
+
   it("removes a condition and a maximum entirely", async () => {
     await show({ ...MAPPED, maxCreditsPerRow: 4, condition: { match: "all", rules: [{ columnId: SCORE, op: "has_value" }] } });
     await click("Remove condition 1");

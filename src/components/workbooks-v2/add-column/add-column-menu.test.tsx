@@ -27,10 +27,10 @@ let routes: Record<string, (body: unknown) => unknown>;
 const added = () => api.mock.calls.filter(([p, init]) => p === `${W}/columns` && init?.method === "POST").map(([, init]) => JSON.parse(init.body));
 const onAdded = vi.fn();
 
-function show() {
+function show(shown: WorkbookColumn[] = columns) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AddColumnMenu workbookId="w1" columns={columns} onAdded={onAdded} />
+      <AddColumnMenu workbookId="w1" columns={shown} onAdded={onAdded} />
     </QueryClientProvider>
   );
   fireEvent.click(screen.getByRole("button", { name: "Add column" }));
@@ -217,12 +217,31 @@ describe("Add column", () => {
     expect(added()).toEqual([]);
   });
 
+  it("lets Add to list use the emails a Find work email column found (WB2-074)", async () => {
+    const FOUND = "aaaaaaaa-0000-0000-0000-000000000009";
+    routes["GET /api/v1/lists"] = () => ({ data: [{ id: "list-1", name: "Targets" }] });
+    routes[`GET ${W}/columns/input-suggestions?operation=find_email`] = () => ({ data: { inputs: { fullName: { columnId: NAME }, companyDomain: { columnId: DOMAIN } }, ambiguous: [] } });
+    show([...columns.filter((c) => c.id !== LINKEDIN), { id: FOUND, name: "Work email", type: "enrichment", operation: "find_email", config: {} }]);
+    pick("Add to list");
+    await waitFor(() => expect((dialog().getByLabelText("Email") as HTMLSelectElement).value).toBe(FOUND));
+    choose("List", "list-1");
+    // Without an email or a LinkedIn URL, nobody could be told apart.
+    choose("Email", "");
+    await submit();
+    expect(problem()).toContain("Choose an email or a LinkedIn URL column");
+    choose("Email", FOUND);
+    await submit();
+    await closed();
+    expect(added().map((c) => c.config)).toEqual([{ listId: "list-1", inputs: { email: { columnId: FOUND }, fullName: { columnId: NAME }, companyDomain: { columnId: DOMAIN } } }]);
+  });
+
   it("sets up actions without running them", async () => {
     routes["GET /api/v1/lists"] = () => ({ data: [{ id: "list-1", name: "Targets" }] });
     routes[`GET ${W}/crm-targets/hubspot/contact`] = () => ({ data: { requiredFields: [["email"]], fields: [{ name: "email", label: "Email address", type: "string" }] } });
     show();
     pick("Add to list");
     await waitFor(() => expect(dialog().getByRole("option", { name: "Targets" })).toBeTruthy());
+    await waitFor(() => expect((dialog().getByLabelText("LinkedIn URL") as HTMLSelectElement).value).toBe(LINKEDIN));
     choose("List", "list-1");
     await submit();
     await closed();
@@ -243,7 +262,7 @@ describe("Add column", () => {
     fireEvent.click(dialog().getByRole("checkbox", { name: "Full name" }));
     await submit();
     expect(added().map((c) => [c.operation, c.config])).toEqual([
-      ["add_to_list", { listId: "list-1" }],
+      ["add_to_list", { listId: "list-1", inputs: { linkedinUrl: { columnId: LINKEDIN } } }],
       ["push_to_crm", { provider: "hubspot", object: "contact", mapping: [{ crmField: "email", columnId: NAME }] }],
       ["send_to_webhook", { url: "https://example.com/hook", columns: [{ columnId: NAME }] }],
     ]);
