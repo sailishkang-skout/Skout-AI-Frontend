@@ -16,6 +16,7 @@ import { BuyingCommitteeCard } from "@/components/crm/buying-committee-card";
 import { AuditLogTimeline } from "@/components/crm/audit-log-timeline";
 import { DealFormSheet } from "@/components/crm/deal-form-sheet";
 import { NextBestActionCard } from "@/components/crm/next-best-action-card";
+import { DealRiskCard } from "@/components/proactive/deal-risk-card";
 import { useCompaniesApi } from "@/lib/crm/companies";
 import { useDealsApi } from "@/lib/crm/deals";
 import { usePipelinesApi } from "@/lib/crm/pipelines";
@@ -139,6 +140,7 @@ export default function DealDetailPage() {
         </Card>
       )}
 
+      <DealRiskCard dealId={id} />
       <NextBestActionCard entityType="deal" entityId={id} />
 
       <BuyingCommitteeCard dealId={id} companyId={data.companyId} />

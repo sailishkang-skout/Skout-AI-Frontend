@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { useAutomationsApi } from "@/lib/automations";
+import { useAdvancedApi } from "@/lib/advanced";
 
 function automationStatusTone(status: string): NonNullable<BadgeProps["tone"]> {
   switch (status) {
@@ -44,6 +45,18 @@ export default function WorkflowStudioPage() {
       queryClient.invalidateQueries({ queryKey: ["automations"] });
       setName("");
       router.push(`/workflows/${res.data.id}`);
+    },
+  });
+
+  // Phase E / N7 — describe a workflow in words; the AI draft opens in the editor, unpublished.
+  const advanced = useAdvancedApi();
+  const [describe, setDescribe] = useState("");
+  const draft = useMutation({
+    mutationFn: () => advanced.draftWorkflow(describe.trim()),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["automations"] });
+      setDescribe("");
+      router.push(`/workflows/${res.data.automationId}`);
     },
   });
 
@@ -77,6 +90,28 @@ export default function WorkflowStudioPage() {
             <Alert variant="error">{formatQueryError(create.error, "Couldn't create this automation.")}</Alert>
           </CardContent>
         )}
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Describe it in words</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-sm text-muted-foreground">AI drafts the blocks for you. The draft is never published automatically: review it, fill in anything it asks for, then publish.</p>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              value={describe}
+              onChange={(e) => setDescribe(e.target.value)}
+              placeholder="e.g. When a reply is positive, wait a day, then create a call task for the owner"
+              className="max-w-xl"
+            />
+            <Button variant="outline" onClick={() => draft.mutate()} disabled={!authReady || describe.trim().length < 10 || draft.isPending}>
+              <Sparkles className="h-4 w-4" />
+              Draft with AI
+            </Button>
+          </div>
+          {draft.isError && <Alert variant="error">{formatQueryError(draft.error, "Couldn't draft that workflow. Try describing it differently.")}</Alert>}
+        </CardContent>
       </Card>
 
       {automations.isError && (
