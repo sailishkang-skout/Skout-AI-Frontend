@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
@@ -22,17 +22,54 @@ export function ActionForm({ operation }: { operation: ActionOperation }) {
   return <TargetForm operation={operation} label={spec.label} />;
 }
 
+type Who = Partial<Record<"email" | "linkedinUrl" | "fullName" | "companyDomain", ColumnRef>>;
+const WHO: Array<{ role: keyof Who; label: string }> = [
+  { role: "email", label: "Email" },
+  { role: "linkedinUrl", label: "LinkedIn URL" },
+  { role: "fullName", label: "Full name" },
+  { role: "companyDomain", label: "Company domain" },
+];
+
+/**
+ * Which columns say who a row's person is, filled in with what the workbook suggests. An email found by the workbook's
+ * own Find work email column counts as well as one that was imported (WB2-074).
+ */
+function useWho() {
+  const { workbookId, columns } = useColumnForm();
+  const api = useColumnToolsApi();
+  const suggestion = useQuery({ ...authQueryOptions, queryKey: ["workbooks-v2", workbookId, "input-suggestions", "find_email"], queryFn: () => api.suggestions(workbookId, "find_email"), staleTime: 0, gcTime: 0 });
+  const [who, setWho] = useState<Who>({});
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (ready || (!suggestion.data && !suggestion.isError)) return;
+    const found = columns.filter((c) => c.type === "enrichment" && c.operation === "find_email");
+    const typed = columns.filter((c) => c.type === "input" && (c.config as { dataType?: string }).dataType === "email");
+    const email = found.length === 1 ? found[0] : typed.length === 1 ? typed[0] : undefined;
+    const inputs = suggestion.data?.inputs ?? {};
+    setWho({ ...(email ? { email: { columnId: email.id } } : {}), ...(inputs.linkedinUrl ? { linkedinUrl: inputs.linkedinUrl } : {}), ...(inputs.fullName ? { fullName: inputs.fullName } : {}), ...(inputs.companyDomain ? { companyDomain: inputs.companyDomain } : {}) });
+    setReady(true);
+  }, [ready, suggestion.data, suggestion.isError, columns]);
+  const chosen = Object.fromEntries(Object.entries(who).filter(([, ref]) => ref)) as Who;
+  return { who, setWho, chosen, ready };
+}
+
 function TargetForm({ operation, label }: { operation: "add_to_sequence" | "add_to_list"; label: string }) {
   const api = useColumnToolsApi();
   const sequence = operation === "add_to_sequence";
   const targets = useQuery<Named[]>({ ...authQueryOptions, queryKey: ["column-targets", operation], queryFn: sequence ? api.sequences : api.lists, staleTime: 0 });
   const [target, setTarget] = useState("");
+  const { who, setWho, chosen, ready } = useWho();
   const [email, setEmail] = useState<ColumnRef | undefined>();
   const what = sequence ? "sequence" : "list";
+  // The sequence's email column starts as the one suggested for who the row is.
+  const sendTo = email ?? (sequence ? who.email : undefined);
   const build = (): Built => {
     if (!target) return { problem: `Choose a ${what}.` };
-    if (sequence && !email) return { problem: "Choose the email column." };
-    return { type: "action", operation, config: sequence ? { sequenceId: target, emailColumn: email } : { listId: target } };
+    if (sequence && !sendTo) return { problem: "Choose the email column." };
+    if (!sequence && !ready) return { problem: "Wait a moment: the workbook's columns are still being read." };
+    if (!sequence && !chosen.email && !chosen.linkedinUrl) return { problem: "Choose an email or a LinkedIn URL column, so Skout can tell who each row is." };
+    const inputs = Object.keys(chosen).length ? { inputs: chosen } : {};
+    return { type: "action", operation, config: sequence ? { sequenceId: target, emailColumn: sendTo } : { listId: target, ...inputs } };
   };
   return (
     <ColumnForm suggestedName={label} build={build}>
@@ -55,7 +92,17 @@ function TargetForm({ operation, label }: { operation: "add_to_sequence" | "add_
           </Select>
         </label>
       )}
-      {sequence ? <ColumnSelect label="Email column" value={email} onChange={setEmail} /> : null}
+      {sequence ? (
+        <ColumnSelect label="Email column" value={sendTo} onChange={setEmail} />
+      ) : (
+        <fieldset className="space-y-2">
+          <legend className="font-medium">Who each row is</legend>
+          <p className="text-muted-foreground">An email or a LinkedIn URL is needed. An email column filled by a run counts too.</p>
+          {WHO.map(({ role, label: name }) => (
+            <ColumnSelect key={role} label={name} value={who[role]} onChange={(ref) => setWho((w) => ({ ...w, [role]: ref }))} empty="Not used" />
+          ))}
+        </fieldset>
+      )}
     </ColumnForm>
   );
 }
