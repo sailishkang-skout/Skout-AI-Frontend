@@ -35,7 +35,7 @@ export const SUPPRESSED_NOTE = "This person is on your suppression list or has o
 const n = (value: number) => value.toLocaleString("en-US");
 const plural = (count: number, word: string) => `${n(count)} ${word}${count === 1 ? "" : "s"}`;
 
-export const VERIFICATION: Record<string, string> = { valid: "Verified", catch_all: "Catch-all", risky: "Risky", unknown: "Unknown", unverified: "Not verified", invalid: "Invalid" };
+export const VERIFICATION: Record<string, string> = { valid: "Verified", catch_all: "Catch-all", risky: "Risky", unknown: "Unknown", unverified: "Not verified", invalid: "Invalid", model_only: "AI, not checked", web_research: "Web research" };
 
 export function sourceLabel(source: WorkbookRow["source"]): string {
   const named = (kind: string, name: unknown) => (typeof name === "string" && name ? `${kind}: ${name}` : kind);
