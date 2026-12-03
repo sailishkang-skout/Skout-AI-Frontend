@@ -26,7 +26,7 @@ export default function DataProvidersSettingsPage() {
     <PageShell width="narrow">
       <PageHeader
         title="Data providers"
-        description="Connect your own provider API keys. A value found with your key costs fewer Skout credits. Keys are stored encrypted and never shown again."
+        description="Connect your own provider API keys. A value found with your key is charged at your own-key price, which can be lower than Skout’s. Keys are stored encrypted and never shown again."
       />
       <DemoBanner />
       {!rolePending && permissions.size > 0 && !canManage ? (

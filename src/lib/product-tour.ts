@@ -566,7 +566,7 @@ export const TOUR_STEPS: TourStep[] = [
     body: "Add your own enrichment provider API keys so workspace keys are preferred over platform defaults.",
     details: [
       "Owners and admins connect, test and remove keys",
-      "A value found with your key costs fewer Skout credits",
+      "A value found with your key is charged at your own-key price",
       "Keys are stored encrypted and never shown again",
     ],
   },

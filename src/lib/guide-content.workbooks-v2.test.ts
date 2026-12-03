@@ -6,6 +6,8 @@ import { getGuide } from "./guides";
 import { ENRICHMENTS, ACTIONS, FORMULAS } from "./workbooks-v2-columns";
 import { STATE_LABEL } from "./workbooks-v2-cells";
 import { SCOPES } from "./workbooks-v2-runs";
+import { FULL_GRID_WIDTH } from "./screen-width";
+import { prospectsNav } from "@/components/workspace/nav-config";
 
 /**
  * WB2-115: the Workbooks V2 help text must describe the product that exists. It is built from the app's own lists, and
@@ -46,7 +48,7 @@ describe("Workbooks V2 help guide", () => {
 
   it("names only buttons and menu entries that exist in the app", () => {
     const names = [
-      "Workbooks V2 (beta)", "New workbook", "Create workbook", "Add rows", "CSV file", "Don’t import", "Skip duplicates by", "Add column", "Max credits per row",
+      "Skip guide", "Column settings", "What changed in the conversion", "New workbook", "Create workbook", "Add rows", "CSV file", "Don’t import", "Skip duplicates by", "Add column", "Max credits per row",
       "Only run if", "Start run", "Run as many rows as the balance covers", "Most Data Credits this could cost", "Retry this row", "Run this row again",
       "Which rows", "Filtered rows", "Selected rows", "All rows", "Archived workbooks", "Export results", "Convert to new workbook", "Paste or type",
       "Lists and smart lists", "People from Prospect Search", "Apollo saved contacts", "Google Sheets", "Inbound webhook", "HubSpot contacts or companies",
@@ -56,6 +58,25 @@ describe("Workbooks V2 help guide", () => {
       expect(text.includes(name) || name === "Cancel run", `${name} is not in the guide`).toBe(true);
       expect(code.includes(name), `“${name}” is not in the app`).toBe(true);
     }
+  });
+
+  it("sends people to Workbooks the way the sidebar names it", () => {
+    const tabs = prospectsNav.flatMap((g) => g.items).flatMap((i) => (i.label === "Enrichment" ? (i.children ?? []) : []));
+    const label = (href: string) => tabs.find((t) => t.href === href)!.label;
+    expect(text).toContain(`Open Enrichment in the sidebar, then the ${label("/enrichment/workbooks-v2")} tab.`);
+    expect(text).toContain(`the ${label("/enrichment/workbooks")} tab`);
+    expect(text).not.toContain("(beta)” in the sidebar");
+  });
+
+  it("states the limits a new user meets", () => {
+    // Switching V2 on archives the old workbooks (WB2-100): the guide must never say they carry on as before.
+    expect(text).toContain("your earlier workbooks are read-only: nothing in them can be run");
+    expect(text).not.toContain("keep working either way");
+    expect(text).toContain(`narrower than ${FULL_GRID_WIDTH}px, workbooks are view-only`);
+    expect(text).toContain("There are no automatic or scheduled runs");
+    expect(text).toContain("“Running columns is not available yet”: nothing was started or charged");
+    expect(text).toContain("Values found with your own key still use Data Credits");
+    expect(text).toContain("sign in to download the file within 7 days");
   });
 
   it("never names a Skout-managed data provider", () => {

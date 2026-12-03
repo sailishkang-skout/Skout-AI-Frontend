@@ -18,9 +18,14 @@ import { useNavAccess } from "./use-nav-access";
 /** Tabs for pages that belong together. Links, not buttons: each tab is a real page. */
 function Tabs({ label, items, active, className }: { label: string; items: NavItem[]; active: NavItem; className?: string }) {
   const current = useRef<HTMLLIElement>(null);
-  // On a phone the row scrolls: start with the open page in view.
+  // On a phone the row scrolls: start with the open page in view. Only the row is moved: scrollIntoView would also
+  // move where the keyboard starts from, so the first Tab on the page would jump past "Skip to content".
   useEffect(() => {
-    current.current?.scrollIntoView?.({ inline: "center", block: "nearest" });
+    const tab = current.current;
+    const row = tab?.parentElement;
+    if (!tab || !row) return;
+    const from = tab.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    row.scrollLeft += from - (row.clientWidth - tab.offsetWidth) / 2;
   }, [active.href]);
   return (
     <nav aria-label={label} className={cn("border-b", className)}>

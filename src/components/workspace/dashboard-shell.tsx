@@ -90,6 +90,13 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-svh min-h-0 w-full overflow-hidden">
+      {/* First in the tab order, seen only when focused: past the sidebar and top bar to the page (WCAG 2.4.1). */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:border focus:border-border focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <div
         className={cn(
           "hidden shrink-0 border-r transition-[width] duration-200 lg:block",
@@ -123,8 +130,10 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar onMenuClick={() => setMobileOpen(true)} />
         <main
+          id="main-content"
+          tabIndex={-1}
           className={cn(
-            "flex-1 overflow-y-auto overflow-x-hidden p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6"
+            "focus:outline-none flex-1 overflow-y-auto overflow-x-hidden p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6"
           )}
         >
           <SectionNav>{children}</SectionNav>

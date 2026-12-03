@@ -159,10 +159,12 @@ export default async function middleware(request: NextRequest, _event: NextFetch
   return NextResponse.next();
 }
 
-// Matchers must be static for Next.js to analyze correctly
+// Matchers must be static for Next.js to analyze correctly. The help walkthrough's video and captions (WB2-115) are
+// public static files like its poster: they show made-up people only, and a player can't follow a sign-in redirect.
+// Only those two files are named; any other .webm or .vtt still needs a session.
 export const config = {
   matcher: [
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/((?!_next|guides/workbooks-v2/(?:walkthrough\\.webm|captions\\.vtt)$|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     "/(api|trpc)(.*)",
   ],
 };

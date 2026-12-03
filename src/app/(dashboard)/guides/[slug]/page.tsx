@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { GuideLayout, GuideNote, GuideSection, GuideSteps } from "@/components/guides/guide-layout";
 import { GUIDE_CONTENT } from "@/lib/guide-content";
 import { getGuide } from "@/lib/guides";
 import { GuideVideoPlayer } from "@/components/guides/guide-video";
+
+/** A guide opened in a new tab has to be told apart from the tab it came from. */
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const guide = getGuide((await params).slug);
+  return guide ? { title: `${guide.title} · Help · Skout AI` } : {};
+}
 
 export default async function GuidePage({
   params,

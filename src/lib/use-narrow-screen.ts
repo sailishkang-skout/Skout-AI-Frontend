@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { FULL_GRID_WIDTH } from "./screen-width";
 
-/** The narrowest screen workbooks can be edited on (WB2-081; Workbooks PRD UX-6). */
-export const FULL_GRID_WIDTH = 1280;
+export { FULL_GRID_WIDTH };
 /** Fractional widths, as zooming gives, count as narrower. */
 export const NARROW_QUERY = `(max-width: ${FULL_GRID_WIDTH - 0.02}px)`;
 
