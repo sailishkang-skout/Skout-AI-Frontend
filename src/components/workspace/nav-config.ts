@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  Bell,
   ClipboardCheck,
   BarChart3,
   ArrowRightLeft,
@@ -65,7 +66,13 @@ export interface NavAccess {
 // share one entry and appear as tabs.
 
 export const homeNav: NavGroup[] = [
-  { label: "Home", items: [{ href: "/dashboard", label: "Command Center", icon: LayoutDashboard, tourId: "nav-dashboard" }] },
+  {
+    label: "Home",
+    items: [
+      { href: "/dashboard", label: "Command Center", icon: LayoutDashboard, tourId: "nav-dashboard" },
+      { href: "/today", label: "Today", icon: Bell },
+    ],
+  },
 ];
 
 export const prospectsNav: NavGroup[] = [

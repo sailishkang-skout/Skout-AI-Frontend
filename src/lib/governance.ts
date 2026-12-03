@@ -87,6 +87,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "linkedin.voice_confirm": "LinkedIn voice notes",
   "enrichment.start_run": "Copilot starts enrichment runs (spends credits)",
   "workflow.step_approval": "Workflow approval steps",
+  "reply.create_task": "A meeting-request reply creates a follow-up task",
 };
 
 export const KIND_LABELS: Record<ApprovalRequest["kind"], string> = {
