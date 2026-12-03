@@ -139,12 +139,6 @@ export function useDexterPlatformApi() {
         };
       }>("/api/v1/automation-policy"),
 
-    setPolicy: (actionKey: string, mode: AutomationMode) =>
-      fetchApi<{ data: unknown }>("/api/v1/automation-policy", {
-        method: "PUT",
-        body: JSON.stringify({ actionKey, mode }),
-      }),
-
     listPolicyDecisions: () => fetchApi<{ data: unknown[] }>("/api/v1/policy/decisions"),
 
     classify: (actionKey: string, priorApproval?: boolean) =>
