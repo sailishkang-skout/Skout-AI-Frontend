@@ -233,6 +233,8 @@ describe("Add column", () => {
     await submit();
     await closed();
     expect(added().map((c) => c.config)).toEqual([{ provider: "pipedrive", object: "contact", mapping: [{ crmField: "email", columnId: NAME }] }]);
+  });
+
   it("lets Add to list use the emails a Find work email column found (WB2-074)", async () => {
     const FOUND = "aaaaaaaa-0000-0000-0000-000000000009";
     routes["GET /api/v1/lists"] = () => ({ data: [{ id: "list-1", name: "Targets" }] });
