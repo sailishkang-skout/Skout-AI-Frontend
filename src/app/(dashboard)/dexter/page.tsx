@@ -41,7 +41,8 @@ import { toast } from "@/components/ui/toast";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { formatJobTime } from "@/lib/enrichment-display";
 import { cn } from "@/lib/utils";
-import { DEXTER_EVENT_SPINE_TYPES, DEXTER_EVENT_TYPE_LABELS, type AutomationMode, useDexterPlatformApi } from "@/lib/dexter-platform";
+import { DEXTER_EVENT_SPINE_TYPES, DEXTER_EVENT_TYPE_LABELS, useDexterPlatformApi } from "@/lib/dexter-platform";
+import { useGovernanceApi } from "@/lib/governance";
 
 const ACTION_KEY_META: Record<string, { title: string; desc: string }> = {
   "dexter.chat_write": { title: "AI Chat Reply", desc: "Live inbound SDR messaging" },
@@ -51,6 +52,14 @@ const ACTION_KEY_META: Record<string, { title: string; desc: string }> = {
   "sequence.enroll": { title: "Prospect Enrollment", desc: "Add contacts to active cadence" },
   "activation_rule.fire": { title: "Rule Triggering", desc: "Automated trigger firing" },
   "ai.draft_auto_approve": { title: "AI Draft Approval", desc: "Pre-review generated copy" },
+};
+
+const LEVEL_TONE: Record<number, "muted" | "info" | "default" | "warning" | "success"> = {
+  0: "muted",
+  1: "info",
+  2: "default",
+  3: "warning",
+  4: "success",
 };
 
 const PRESET_BRIEFS = [
@@ -231,9 +240,10 @@ export default function DexterOrchestratorPage() {
     enabled: authReady,
   });
 
-  const policies = useQuery({
-    queryKey: ["automation-policy"],
-    queryFn: api.listPolicies,
+  const governanceApi = useGovernanceApi();
+  const autonomy = useQuery({
+    queryKey: ["autonomy"],
+    queryFn: governanceApi.autonomy,
     enabled: authReady,
   });
 
@@ -298,18 +308,6 @@ export default function DexterOrchestratorPage() {
     },
   });
 
-  const setMode = useMutation({
-    mutationFn: ({ actionKey, mode }: { actionKey: string; mode: AutomationMode }) =>
-      api.setPolicy(actionKey, mode),
-    onSuccess: (_res, vars) => {
-      toast.info(`Updated "${vars.actionKey}" to mode: ${vars.mode}`, "Policy Gateway Updated");
-      qc.invalidateQueries({ queryKey: ["automation-policy"] });
-    },
-    onError: (err) => {
-      toast.error(formatQueryError(err, "Failed to update policy mode"), "Update Failed");
-    },
-  });
-
   const copyToClipboard = (correlationId: string, eventId: string) => {
     navigator.clipboard.writeText(correlationId);
     setCopiedEventId(eventId);
@@ -338,10 +336,8 @@ export default function DexterOrchestratorPage() {
   const step2State: "done" | "current" | "upcoming" = isApprovedOrInvoked ? "done" : planId ? "current" : "upcoming";
   const step3State: "done" | "current" | "upcoming" = isInvoked ? "done" : isApprovedOrInvoked ? "current" : "upcoming";
 
-  const policyRows = [
-    ...(policies.data?.data.policies ?? []),
-    ...(policies.data?.data.defaults ?? []),
-  ];
+  const autonomySettings = autonomy.data?.data;
+  const levelName = (level: number) => autonomySettings?.levels.find((l) => l.level === level)?.name ?? `Level ${level}`;
 
   /** Backend returns one row per denied attempt (up to 10), which repeats the same actionKey
    * over and over when a workspace hits the same guard repeatedly. Grouping by actionKey turns
@@ -647,60 +643,41 @@ export default function DexterOrchestratorPage() {
           </CardContent>
         </Card>
 
-        {/* Automation settings — the old per-row <select> needed two clicks (open, then pick) and
-            gave no sense of the other 3 options without opening it. A segmented button row shows
-            all 4 modes and their current pick at a glance, and sets it in one click. */}
+        {/* Automation settings — read-only here. Levels are changed in Settings › Autonomy, which
+            needs an owner or admin and a reason for the audit log; this card used to set them in
+            one click with no reason, which the server rejects ("Invalid policy"). */}
         <Card className="lg:col-span-5">
           <CardHeader>
             <CardTitle className="text-lg">Automation settings</CardTitle>
-            <CardDescription>Choose how much Dexter can do on its own, per action.</CardDescription>
+            <CardDescription>How much Dexter may do on its own, per action.</CardDescription>
           </CardHeader>
-          {/* Single-line rows (label left, controls right) instead of label-then-controls
-              stacked — that stacked layout made this card tower far past "Create a plan" next
-              to it. Hard-capped at 7 rows below (.slice(0, 7)), so no scroll cap needed here. */}
           <CardContent className="space-y-1">
-            {policyRows.slice(0, 7).map((row) => {
-              const meta = ACTION_KEY_META[row.actionKey];
+            {autonomySettings?.killSwitch && (
+              <Alert variant="warning">Kill switch is on: nothing runs unattended until an owner or admin turns it off.</Alert>
+            )}
+            {(autonomySettings?.actions ?? []).slice(0, 7).map((action) => {
+              const meta = ACTION_KEY_META[action.actionKey];
               return (
                 <div
-                  key={row.actionKey}
+                  key={action.actionKey}
                   className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border/40 py-2.5 last:border-0"
+                  data-testid={`autonomy-summary-${action.actionKey}`}
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{meta?.title ?? row.actionKey}</p>
-                    <p className="truncate text-xs text-muted-foreground">{meta?.desc ?? row.actionKey}</p>
+                    <p className="truncate text-sm font-medium text-foreground">{meta?.title ?? action.actionKey}</p>
+                    <p className="truncate text-xs text-muted-foreground">{meta?.desc ?? action.actionKey}</p>
                   </div>
-                  <div className="flex shrink-0 rounded-lg border border-border bg-background p-0.5">
-                    {(["ask", "auto", "draft", "approve"] as AutomationMode[]).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        disabled={setMode.isPending}
-                        onClick={() => setMode.mutate({ actionKey: row.actionKey, mode: m })}
-                        className={cn(
-                          "rounded-md px-2 py-1 text-[11px] font-medium capitalize transition-colors disabled:opacity-60",
-                          row.mode === m
-                            ? m === "auto"
-                              ? "bg-emerald-600 text-white"
-                              : m === "approve"
-                                ? "bg-amber-600 text-white"
-                                : m === "draft"
-                                  ? "bg-purple-600 text-white"
-                                  : "bg-blue-600 text-white"
-                            : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                        )}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
+                  <Badge tone={LEVEL_TONE[action.level] ?? "muted"} className="shrink-0">
+                    {action.level} · {levelName(action.level)}
+                    {action.level === 4 && action.limits.dailyCap != null ? ` · cap ${action.limits.dailyCap}/day` : ""}
+                  </Badge>
                 </div>
               );
             })}
           </CardContent>
           <div className="border-t border-border/50 p-4">
             <Link href="/settings/automation-policy" className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
-              View all policies
+              Change in Autonomy settings (owners and admins)
               <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
