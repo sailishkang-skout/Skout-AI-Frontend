@@ -229,6 +229,7 @@ export const dexterNav: NavGroup[] = [
           { href: "/settings/automation-rules", label: "Rules", tourId: "nav-automation-rules" },
           { href: "/settings/automation-policy", label: "Autonomy", tourId: "nav-automation-policy" },
           { href: "/settings/draft-auto-approve", label: "Auto-approve", tourId: "nav-draft-auto-approve" },
+          { href: "/settings/ai-operations", label: "AI operations", adminOnly: true },
         ],
       },
       { href: "/decisions", label: "Decisions", icon: BadgeCheck, tourId: "nav-decisions" },
