@@ -1,5 +1,6 @@
 "use client";
 
+import { AiOperationState } from "@/components/ai/ai-operation-state";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -22,17 +23,6 @@ const AutomationCanvas = dynamic(() => import("@/components/automations/automati
   ssr: false,
   loading: () => <Skeleton className="h-[480px] w-full rounded-xl" />,
 });
-
-function runStatusTone(status: string): NonNullable<BadgeProps["tone"]> {
-  switch (status) {
-    case "succeeded": return "success";
-    case "failed": return "danger";
-    case "running": return "info";
-    case "awaiting_approval": return "warning";
-    case "cancelled": return "muted";
-    default: return "muted";
-  }
-}
 
 const EMPTY_GRAPH: AutomationGraph = { nodes: [], edges: [] };
 
@@ -348,9 +338,7 @@ function RunStepRow({ step }: { step: AutomationRunStep }) {
         <span className="font-mono font-medium">{step.nodeId}</span>
         <span className="flex items-center gap-1.5">
           {step.attempt > 1 && <span className="text-muted-foreground">attempt {step.attempt}</span>}
-          <Badge tone={runStatusTone(step.status)} className="capitalize">
-            {step.status}
-          </Badge>
+          <AiOperationState status={step.status} />
         </span>
       </div>
 
@@ -407,9 +395,7 @@ function RunRow({ run, automationId }: { run: AutomationRun; automationId: strin
           className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-foreground"
           data-testid="run-row-toggle"
         >
-          <Badge tone={runStatusTone(run.status)} className="capitalize">
-            {run.status.replaceAll("_", " ")}
-          </Badge>
+          <AiOperationState status={run.status} />
           <span className="text-muted-foreground">{run.triggerType}</span>
           {run.isSimulation && <Badge tone="muted">simulation</Badge>}
         </button>

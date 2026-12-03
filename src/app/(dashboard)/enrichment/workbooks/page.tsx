@@ -2,6 +2,7 @@
 
 /** R8.3 — enrichment workbooks: ordered-provider waterfall config + pausable/resumable runs. */
 
+import { AiOperationState } from "@/components/ai/ai-operation-state";
 import { Building2, Mail, Phone, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -70,15 +71,6 @@ function FieldIcon({ field }: { field: WorkbookField }) {
   const Icon = FIELD_ICON[field];
   return <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />;
 }
-
-const RUN_STATUS_TONE: Record<WorkbookRunStatus, "success" | "warning" | "muted" | "danger"> = {
-  queued: "muted",
-  running: "warning",
-  paused: "muted",
-  completed: "success",
-  partial: "warning",
-  failed: "danger",
-};
 
 export default function WorkbooksPage() {
   const authReady = useAuthReady();
@@ -785,12 +777,7 @@ function RunRow({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="font-semibold capitalize text-xs">{run.mode.replace(/_/g, " ")}</span>
-          <Badge tone={RUN_STATUS_TONE[run.status]} className="gap-1 text-[10px]">
-            {(run.status === "running" || run.status === "queued") && (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            )}
-            {run.status}
-          </Badge>
+          <AiOperationState status={run.status} className="text-[10px]" />
         </div>
         <div className="flex items-center gap-2">
           {!archived && run.status === "running" && (

@@ -60,7 +60,7 @@ export function DecisionViewCard({
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate("decided")}>
               <CheckSquare className="mr-1 h-3.5 w-3.5" />
-              Decide
+              Acknowledge
             </Button>
             <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => decide.mutate("dismissed")}>
               <X className="mr-1 h-3.5 w-3.5" />

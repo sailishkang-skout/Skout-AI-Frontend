@@ -13,6 +13,12 @@ import type { InboxMessage, InboxThread } from "@/types/api";
 import type { BadgeProps } from "@/components/ui/badge";
 import { formatQueryError } from "@/lib/api-client";
 
+/** U7: a meeting request is shown as requested; only a person marks a meeting booked. */
+function threadStatusLabel(thread: { status: string; replyTag?: string | null }): string {
+  if (thread.status !== "meeting_booked" && thread.replyTag === "meeting_request") return "meeting requested";
+  return thread.status.replace("_", " ");
+}
+
 function threadStatusTone(status: string): BadgeProps["tone"] {
   switch (status) {
     case "new":
@@ -133,7 +139,7 @@ export function ConversationView({
               <Badge tone="info">{thread.channel === "whatsapp" ? "WhatsApp" : "LinkedIn"}</Badge>
             ) : (
               <Badge tone={threadStatusTone(thread.status)}>
-                {thread.status.replace("_", " ")}
+                {threadStatusLabel(thread)}
               </Badge>
             )}
             {!isMessaging && thread.prospect?.fullName && (
