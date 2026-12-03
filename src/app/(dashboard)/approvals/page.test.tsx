@@ -6,6 +6,8 @@ import ApprovalsPage from "./page";
 const inbox = vi.fn();
 const approve = vi.fn();
 const reject = vi.fn();
+vi.mock("@/components/proactive/copilot-plan-card", () => ({ CopilotPlanCard: () => null }));
+
 vi.mock("@/lib/governance", async () => {
   const actual = await vi.importActual<typeof import("@/lib/governance")>("@/lib/governance");
   return { ...actual, useGovernanceApi: () => ({ inbox, approve, reject }) };

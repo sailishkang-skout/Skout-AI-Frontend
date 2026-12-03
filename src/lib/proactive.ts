@@ -4,7 +4,7 @@ import { useApiFetch } from "./api-client";
 
 export interface AttentionItem {
   id: string;
-  entityType: "contact" | "deal" | "company" | "prospect";
+  entityType: "contact" | "deal" | "company" | "prospect" | "sequence";
   entityId: string;
   title: string;
   reasonCode: "meeting_requested" | "reply_needs_response" | "buying_signal" | "risk_signal" | "email_bounced" | "possible_duplicate";
@@ -51,6 +51,7 @@ export function attentionHref(item: AttentionItem): string {
   if (item.entityType === "contact") return `/crm/360?mode=person&id=${item.entityId}`;
   if (item.entityType === "company") return `/crm/360?mode=account&id=${item.entityId}`;
   if (item.entityType === "deal") return `/crm/deals/${item.entityId}`;
+  if (item.entityType === "sequence") return `/sequences/${item.entityId}`;
   return `/prospects/${encodeURIComponent(item.entityId)}`;
 }
 
