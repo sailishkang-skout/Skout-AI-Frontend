@@ -35,7 +35,7 @@ interface Options {
   selection: SheetSelection | null;
   picked: MutableRefObject<PickedCell | null>;
   /** The element a paste or undo must be aimed at to be the grid's. */
-  container: RefObject<HTMLDivElement>;
+  container: RefObject<HTMLDivElement | null>;
   loading: boolean;
   say: Say;
   ask: (question: Question | null) => void;

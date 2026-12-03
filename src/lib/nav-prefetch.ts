@@ -30,7 +30,7 @@ export function useNavPrefetch() {
   const enrichment = useEnrichmentApi();
   const companies = useCompaniesApi();
   const contacts = useContactsApi();
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 

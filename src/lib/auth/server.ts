@@ -48,7 +48,7 @@ async function verifySessionCookie(token: string): Promise<string | null> {
 /** Server session for App Router server components: own-auth (reads the cookie set by the
  *  /api/auth route handlers), verified against the API's public JWKS (BE-12). */
 export async function getServerSession(): Promise<ServerSession> {
-  const token = cookies().get(SESSION_COOKIE)?.value ?? null;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? null;
   const userId = token ? await verifySessionCookie(token) : null;
   const getToken = async () => (userId ? token : null);
   return { userId, getToken };

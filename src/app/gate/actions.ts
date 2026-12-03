@@ -14,7 +14,7 @@ export async function unlockGate(formData: FormData) {
     redirect(`/gate?error=1&next=${encodeURIComponent(next)}`);
   }
 
-  cookies().set(GATE_COOKIE_NAME, await hashGateToken(expected), {
+  (await cookies()).set(GATE_COOKIE_NAME, await hashGateToken(expected), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

@@ -38,7 +38,7 @@ export function useRuns(workbookId: string) {
 
   // A run charges as it goes: read the balance in the top bar again whenever what the runs have used changes.
   const spent = runs.data?.reduce((total, r) => total + r.creditsUsed, 0);
-  const spentBefore = useRef<number>();
+  const spentBefore = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (spent === undefined) return;
     if (spentBefore.current !== undefined && spentBefore.current !== spent) void client.invalidateQueries({ queryKey: CREDITS_QUERY_KEY });
