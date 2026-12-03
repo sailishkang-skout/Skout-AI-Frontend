@@ -88,6 +88,28 @@ describe("SectionNav", () => {
   });
 });
 
+describe("SectionNav and the keyboard (WB2-115)", () => {
+  it("brings the open tab into view by scrolling only its row, never with scrollIntoView", () => {
+    // scrollIntoView moves where the keyboard starts from, so the first Tab would jump past "Skip to content".
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const scrolled: number[] = [];
+    Object.defineProperty(HTMLUListElement.prototype, "scrollLeft", { configurable: true, get: () => 0, set: (value: number) => void scrolled.push(value) });
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return { left: this.tagName === "LI" ? 500 : 0 } as DOMRect;
+    });
+    try {
+      renderAt("/enrichment", { role: "member", permissions: ["enrichment:read"] });
+      expect(scrolled).toEqual([500]);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      rect.mockRestore();
+      delete (HTMLUListElement.prototype as { scrollLeft?: number }).scrollLeft;
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+});
+
 describe("nav config", () => {
   it("lists every page once", () => {
     const hrefs = allNavGroups.flatMap((g) => g.items).flatMap((i) => (i.children ?? [i]).map((c) => c.href));

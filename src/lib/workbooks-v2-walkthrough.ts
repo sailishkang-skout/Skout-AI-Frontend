@@ -2,27 +2,32 @@ import { APP_BASE_PATH } from "@/lib/app-url";
 import type { GuideVideo } from "@/lib/guide-content";
 
 /**
- * The Workbooks V2 walkthrough video (WB2-115): a two-minute recording of the main flow, with captions and this
+ * The Workbooks V2 walkthrough video (WB2-115): a recording of the main flow, about two and a half minutes with no sound, with captions and this
  * transcript. The files are in public/guides/workbooks-v2/. The transcript must say what captions.vtt says, cue for
  * cue (a test checks), so the two cannot drift. Re-record after a change to the screens it shows: see
  * docs/workbooks-v2-walkthrough-video.md.
  */
 export const WALKTHROUGH_TRANSCRIPT: string[] = [
-  "Open Workbooks V2 from the sidebar. This workspace has no workbooks yet, so choose New workbook.",
+  "Open Enrichment in the sidebar, then the Workbooks tab.",
+  "This workspace has no workbooks yet, so choose New workbook.",
   "Give it a name and choose Create workbook. A workbook is a live spreadsheet.",
+  "The first time, a short guide points at each button. You can follow it, or skip it.",
   "Choose Add rows, then CSV file. Adding rows runs nothing and costs nothing.",
-  "Pick the file. Skout suggests where each column goes, and you can change any of them.",
-  "Choose how to find duplicates. This file has no email column, so import every row.",
+  "Skout suggests where each column of the file goes, and you can change any of them.",
+  "Under Skip duplicates by, you have to choose. This file has no email column, so choose None to import every row.",
+  "Then choose Import 8 rows.",
   "The eight rows are now in the workbook.",
   "Choose Add column, then Find work email under Enrichment.",
-  "Skout has matched the Full name and Company domain columns for you. Adding a column runs nothing and uses no credits.",
-  "Now choose Run. Running is always your choice: adding rows or columns never starts it.",
+  "Skout matches the Full name and Company domain columns for you. Check them, then add the column.",
+  "Adding a column runs nothing and uses no credits.",
+  "Now choose Run, then All rows. Running is always your choice: adding rows or columns never starts it.",
   "Before anything starts, the preview shows how many rows will run, which are skipped and why, and the most Data Credits this could cost.",
   "Data Credits are charged only when a value is found. Misses, errors and skipped rows are free.",
-  "Choose Start run. The cells fill in as the run works.",
+  "Choose Start run. The run carries on in the background, and the cells fill in.",
   "The run is finished: 6 found, 1 not found, 1 skipped and no errors. Only the 6 found values were charged.",
   "Each cell shows its result. Click a cell to see its details.",
   "A found email shows its value, a Verified badge, the confidence and the Data Credits charged.",
+  "Its source reads Skout data: Skout does not name its own sources.",
   "A cell with nothing found says why, and costs nothing.",
   "A row with no company domain shows Needs input and says what is missing. It is not run, and nothing is charged.",
   "Last step: choose Export.",

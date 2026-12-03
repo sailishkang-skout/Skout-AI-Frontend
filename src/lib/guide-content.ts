@@ -2,8 +2,9 @@ import type { GuideSlug } from "@/lib/guides";
 import { ACTIONS, ENRICHMENTS, FORMULAS } from "@/lib/workbooks-v2-columns";
 import { STATE_LABEL } from "@/lib/workbooks-v2-cells";
 import { DATA_TYPES, DEDUPE_OPTIONS } from "@/lib/workbooks-v2-import";
-import { SCOPES } from "@/lib/workbooks-v2-runs";
+import { MAX_SELECTED_ROWS, SCOPES } from "@/lib/workbooks-v2-runs";
 import { MAX_EXPORT_SELECTION } from "@/lib/workbooks-v2-export";
+import { FULL_GRID_WIDTH } from "@/lib/screen-width";
 import { WALKTHROUGH_VIDEO } from "@/lib/workbooks-v2-walkthrough";
 
 /** A short screen recording of the main flow, with captions and a transcript. Only set once the files are published. */
@@ -31,21 +32,22 @@ const WORKBOOKS_V2 = {
       title: "How it works",
       body: [
         "A workbook is a live spreadsheet. Your rows live in the workbook, and every kind of lookup is a column you add from a menu. Cells fill in as a column runs.",
-        "The whole flow is four steps: Add rows, Add column, Run, then check the results and Export. The first time you open a workbook, a short tour points at each button.",
+        "The whole flow is four steps: Add rows, Add column, Run, then check the results and Export. The first time you open a workbook, a short guide points at each button: choose Next to move through it, or Skip guide.",
+        `On screens narrower than ${FULL_GRID_WIDTH}px, workbooks are view-only: you can look, search, filter, sort and export, but not edit or run.`,
       ],
-      note: "Workbooks V2 is in beta and is switched on for your workspace by Skout. If you do not see “Workbooks V2 (beta)” in the sidebar, it is not on for your workspace yet; your existing workbooks keep working either way.",
+      note: "Workbooks V2 is in beta and is switched on for your workspace by Skout. If you do not see a Workbooks tab under Enrichment, it is not on for your workspace yet. Once it is switched on, your earlier workbooks (the Waterfall tab) become read-only: see Your old workbooks below.",
     },
     {
       title: "1. Create a workbook and add rows",
       steps: [
-        "Open Workbooks V2 (beta) in the sidebar, choose New workbook, give it a name and choose Create workbook.",
+        "Open Enrichment in the sidebar, then the Workbooks tab. Choose New workbook, give it a name and choose Create workbook.",
         "Choose Add rows → CSV file. The file can have up to 100,000 rows and 50 MB, in UTF-8, with the column names on the first line.",
         "For each column in your file, choose which workbook column it goes into, create a new column for it (name and type), or choose Don’t import.",
-        `Under Skip duplicates by, choose ${list(DEDUPE_OPTIONS)}.`,
-        "Confirm the import. You can follow its progress, and download a report of any rows that were skipped.",
+        `Under Skip duplicates by, choose one: ${list(DEDUPE_OPTIONS)}. You have to choose before you can import.`,
+        "Choose Import (the button shows how many rows). You can follow its progress, and download the skipped rows to see why they were not added.",
       ],
       body: [
-        "Other ways to add rows are in the same Add rows menu: Lists and smart lists, People from Prospect Search, Paste or type, HubSpot contacts or companies (when HubSpot is connected), Apollo saved contacts, Google Sheets and an Inbound webhook. Salesforce and Pipedrive show “(not available yet)”.",
+        "Other ways to add rows are in the same Add rows menu: Lists and smart lists, People from Prospect Search, Paste or type, HubSpot contacts or companies, Apollo saved contacts, Google Sheets and an Inbound webhook. HubSpot, Apollo and Google Sheets need a connection first. Salesforce and Pipedrive show “(not available yet)”.",
       ],
       note: "Adding rows runs nothing and costs nothing. Adding rows later, or editing a cell, never starts a column on its own: you always choose when to run.",
     },
@@ -62,7 +64,7 @@ const WORKBOOKS_V2 = {
       steps: [
         "Choose Add column, then the kind of column. For example, Enrichment → Find work email.",
         "Choose which of your columns it reads. Skout suggests a match from the column names; change it if it is wrong. Find work email needs a LinkedIn URL, or a name and a company domain.",
-        "Optional, in column settings: put your own provider keys before or after Skout data, set a Max credits per row, and add an Only run if condition. Saving runs nothing.",
+        "Optional: open Run and choose the settings button beside the column, to reach Column settings. There you can put your own provider keys before or after Skout data, choose whether a found email must verify as valid (it must, unless you change it) or may be a catch-all address, set Max credits per row, and add an Only run if condition. Saving runs nothing.",
       ],
       note: "A row that is missing a value the column reads shows “Needs input” and is not run. Fill in the value, or map another column in column settings.",
     },
@@ -70,10 +72,14 @@ const WORKBOOKS_V2 = {
       title: "3. Run a column",
       description: "Running is a choice you make, and you see the cost before anything starts.",
       steps: [
-        "Choose Run, then the column and which rows: " + SCOPES.map((s) => s.label).join(", ") + ". (Tick rows first to use Selected rows.)",
+        "Choose Run, then the column and which rows: " + SCOPES.map((s) => s.label).join(", ") + `. (Tick rows first to use Selected rows; up to ${n(MAX_SELECTED_ROWS)} at once.)`,
         "Read the preview: how many rows will run, how many are skipped and why, and the Most Data Credits this could cost. Compare it with your Data Credit balance.",
         "Tick the confirmation if the preview asks for one, then choose Start run.",
         "Follow progress in Runs. A run carries on in the background, so you can leave the page. You can pause, resume or cancel it there; finished results are kept.",
+      ],
+      body: [
+        "There are no automatic or scheduled runs: new rows, edited cells and rows arriving from a webhook wait until you run them.",
+        "While Workbooks V2 is in beta, columns that use Data Credits cannot be run everywhere yet. If you see “Running columns is not available yet”, nothing was started or charged.",
       ],
       note: "Running columns is for workspace owners and admins. If your balance does not cover the most a run could cost, you can choose Run as many rows as the balance covers: rows run in order until the balance runs out, then the run pauses and you can resume it after buying credits.",
     },
@@ -82,31 +88,32 @@ const WORKBOOKS_V2 = {
       description: "Every cell shows one of these states.",
       body: [
         `${STATE_LABEL.queued}: waiting for its turn. ${STATE_LABEL.running}: being looked up now.`,
-        `${STATE_LABEL.found}: a value was found and checked against the column’s rule (for Find work email, the address must be valid).`,
+        `${STATE_LABEL.found}: a value was found and passed the column’s rule (for Find work email, the address must verify as valid unless you changed that). For Verify email, any definite answer, including invalid, counts as found.`,
         `${STATE_LABEL.not_found}: nothing was found, or nothing passed the column’s quality rule.`,
         `${STATE_LABEL.skipped}: the row was not run. The preview and the cell say why: an “Only run if” condition, missing inputs, a suppressed or opted-out person, or the maximum credits per row.`,
         `${STATE_LABEL.error}: the lookup failed. Try the row again later.`,
         `${STATE_LABEL.needs_input}: a value the column reads is missing.`,
-        "Click a cell to open its details: the value, the confidence, the Data Credits charged, when it was found, and the reason for a miss or error. Choose Retry this row (or Run this row again) to try just that row.",
+        "Click a cell to open its details: the value, the confidence, the Data Credits charged, when it was found, and the reason for a miss or error. Owners and admins can choose Retry this row (or Run this row again) to try just that row; you see the cost first, and an existing value is replaced, and charged, only if a different one is found.",
       ],
     },
     {
       title: "5. Data Credits and provider names",
       body: [
         "Data Credits are charged only when a value is found. Misses, errors, skipped rows and values reused from your Skout data are free, as are formula and action columns. AI columns use your plan’s AI actions, not Data Credits.",
-        "Cells show the value, the confidence and the credits, and never name the data sources Skout uses. Only providers you connected yourself with your own key (Settings → Data providers) are shown by name.",
+        "Skout data means the sources Skout manages. Cells show the value, the confidence and the credits, and never name those sources. A provider you connected with your own key (Settings → Data providers) is shown by name. Values found with your own key still use Data Credits, at your own-key price, and your provider may charge you too.",
+        "Prices can differ between workspaces: before starting, check the most the run could cost in its preview.",
       ],
     },
     {
       title: "6. Export",
       steps: [
-        "Choose Export.",
+        "Choose Export. This needs permission to edit workbooks.",
         "Under Which rows, choose All rows, Filtered rows (when a filter or search is on) or Selected rows.",
         "Choose the columns and their order, then choose Export.",
       ],
       body: [
-        `You can export up to ${n(MAX_EXPORT_SELECTION)} ticked rows at once. More than ${n(10_000)} rows are prepared in the background and emailed to you as a link.`,
-        "Values that a spreadsheet would run as a formula are written as text, with a ’ in front, so opening the file is safe.",
+        `You can export up to ${n(MAX_EXPORT_SELECTION)} ticked rows at once. More than ${n(10_000)} rows are prepared in the background and emailed to you as a link; sign in to download the file within 7 days. If a large export cannot be prepared, export ${n(10_000)} rows or fewer, or try later.`,
+        "Values that a spreadsheet would run as a formula are written as text, with an apostrophe (') in front.",
       ],
     },
     {
@@ -117,7 +124,9 @@ const WORKBOOKS_V2 = {
         "“Not found”: no source had a result. Check the values the row reads; turn on another source in column settings or connect your own key in Settings → Data providers.",
         "“Skipped: missing inputs”, “Skipped: condition not met”, “Skipped: suppressed or opted out”: nothing was charged. Change the condition or fill the value if the row should run; a suppressed person is skipped on purpose.",
         "“Something changed since this preview, so nothing was started”: preview the run again and confirm what it shows.",
-        "Not enough credits: buy credits in Settings → Workspace, or run fewer rows.",
+        "Not enough credits: buy credits in Settings → Workspace, run fewer rows, or choose Run as many rows as the balance covers.",
+        "“Running columns is not available yet”: nothing was started or charged. Try again later, or contact Skout support.",
+        `Buttons for editing or running are missing or greyed out: use a window at least ${FULL_GRID_WIDTH}px wide, or ask a workspace owner or admin about your access.`,
         "A run is paused: open Runs to see why, and Resume it once it is fixed.",
         "Import problems: correct the file (UTF-8, names on the first line, no more than 100,000 rows and 50 MB) and upload it again.",
       ],
@@ -126,7 +135,9 @@ const WORKBOOKS_V2 = {
     {
       title: "Your old workbooks",
       body: [
-        "Your earlier workbooks are kept on the Archived workbooks tab. You can open them, choose Export results, or choose Convert to new workbook to bring their people, fields and past results into a Workbooks V2 workbook, free of charge. The old workbook is not changed.",
+        "From the moment Workbooks V2 is switched on, your earlier workbooks are read-only: nothing in them can be run, activated or edited. You find them under Enrichment → Workbooks, on the Archived workbooks tab.",
+        "You can Open one to look at it. With permission to edit workbooks you can also choose Export results, or Convert to new workbook, which copies rows, columns and past results into a new workbook free of charge and leaves the old one unchanged.",
+        "People whose data has been erased are left out of a conversion, and What changed in the conversion lists anything that could not be carried over as it was. When you open an old workbook, names, email and phone show each person’s current details; export its results for what each run found.",
       ],
     },
   ],
