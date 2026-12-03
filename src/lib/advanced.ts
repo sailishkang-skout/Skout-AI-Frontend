@@ -36,3 +36,37 @@ export function useAdvancedApi() {
     plan: (objective: string) => fetchApi<{ data: CopilotPlan }>("/api/v1/ai/plans", { method: "POST", body: JSON.stringify({ objective }) }),
   };
 }
+
+/** Phase F — AI operations (review §12.3) and data-processing disclosure (§10.3). */
+export interface AiOpsReport {
+  since: string;
+  approvals: { byStatus: Array<{ status: string; kind: string; count: number }>; decisionSeconds: { p50: number | null; p90: number | null } };
+  policy: Array<{ actionKey: string; outcome: string; heldBy: string | null; count: number }>;
+  llm: {
+    byPurposeModel: Array<{ purpose: string; model: string; calls: number; errors: number; tokens: number; costUsd: number; p50LatencyMs: number }>;
+    totalCostUsd: number;
+    totalCalls: number;
+    errorRate: number | null;
+  };
+  eventSpine: { waiting: number; deadLettered: number; oldestWaitingSeconds: number | null };
+  attention: { openByReason: Array<{ reasonCode: string; count: number }>; done: number; dismissed: number; acceptanceRate: number | null };
+  automations: { runsByStatus: Array<{ status: string; count: number }>; outcomeUnknownSteps: number };
+  replyTagging: { accepted: number; overridden: number; acceptanceRate: number | null };
+}
+
+export interface AiDataProcessing {
+  provider: { name: string; role: string; routesTo: string };
+  promptStorage: string;
+  untrustedContent: string;
+  redaction: string;
+  retentionDays: Record<string, number>;
+  features: Array<{ purpose: string; feature: string; model: string; dataSent: string[]; emailsAndPhonesRedacted: boolean }>;
+}
+
+export function useAiOpsApi() {
+  const fetchApi = useApiFetch();
+  return {
+    ops: (days: number) => fetchApi<{ data: AiOpsReport }>(`/api/v1/ai/ops?days=${days}`),
+    dataProcessing: () => fetchApi<{ data: AiDataProcessing }>("/api/v1/ai/data-processing"),
+  };
+}
