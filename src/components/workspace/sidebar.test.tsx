@@ -45,7 +45,7 @@ describe("SidebarPanel — section grouping", () => {
     const { container, findByText } = renderSidebar(["enrichment:read"]);
     await findByText("Skout AI");
     const links = Array.from(container.querySelectorAll("a")).map((a) => a.textContent);
-    expect(links).toHaveLength(30); // + Approvals (Phase C)
+    expect(links).toHaveLength(31); // + Approvals (Phase C), Today (Phase D)
     expect(links).not.toContain("Waterfall"); // a tab, not a sidebar entry
     expect(links.slice(-2)).toEqual(["Help & guides", "Settings"]);
   });

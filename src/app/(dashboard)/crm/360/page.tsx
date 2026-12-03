@@ -3,6 +3,7 @@
 import { SignalIcon } from "@/components/signals/signal-icon";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AccountBriefCard } from "@/components/proactive/account-brief-card";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, ChevronDown, StickyNote } from "lucide-react";
@@ -372,6 +373,8 @@ export default function Account360Page() {
 
       {data && (
         <div className="space-y-4">
+          {/* Phase D / N4 — AI account brief, every claim citing its sources. */}
+          {mode === "account" && lookupId && <AccountBriefCard companyId={lookupId} />}
           {/* Main Record Header Card */}
           <Card className="border-l-4 border-l-primary relative">
             <CardHeader className="pb-2">

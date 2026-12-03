@@ -33,6 +33,8 @@ vi.mock("@/components/crm/crm-record-picker", () => ({
   CrmRecordPicker: () => null,
 }));
 
+vi.mock("@/components/proactive/account-brief-card", () => ({ AccountBriefCard: () => null }));
+
 vi.mock("@/components/crm/next-best-action-card", () => ({
   NextBestActionCard: () => null,
 }));
