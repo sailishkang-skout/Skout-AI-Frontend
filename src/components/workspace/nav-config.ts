@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  ClipboardCheck,
   BarChart3,
   ArrowRightLeft,
   BookOpen,
@@ -210,6 +211,7 @@ export const dexterNav: NavGroup[] = [
     label: "Dexter AI",
     items: [
       { href: "/dexter", label: "Dexter", icon: Sparkles, tourId: "nav-dexter-orchestrator" },
+      { href: "/approvals", label: "Approvals", icon: ClipboardCheck },
       {
         href: "/workflows",
         label: "Workflows",
@@ -218,7 +220,7 @@ export const dexterNav: NavGroup[] = [
         children: [
           { href: "/workflows", label: "Studio" },
           { href: "/settings/automation-rules", label: "Rules", tourId: "nav-automation-rules" },
-          { href: "/settings/automation-policy", label: "Policy", tourId: "nav-automation-policy" },
+          { href: "/settings/automation-policy", label: "Autonomy", tourId: "nav-automation-policy" },
           { href: "/settings/draft-auto-approve", label: "Auto-approve", tourId: "nav-draft-auto-approve" },
         ],
       },
