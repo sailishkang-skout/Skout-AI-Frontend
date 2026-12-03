@@ -22,6 +22,12 @@ const FOLDER_FILTERS: { label: string; value: "all" | "inbound" | "sent" }[] = [
   { label: "Sent", value: "sent" },
 ];
 
+/** U7: a meeting request is shown as requested; only a person marks a meeting booked. */
+function threadStatusLabel(thread: { status: string; replyTag?: string | null }): string {
+  if (thread.status !== "meeting_booked" && thread.replyTag === "meeting_request") return "meeting requested";
+  return thread.status.replace("_", " ");
+}
+
 function threadStatusTone(status: string): BadgeProps["tone"] {
   switch (status) {
     case "new":
@@ -270,7 +276,7 @@ export function ThreadList({
                         tone={threadStatusTone(thread.status)}
                         className="text-[10px] px-1.5 py-0 leading-4"
                       >
-                        {thread.status.replace("_", " ")}
+                        {threadStatusLabel(thread)}
                       </Badge>
                     )}
                     {isMessaging && (

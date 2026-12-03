@@ -35,7 +35,7 @@ function renderPage() {
 describe("DecisionsPage — tabbed queue with KPI counts", () => {
   afterEach(() => cleanup());
 
-  it("renders a decision with its title, recommendation, and Decide/Dismiss actions", async () => {
+  it("renders a decision with its title, recommendation, and Acknowledge/Dismiss actions", async () => {
     mockListDecisions.mockResolvedValue({
       data: [
         {
@@ -59,11 +59,11 @@ describe("DecisionsPage — tabbed queue with KPI counts", () => {
 
     await screen.findByText("Follow up with Jane");
     screen.getByText("No reply in 5 days.");
-    screen.getByRole("button", { name: "Decide" });
+    screen.getByRole("button", { name: "Acknowledge" });
     screen.getByRole("button", { name: "Dismiss" });
   });
 
-  it("switching to the Decided tab shows resolved decisions instead of open ones", async () => {
+  it("switching to the Acknowledged tab shows resolved decisions instead of open ones", async () => {
     mockListDecisions.mockResolvedValue({
       data: [
         {
@@ -102,7 +102,7 @@ describe("DecisionsPage — tabbed queue with KPI counts", () => {
     await screen.findByText("Open one");
     expect(screen.queryByText("Already decided")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^decided/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^acknowledged/i }));
     await waitFor(() => screen.getByText("Already decided"));
     expect(screen.queryByText("Open one")).toBeNull();
   });

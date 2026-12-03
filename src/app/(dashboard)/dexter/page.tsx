@@ -271,8 +271,13 @@ export default function DexterOrchestratorPage() {
 
   const invoke = useMutation({
     mutationFn: () => api.invokePlan(planId!),
-    onSuccess: () => {
-      toast.success(`Plan #${planId?.slice(0, 8)} executed through autonomous pipeline`, "Plan Invoked");
+    onSuccess: (res) => {
+      // U5: a brief-only plan is recorded for tracking; no action ran, so don't claim one did.
+      const plan = res.data.plan as { status?: string; outcome?: { actionExecuted?: boolean } | null };
+      if (plan.status === "failed") toast.error(`Plan #${planId?.slice(0, 8)} could not run`, "Plan Failed");
+      else if (plan.outcome?.actionExecuted === false)
+        toast.info(`Plan #${planId?.slice(0, 8)} recorded. No automated action ran.`, "Plan Recorded");
+      else toast.success(`Plan #${planId?.slice(0, 8)} ran its action`, "Plan Invoked");
       qc.invalidateQueries({ queryKey: ["dexter-command-center"] });
       qc.invalidateQueries({ queryKey: ["dexter-events"] });
     },

@@ -113,8 +113,8 @@ export default function DecisionsPage() {
       api.decide(id, choice),
     onSuccess: (_, vars) => {
       toast.info(
-        vars.choice === "decided" ? "Decision marked as executed" : "Decision dismissed",
-        vars.choice === "decided" ? "Decided" : "Dismissed"
+        vars.choice === "decided" ? "Decision acknowledged. Nothing was run automatically." : "Decision dismissed",
+        vars.choice === "decided" ? "Acknowledged" : "Dismissed"
       );
       qc.invalidateQueries({ queryKey: ["decision-views"] });
     },
@@ -217,7 +217,7 @@ export default function DecisionsPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                Decided / Executed
+                Acknowledged
               </span>
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
             </div>
@@ -358,7 +358,7 @@ export default function DecisionsPage() {
           {(
             [
               { key: "open", label: "Open", count: counts.open },
-              { key: "decided", label: "Decided", count: counts.decided },
+              { key: "decided", label: "Acknowledged", count: counts.decided },
               { key: "dismissed", label: "Dismissed", count: counts.dismissed },
               { key: "all", label: "All Decisions", count: counts.total },
             ] as const
@@ -501,7 +501,7 @@ export default function DecisionsPage() {
                             onClick={() => decide.mutate({ id, choice: "decided" })}
                           >
                             <CheckSquare className="h-3.5 w-3.5" />
-                            Decide
+                            Acknowledge
                           </Button>
                           <Button
                             size="sm"
