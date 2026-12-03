@@ -38,6 +38,7 @@ import { Select } from "@/components/ui/select";
 import { useFeatureGranted } from "@/lib/access";
 import { useAuthReady } from "@/lib/api-client";
 import { explainError, oldWorkbookReason } from "@/lib/workbooks-v2-errors";
+import { useWorkbookPermissions } from "@/lib/workbook-permissions";
 import { useEnrichmentApi } from "@/lib/enrichment";
 import { WORKBOOKS_QUERY_KEY, workbookRunsQueryKey, useWorkbooksApi } from "@/lib/workbooks";
 import { workbookColumnsQueryKey, workbookRunRowsQueryKey, useWorkbookColumnsApi } from "@/lib/workbook-columns";
@@ -637,6 +638,10 @@ function WorkbookRunsDialog({
   const enrichmentApi = useEnrichmentApi();
   const queryClient = useQueryClient();
   const [startOpen, setStartOpen] = useState(() => Boolean(prefill));
+  // Starting, resuming and re-running spend credits, which needs the run permission (WB2-112). A hint only: the API
+  // decides, and while permissions are unknown nothing is hidden.
+  const { canRun, known } = useWorkbookPermissions();
+  const mayNotRun = known && !canRun;
 
   const runs = useQuery({
     queryKey: workbookRunsQueryKey(workbook.id),
@@ -668,6 +673,11 @@ function WorkbookRunsDialog({
   return (
     <Dialog open onClose={onClose} title={`Runs — ${workbook.name}`}>
       <div className="space-y-4 pt-1">
+        {!archived && mayNotRun ? (
+          <Alert variant="default">
+            <span className="text-xs">You can look at these runs. Starting or resuming one needs permission to run enrichment, which workspace owners and admins have.</span>
+          </Alert>
+        ) : null}
         {!archived && workbook.status === "draft" && (
           <Alert variant="default" className="flex items-center justify-between">
             <span className="text-xs">This workbook is a draft: only sample runs are allowed.</span>
@@ -701,7 +711,7 @@ function WorkbookRunsDialog({
 
         <div className="flex items-center justify-between">
           <p className="text-xs text-muted-foreground font-medium">Past runs</p>
-          {archived ? null : (
+          {archived || mayNotRun ? null : (
             <Button size="sm" onClick={() => setStartOpen(true)} className="gap-1 text-xs">
               <Sparkles className="h-3.5 w-3.5" />
               Run
@@ -727,13 +737,14 @@ function WorkbookRunsDialog({
                 onViewGrid={() => setViewGridFor(run)}
                 busy={pause.isPending || resume.isPending || rerunFailed.isPending}
                 archived={archived}
+                mayNotRun={mayNotRun}
               />
             ))}
           </div>
         )}
       </div>
 
-      {startOpen && (
+      {startOpen && !mayNotRun && (
         <StartRunDialog
           workbook={workbook}
           onClose={() => setStartOpen(false)}
@@ -757,8 +768,10 @@ function RunRow({
   onViewGrid,
   busy,
   archived,
+  mayNotRun,
 }: {
   archived: boolean;
+  mayNotRun: boolean;
   run: WorkbookRun;
   onPause: () => void;
   onResume: () => void;
@@ -786,13 +799,13 @@ function RunRow({
               Pause
             </Button>
           )}
-          {!archived && run.status === "paused" && (
+          {!archived && !mayNotRun && run.status === "paused" && (
             <Button variant="outline" size="sm" onClick={onResume} disabled={busy} className="h-7 text-xs gap-1">
               <Play className="h-3.5 w-3.5" />
               Resume
             </Button>
           )}
-          {!archived && (run.status === "completed" || run.status === "partial" || run.status === "failed") && run.failedRows > 0 && (
+          {!archived && !mayNotRun && (run.status === "completed" || run.status === "partial" || run.status === "failed") && run.failedRows > 0 && (
             <Button variant="outline" size="sm" onClick={onRerunFailed} disabled={busy} className="h-7 text-xs gap-1">
               <RotateCcw className="h-3.5 w-3.5" />
               Rerun {run.failedRows} Failed
