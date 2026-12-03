@@ -12,19 +12,12 @@ const FIELD_LABELS: Record<string, string> = {
   phone_gate: "Phone score gate",
 };
 
-/** User-facing labels for internal provider identifiers. */
+/**
+ * Labels for Skout's own steps. Providers are labelled from the id the API sends: a table of their names here would be
+ * downloaded by every page that links to a page using this file, Workbooks pages included (Workbooks SEC-3).
+ */
 const PROVIDER_LABELS: Record<string, string> = {
-  hunter: "Hunter",
-  datagma: "Datagma",
-  contactout: "ContactOut",
-  explorium: "Explorium",
-  revenuebase: "RevenueBase",
-  kaspr: "Kaspr",
-  lusha: "Lusha",
-  millionverifier: "MillionVerifier",
-  zerobounce: "ZeroBounce",
-  neverbounce: "NeverBounce",
-  "internal_graph": "Internal cache",
+  internal_graph: "Internal cache",
   "pattern-gen": "Pattern guess",
   "phone-gate": "Score gate",
 };
