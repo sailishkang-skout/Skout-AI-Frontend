@@ -47,7 +47,7 @@ const WORKBOOKS_V2 = {
         "Choose Import (the button shows how many rows). You can follow its progress, and download the skipped rows to see why they were not added.",
       ],
       body: [
-        "Other ways to add rows are in the same Add rows menu: Lists and smart lists, People from Prospect Search, Paste or type, HubSpot contacts or companies, Apollo saved contacts, Google Sheets and an Inbound webhook. HubSpot, Apollo and Google Sheets need a connection first. Salesforce and Pipedrive show “(not available yet)”.",
+        "Other ways to add rows are in the same Add rows menu: Lists and smart lists, People from Prospect Search, Paste or type, HubSpot or Pipedrive records, Apollo saved contacts, Google Sheets and an Inbound webhook. HubSpot, Pipedrive, Apollo and Google Sheets need a connection first: Pipedrive and Apollo take an API key in Settings → Integrations. Salesforce shows “(not available yet)”.",
       ],
       note: "Adding rows runs nothing and costs nothing. Adding rows later, or editing a cell, never starts a column on its own: you always choose when to run.",
     },
