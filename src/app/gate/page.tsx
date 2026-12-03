@@ -3,11 +3,10 @@ import { Input } from "@/components/ui/input";
 import { safeNextPath } from "@/lib/gate";
 import { unlockGate } from "./actions";
 
-export default function GatePage({
-  searchParams,
-}: {
-  searchParams: { error?: string; next?: string };
+export default async function GatePage(props: {
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
+  const searchParams = await props.searchParams;
   const next = safeNextPath(searchParams.next);
   const hasError = searchParams.error === "1";
 

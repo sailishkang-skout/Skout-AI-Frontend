@@ -6,7 +6,7 @@ Next.js web app for the Skout AI GTM platform.
 
 | Layer | Technology |
 | --- | --- |
-| **Framework** | Next.js 14 (App Router), React 18, TypeScript |
+| **Framework** | Next.js 15 (App Router), React 19, TypeScript |
 | **Styling** | Tailwind CSS, shadcn-style UI components |
 | **State** | TanStack Query (server state) |
 | **Auth** | Own-auth (JWT access tokens + HttpOnly refresh cookie) |
