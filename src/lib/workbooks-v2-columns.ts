@@ -6,6 +6,13 @@ import type { WorkbookColumn } from "./workbooks-v2-import";
  * Setting up new columns (WB2-074). A column refers to another by its id; people only ever see and choose names. The
  * API checks every setting and reference; the checks here only let a person fix a problem before sending.
  */
+/** The CRMs a Push to CRM column can write to (WB2-064). Salesforce has no connection in Skout yet. */
+export const PUSH_CRMS = [
+  { provider: "hubspot", label: "HubSpot", object: { contact: "Contacts", company: "Companies" } },
+  { provider: "pipedrive", label: "Pipedrive", object: { contact: "People", company: "Organizations" } },
+] as const;
+export type PushCrm = (typeof PUSH_CRMS)[number]["provider"];
+
 export interface ColumnRef {
   columnId: string;
   field?: string;
@@ -209,7 +216,7 @@ export function useColumnToolsApi() {
     suggestions: (workbookId: string, operation: EnrichmentOperation) => fetchApi<{ data: InputSuggestion }>(`${base(workbookId)}/columns/input-suggestions?operation=${operation}`).then((r) => r.data),
     aiTemplates: (workbookId: string) => fetchApi<{ data: AiTemplate[] }>(`${base(workbookId)}/ai-templates`).then((r) => r.data),
     aiTest: (workbookId: string, config: Record<string, unknown>) => fetchApi<{ data: AiTestResult }>(`${base(workbookId)}/ai-test`, { method: "POST", body: JSON.stringify({ config }) }).then((r) => r.data),
-    crmTarget: (workbookId: string, object: "contact" | "company") => fetchApi<{ data: CrmTarget }>(`${base(workbookId)}/crm-targets/hubspot/${object}`).then((r) => r.data),
+    crmTarget: (workbookId: string, provider: PushCrm, object: "contact" | "company") => fetchApi<{ data: CrmTarget }>(`${base(workbookId)}/crm-targets/${provider}/${object}`).then((r) => r.data),
     sequences: () => fetchApi<{ data: Named[] }>("/api/v1/sequences").then((r) => r.data),
     lists: () => fetchApi<{ data: Named[] }>("/api/v1/lists").then((r) => r.data),
   };
