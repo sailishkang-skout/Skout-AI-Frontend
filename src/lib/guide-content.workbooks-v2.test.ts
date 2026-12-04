@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GUIDE_CONTENT } from "./guide-content";
 import { getGuide } from "./guides";
-import { ENRICHMENTS, ACTIONS, FORMULAS } from "./workbooks-v2-columns";
+import { ACTIONS, FORMULAS, OFFERED_ENRICHMENTS } from "./workbooks-v2-columns";
 import { STATE_LABEL } from "./workbooks-v2-cells";
 import { SCOPES } from "./workbooks-v2-runs";
 import { FULL_GRID_WIDTH } from "./screen-width";
@@ -41,7 +41,9 @@ describe("Workbooks V2 help guide", () => {
   });
 
   it("uses every column, run choice and cell state name the app has", () => {
-    for (const item of [...ENRICHMENTS, ...ACTIONS, ...FORMULAS]) expect(text).toContain(item.label);
+    for (const item of [...OFFERED_ENRICHMENTS, ...ACTIONS, ...FORMULAS]) expect(text).toContain(item.label);
+    // The help doesn't tell anyone to add a kind of column that isn't offered.
+    for (const label of ["LinkedIn profile", "Company domain from name"]) expect(text).not.toContain(label);
     for (const scope of SCOPES) expect(text).toContain(scope.label);
     for (const label of Object.values(STATE_LABEL)) expect(text).toContain(label);
   });
@@ -51,7 +53,7 @@ describe("Workbooks V2 help guide", () => {
       "Skip guide", "Column settings", "What changed in the conversion", "New workbook", "Create workbook", "Add rows", "CSV file", "Don’t import", "Skip duplicates by", "Add column", "Max credits per row",
       "Only run if", "Start run", "Run as many rows as the balance covers", "Most Data Credits this could cost", "Retry this row", "Run this row again",
       "Which rows", "Filtered rows", "Selected rows", "All rows", "Archived workbooks", "Export results", "Convert to new workbook", "Paste or type",
-      "Lists and smart lists", "People from Prospect Search", "Apollo saved contacts", "Google Sheets", "Inbound webhook", "HubSpot contacts or companies",
+      "Lists and smart lists", "People from Prospect Search", "Apollo saved contacts", "Google Sheets", "Inbound webhook", "HubSpot or Pipedrive records",
       "Needs input", "Skipped: missing inputs", "Skipped: condition not met", "Skipped: suppressed or opted out", "Cancel run",
     ];
     for (const name of names) {

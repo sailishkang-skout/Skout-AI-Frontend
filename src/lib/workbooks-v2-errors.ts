@@ -102,6 +102,9 @@ const NEXT: Record<string, string> = {
   SHEET_INVALID: "Correct the sheet, then try again.",
   SHEET_IDENTITY_CHANGED: "Stop pulling from this tab, then import it again.",
   SHEET_IMPORT_RUNNING: "Wait for it to finish.",
+  // A deletion stopped it; the reason already says what importing again does.
+  PERSON_DELETED: "If you import again, it is a new import and adds what the source holds then.",
+  COLUMN_OPERATION_UNAVAILABLE: "Choose another kind of column.",
   SHEET_MAPPING_CHANGED: "Stop pulling from this tab, then import it again.",
   FILE_TOO_LARGE: "Split it into smaller files and upload them one at a time.",
   UNSUPPORTED_FILE_TYPE: FIX_FILE,

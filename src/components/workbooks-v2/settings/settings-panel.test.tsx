@@ -46,6 +46,14 @@ describe("Column settings", () => {
   });
   afterEach(() => cleanup());
 
+  it("keeps a column nothing can fill yet editable, and says no new ones can be added", async () => {
+    const profile: WorkbookColumn = { id: COL, name: "Profile", type: "enrichment", operation: "linkedin_profile", config: { inputs: { fullName: { columnId: FIRST }, companyDomain: { columnId: DOMAIN } }, fields: ["title"] } };
+    await show({}, true, profile);
+    expect(document.body.textContent).toContain("No data source can fill this kind of column yet");
+    await click("Save settings");
+    expect(saved()).toMatchObject({ fields: ["title"], inputs: { fullName: { columnId: FIRST } } });
+  });
+
   it("says what is missing, suggests mappings by name, keeps the person's own choices, and saves ids", async () => {
     await show();
     expect(screen.getAllByRole("alert")[0]!.textContent).toBe("Needs a LinkedIn URL, or a name and a company domain — add the missing column or map an existing one in column settings.");
@@ -145,6 +153,20 @@ describe("Column settings", () => {
         { match: "any", rules: [{ columnId: DOMAIN, op: "is_empty" }, { columnId: FIRST, op: "in", value: ["IN", "US"] }] },
       ],
     });
+  });
+
+  it("asks for a seniority of at least a level, from a list, on a text column only (PRD D8)", async () => {
+    await show(MAPPED);
+    await click("Add condition");
+    choose("Condition 1 column", SCORE);
+    choose("Condition 1 comparison", "seniority_at_least");
+    expect(summary()).toContain("isn’t a text column");
+    choose("Condition 1 column", FIRST);
+    expect(summary()).toBe("Choose a seniority for “First name”.");
+    choose("Condition 1 value", "vp");
+    expect(summary()).toBe("Run only if First name is a seniority of at least VP.");
+    await click("Save settings");
+    expect(saved().condition).toEqual({ match: "all", rules: [{ columnId: FIRST, op: "seniority_at_least", value: "vp" }] });
   });
 
   it("removes a condition and a maximum entirely", async () => {

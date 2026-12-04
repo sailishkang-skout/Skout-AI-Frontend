@@ -6,6 +6,13 @@ import type { WorkbookColumn } from "./workbooks-v2-import";
  * Setting up new columns (WB2-074). A column refers to another by its id; people only ever see and choose names. The
  * API checks every setting and reference; the checks here only let a person fix a problem before sending.
  */
+/** The CRMs a Push to CRM column can write to (WB2-064). Salesforce has no connection in Skout yet. */
+export const PUSH_CRMS = [
+  { provider: "hubspot", label: "HubSpot", object: { contact: "Contacts", company: "Companies" } },
+  { provider: "pipedrive", label: "Pipedrive", object: { contact: "People", company: "Organizations" } },
+] as const;
+export type PushCrm = (typeof PUSH_CRMS)[number]["provider"];
+
 export interface ColumnRef {
   columnId: string;
   field?: string;
@@ -43,10 +50,18 @@ export const ENRICHMENTS = [
   { operation: "verify_email", label: "Verify email", description: "Checks whether an address can receive mail.", roles: ["email"] },
   { operation: "find_phone", label: "Find mobile or direct phone", description: "Needs a LinkedIn URL, or a name and a company domain.", roles: ["linkedinUrl", "fullName", "firstName", "lastName", "companyDomain"] },
   { operation: "company_data", label: "Company data", description: "Industry, size, location and more, from a company domain or name.", roles: ["companyDomain", "companyName"] },
-  { operation: "linkedin_profile", label: "LinkedIn profile", description: "Job title, seniority and current company.", roles: ["linkedinUrl", "fullName", "firstName", "lastName", "companyName", "companyDomain"] },
-  { operation: "company_domain", label: "Company domain from name", description: "Finds a company's website domain.", roles: ["companyName"] },
-] as const satisfies ReadonlyArray<{ operation: string; label: string; description: string; roles: readonly InputRole[] }>;
+  { operation: "linkedin_profile", label: "LinkedIn profile", description: "Job title, seniority and current company.", roles: ["linkedinUrl", "fullName", "firstName", "lastName", "companyName", "companyDomain"], offered: false },
+  { operation: "company_domain", label: "Company domain from name", description: "Finds a company's website domain.", roles: ["companyName"], offered: false },
+] as const satisfies ReadonlyArray<{ operation: string; label: string; description: string; roles: readonly InputRole[]; offered?: false }>;
 export type EnrichmentOperation = (typeof ENRICHMENTS)[number]["operation"];
+
+/**
+ * The kinds of enrichment column that can be added. One that no data source can fill yet is not offered; columns of
+ * that kind already in a workbook keep their settings and values. The API refuses new ones too
+ * (`WORKBOOK_PROVIDERS_BY_OPERATION`): when it gets a source for one, remove `offered: false` here.
+ */
+export const OFFERED_ENRICHMENTS = ENRICHMENTS.filter((e) => !("offered" in e));
+export const isOffered = (operation: string) => OFFERED_ENRICHMENTS.some((e) => e.operation === operation);
 
 /**
  * What is still missing from an enrichment column's inputs, in the words the API uses; null when it can work. Said here
@@ -209,7 +224,7 @@ export function useColumnToolsApi() {
     suggestions: (workbookId: string, operation: EnrichmentOperation) => fetchApi<{ data: InputSuggestion }>(`${base(workbookId)}/columns/input-suggestions?operation=${operation}`).then((r) => r.data),
     aiTemplates: (workbookId: string) => fetchApi<{ data: AiTemplate[] }>(`${base(workbookId)}/ai-templates`).then((r) => r.data),
     aiTest: (workbookId: string, config: Record<string, unknown>) => fetchApi<{ data: AiTestResult }>(`${base(workbookId)}/ai-test`, { method: "POST", body: JSON.stringify({ config }) }).then((r) => r.data),
-    crmTarget: (workbookId: string, object: "contact" | "company") => fetchApi<{ data: CrmTarget }>(`${base(workbookId)}/crm-targets/hubspot/${object}`).then((r) => r.data),
+    crmTarget: (workbookId: string, provider: PushCrm, object: "contact" | "company") => fetchApi<{ data: CrmTarget }>(`${base(workbookId)}/crm-targets/${provider}/${object}`).then((r) => r.data),
     sequences: () => fetchApi<{ data: Named[] }>("/api/v1/sequences").then((r) => r.data),
     lists: () => fetchApi<{ data: Named[] }>("/api/v1/lists").then((r) => r.data),
   };

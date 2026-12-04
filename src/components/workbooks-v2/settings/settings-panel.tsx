@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { columnsKey, useWorkbooksV2Api } from "@/lib/workbooks-v2";
-import { ENRICHMENTS, ROLE_LABEL, inputsProblem, refKind, refOptions, useColumnToolsApi, type ColumnRef, type EnrichmentOperation, type InputRole } from "@/lib/workbooks-v2-columns";
+import { ENRICHMENTS, ROLE_LABEL, inputsProblem, isOffered, refKind, refOptions, useColumnToolsApi, type ColumnRef, type EnrichmentOperation, type InputRole } from "@/lib/workbooks-v2-columns";
 import { refusalReasons, type WorkbookColumn } from "@/lib/workbooks-v2-import";
 import { conditionDraft, describeCondition, toCondition, useDataSourcesApi, waterfallRows, waterfallSteps, type Condition, type Step } from "@/lib/workbooks-v2-settings";
 import { ColumnFormContext } from "../add-column/column-form";
@@ -132,6 +132,7 @@ function SettingsForm({ workbookId, column, columns, canEdit, onClose }: { workb
   return (
     <ColumnFormContext.Provider value={{ workbookId, columns, options, onDone: onClose, onBack: onClose }}>
       <form className="space-y-6 text-sm" onSubmit={save} noValidate aria-label="Column settings">
+        {isOffered(operation) ? null : <Alert variant="warning">No data source can fill this kind of column yet, so no new ones can be added. This column’s settings and the values it holds are kept.</Alert>}
         {canEdit ? null : <Alert>You can look at these settings. {editHint}</Alert>}
         <fieldset disabled={!canEdit} className="space-y-6">
           <fieldset className="space-y-2">

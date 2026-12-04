@@ -15,6 +15,10 @@ import { cn } from "@/lib/utils";
 function detailLink(entityType: string | null, entityId: string | null): string | null {
   if (!entityType || !entityId) return null;
   if (entityType === "prospect" || entityType === "company") return `/prospects/search?prospectId=${encodeURIComponent(entityId)}`;
+  if (entityType === "workbook_run") {
+    const [workbookId, runId] = entityId.split(":");
+    return workbookId && runId ? `/enrichment/workbooks-v2/${encodeURIComponent(workbookId)}?run=${encodeURIComponent(runId)}` : null;
+  }
   if (entityType === "workbook_export") {
     const [workbookId, exportId] = entityId.split(":");
     return workbookId && exportId ? `/enrichment/workbooks-v2/${encodeURIComponent(workbookId)}?export=${encodeURIComponent(exportId)}` : null;

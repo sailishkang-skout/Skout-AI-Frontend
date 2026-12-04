@@ -45,14 +45,12 @@ export function AddRowsMenu({ onChoose, onPaste }: { onChoose: (source: RowSourc
                   Paste or type
                 </button>
               </li>
-              {crm ? source("crm", "HubSpot contacts or companies") : null}
-              {["Salesforce", "Pipedrive"].map((name) => (
-                <li key={name}>
-                  <button type="button" className={item} disabled>
-                    {name} (not available yet)
-                  </button>
-                </li>
-              ))}
+              {crm ? source("crm", "HubSpot or Pipedrive records") : null}
+              <li>
+                <button type="button" className={item} disabled>
+                  Salesforce (not available yet)
+                </button>
+              </li>
               {source("apollo", "Apollo saved contacts")}
               {source("google_sheets", "Google Sheets")}
               {source("webhook", "Inbound webhook")}

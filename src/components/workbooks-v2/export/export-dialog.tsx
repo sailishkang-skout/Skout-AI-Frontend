@@ -15,7 +15,7 @@ import { explainError } from "@/lib/workbooks-v2-errors";
 const n = (value: number) => value.toLocaleString("en-US");
 export const EXPORT_POLL_MS = 2_000;
 
-const STATUS: Record<WorkbookExport["status"], string> = { queued: "Waiting", processing: "Preparing", ready: "Ready", failed: "Failed", cancelled: "Cancelled", expired: "Expired" };
+const STATUS: Record<WorkbookExport["status"], string> = { queued: "Queued", processing: "Preparing", ready: "Ready", failed: "Failed", cancelled: "Cancelled", expired: "Expired" };
 
 export interface ExportSelection {
   count: number;
@@ -65,6 +65,8 @@ export function ExportDialog({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  /** The last request failed in a way that asking again may fix. */
+  const [retryable, setRetryable] = useState(false);
   const [attempt, setAttempt] = useState({ body: "", key: "" });
 
   const followed = useQuery({
@@ -122,8 +124,15 @@ export function ExportDialog({
   };
 
   const tooMany = scope === "selected" && selection.count > MAX_EXPORT_SELECTION;
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const startAgain = () => {
+    setItem(null);
+    setProblem(null);
+    setRetryable(false);
+    setSaved(false);
+    setAttempt({ body: "", key: "" });
+  };
+
+  const send = async () => {
     if (busy || !chosen.length || tooMany) return;
     const request = {
       scope,
@@ -138,6 +147,7 @@ export function ExportDialog({
     setAttempt({ body, key });
     setBusy(true);
     setProblem(null);
+    setRetryable(false);
     try {
       const made = await api.create(workbook.id, request, key);
       setItem(made);
@@ -145,9 +155,15 @@ export function ExportDialog({
       if (made.delivery === "download" && made.status === "ready") await download(made);
     } catch (error) {
       if (error instanceof ApiError && error.status < 500) setAttempt({ body: "", key: "" });
+      // A queue or server that failed, or no answer at all: the same request may well work shortly.
+      setRetryable(!(error instanceof ApiError) || error.status >= 500 || error.status === 429);
       setProblem(explainError(error, "The export could not be started."));
       setBusy(false);
     }
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void send();
   };
 
   const options: Array<{ value: ExportScope; label: string; disabled?: boolean }> = [
@@ -168,10 +184,15 @@ export function ExportDialog({
           {current.status === "failed" ? <Alert variant="error">{current.emailed ? (current.error ?? "The export failed. Export again.") : `${current.error ?? "The export failed."} Nothing was sent. Try again.`}</Alert> : null}
           {current.status === "expired" ? <Alert variant="warning">This file has expired. Export again.</Alert> : null}
           {current.status === "cancelled" ? <p role="status">Export cancelled. Nothing was sent.</p> : null}
+          {current.status === "failed" || current.status === "expired" ? (
+            <Button type="button" onClick={startAgain}>
+              Export again
+            </Button>
+          ) : null}
           {isPreparing(current) ? (
             <div className="space-y-2">
               <p role="status">
-                Preparing {n(current.rows)} rows… {n(current.rowsDone)} done.
+                {current.status === "queued" ? `Queued: ${n(current.rows)} rows are waiting to be prepared.` : `Preparing ${n(current.rows)} rows… ${n(current.rowsDone)} done.`}
               </p>
               <div role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={current.rows} aria-valuenow={current.rowsDone} className="h-2 overflow-hidden rounded bg-muted">
                 <div className="h-full bg-primary" style={{ width: `${current.rows ? (current.rowsDone / current.rows) * 100 : 0}%` }} />
@@ -247,8 +268,12 @@ export function ExportDialog({
           </fieldset>
           <p className="text-muted-foreground">More than 10,000 rows are emailed to you as a link. Values that a spreadsheet would run as a formula are written as text, with ’ in front.</p>
           {tooMany ? <Alert variant="warning">Export at most {n(MAX_EXPORT_SELECTION)} ticked rows. Use a filter, or export all rows.</Alert> : null}
-          {problem ? <Alert variant="error">{problem}</Alert> : null}
-          <div className="flex gap-2">
+          {problem ? (
+            <Alert variant="error" onRetry={retryable && !busy ? () => void send() : undefined}>
+              {problem}
+            </Alert>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy || !chosen.length || tooMany}>
               {busy ? "Exporting…" : "Export"}
             </Button>
@@ -326,7 +351,7 @@ export function LinkedExport({ workbook, exportId, onClose }: { workbook: { id: 
         </>
       ) : isPreparing(item.data) ? (
         <p role="status">
-          Preparing your export: {n(item.data.rowsDone)} of {n(item.data.rows)} rows.
+          {item.data.status === "queued" ? `Your export of ${n(item.data.rows)} rows is queued.` : `Preparing your export: ${n(item.data.rowsDone)} of ${n(item.data.rows)} rows.`}
         </p>
       ) : (
         <Alert variant="warning">

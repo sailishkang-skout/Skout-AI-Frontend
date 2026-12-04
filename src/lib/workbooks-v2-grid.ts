@@ -10,8 +10,7 @@ export const MAX_COPY_ROWS = 10_000;
 export const SOURCE_COLUMN = "__source";
 
 /**
- * The sources rows can be filtered by (WB2-028). The API also knows `salesforce` and `pipedrive`, which nothing imports
- * from yet. "unknown": rows whose source is missing or not one the API writes.
+ * The sources rows can be filtered by (WB2-028). The API also knows `salesforce`, which nothing imports from yet. "unknown": rows whose source is missing or not one the API writes.
  */
 export const SOURCE_FILTERS = [
   { value: "csv", label: "CSV" },
@@ -21,6 +20,7 @@ export const SOURCE_FILTERS = [
   { value: "manual", label: "Added by hand" },
   { value: "paste", label: "Pasted" },
   { value: "hubspot", label: "HubSpot" },
+  { value: "pipedrive", label: "Pipedrive" },
   { value: "apollo", label: "Apollo" },
   { value: "google_sheets", label: "Google Sheets" },
   { value: "webhook", label: "Webhook" },

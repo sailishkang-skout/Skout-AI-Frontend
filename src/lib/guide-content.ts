@@ -1,5 +1,5 @@
 import type { GuideSlug } from "@/lib/guides";
-import { ACTIONS, ENRICHMENTS, FORMULAS } from "@/lib/workbooks-v2-columns";
+import { ACTIONS, FORMULAS, OFFERED_ENRICHMENTS } from "@/lib/workbooks-v2-columns";
 import { STATE_LABEL } from "@/lib/workbooks-v2-cells";
 import { DATA_TYPES, DEDUPE_OPTIONS } from "@/lib/workbooks-v2-import";
 import { MAX_SELECTED_ROWS, SCOPES } from "@/lib/workbooks-v2-runs";
@@ -47,7 +47,7 @@ const WORKBOOKS_V2 = {
         "Choose Import (the button shows how many rows). You can follow its progress, and download the skipped rows to see why they were not added.",
       ],
       body: [
-        "Other ways to add rows are in the same Add rows menu: Lists and smart lists, People from Prospect Search, Paste or type, HubSpot contacts or companies, Apollo saved contacts, Google Sheets and an Inbound webhook. HubSpot, Apollo and Google Sheets need a connection first. Salesforce and Pipedrive show “(not available yet)”.",
+        "Other ways to add rows are in the same Add rows menu: Lists and smart lists, People from Prospect Search, Paste or type, HubSpot or Pipedrive records, Apollo saved contacts, Google Sheets and an Inbound webhook. HubSpot, Pipedrive, Apollo and Google Sheets need a connection first: Pipedrive and Apollo take an API key in Settings → Integrations. Salesforce shows “(not available yet)”.",
       ],
       note: "Adding rows runs nothing and costs nothing. Adding rows later, or editing a cell, never starts a column on its own: you always choose when to run.",
     },
@@ -56,7 +56,7 @@ const WORKBOOKS_V2 = {
       description: "Choose Add column. Columns come in five groups.",
       body: [
         `Input: ${list(DATA_TYPES)}. Your imported data is in input columns, and typed values are checked (an invalid email is flagged).`,
-        `Enrichment: ${list(ENRICHMENTS)}. These look up data for each row.`,
+        `Enrichment: ${list(OFFERED_ENRICHMENTS)}. These look up data for each row.`,
         "AI: AI column. Write a prompt and insert other columns from the column picker instead of typing keys by hand.",
         `Formula: ${list(FORMULAS)}. These work out a value from other columns and cost nothing.`,
         `Actions: ${list(ACTIONS)}. These send each row somewhere and use no Data Credits.`,
