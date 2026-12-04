@@ -217,7 +217,7 @@ export function useResearchApi() {
         apiFetch<{ prospectId: string; linkedinUrl: string; merged: boolean }>(`${BASE}/people/${encodeURIComponent(id)}/public-url`, json({ url })),
       addLinkedinUrl: (url: string) =>
         apiFetch<{ kind: "person" | "company"; prospectId?: string; companyId?: string; created: boolean }>(`${BASE}/linkedin-urls`, json({ url })),
-      deletePerson: (id: string) => apiFetch(`${BASE}/people/${encodeURIComponent(id)}`, { method: "DELETE" }),
+      deletePerson: (id: string) => apiFetch<{ workbookImportsStopped?: number }>(`${BASE}/people/${encodeURIComponent(id)}`, { method: "DELETE" }),
       deleteCompany: (id: string) => apiFetch(`${BASE}/companies/${id}`, { method: "DELETE" }),
       reEnrich: (person: PersonDetail) =>
         apiFetch<{ jobId: string; status: string }>(`/api/v1/prospects/${encodeURIComponent(person.prospectId)}/enrich`, json({

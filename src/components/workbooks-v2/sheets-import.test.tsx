@@ -380,7 +380,9 @@ describe("the Google Sheets connection in Settings", () => {
     });
     withClient(<GoogleSheetsCard />);
     expect(await screen.findByText("Connected")).toBeTruthy();
-    expect(document.body.textContent).toContain("never to change them");
+    // What Google is asked for is said plainly, including how far it reaches (SEC-7).
+    expect(document.body.textContent).toContain("The access is read-only: Skout can’t edit, create or delete anything.");
+    expect(document.body.textContent).toContain("Google’s permission covers every spreadsheet you can open; Skout reads only those whose link you paste.");
     click("Disconnect");
     expect(google.disconnect).not.toHaveBeenCalled();
     click("Yes, disconnect");

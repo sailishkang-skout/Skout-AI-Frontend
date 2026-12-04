@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, ExternalLink, Loader2, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -118,7 +119,14 @@ export function PersonDetailView({ prospectId }: { prospectId: string }) {
   });
   const remove = useMutation({
     mutationFn: () => api.deletePerson(prospectId),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
+      const stopped = result?.workbookImportsStopped ?? 0;
+      if (stopped) {
+        toast.warning(stopped === 1 ? "A workbook import was stopped" : `${stopped} workbook imports were stopped`, {
+          description: "So that this person isn’t added back. Rows already imported are kept. Open the workbook to import again.",
+          duration: 15_000,
+        });
+      }
       await refresh();
       router.push("/enrichment/people");
     },
@@ -457,7 +465,7 @@ export function PersonDetailView({ prospectId }: { prospectId: string }) {
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title={`Delete ${person.fullName ?? "this person"}?`}
-        description="Removes the captured record with its identity keys, evidence, snapshots and change history from this workspace. A CRM contact that existed before the capture is kept. The deletion is recorded in the audit log."
+        description="Removes the captured record with its identity keys, evidence, snapshots and change history from this workspace. A CRM contact that existed before the capture is kept. Their rows are removed from workbooks, and any workbook import still running that could add them back is stopped. The deletion is recorded in the audit log."
       >
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => setConfirmDelete(false)}>

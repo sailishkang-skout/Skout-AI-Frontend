@@ -77,7 +77,7 @@ export function SheetsPicker({ workbookId, onPreview }: { workbookId: string; on
             ? "Google Sheets isn’t set up on this server."
             : status === "needs_reauth"
               ? "Your Google access expired or was removed. Reconnect to import."
-              : "Connect your Google account to read your spreadsheets. Skout can’t change them."}
+              : "Connect your Google account to read your spreadsheets. Google will ask for read-only access to your Google Sheets: Skout can’t change them, and reads only those whose link you paste."}
         </p>
         {configured ? (
           <div className="mt-2 flex flex-wrap items-center gap-3">

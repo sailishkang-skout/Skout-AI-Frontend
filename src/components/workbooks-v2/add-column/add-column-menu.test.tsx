@@ -64,7 +64,8 @@ describe("Add column", () => {
     show();
     const group = (name: string) => within(screen.getByRole("region", { name })).getAllByRole("button").map((b) => b.textContent);
     expect(group("Input")).toEqual(["Text", "Number", "Email", "Web address", "LinkedIn URL", "Domain", "Phone", "Date", "Checkbox"]);
-    expect(group("Enrichment")).toEqual(["Find work email", "Verify email", "Find mobile or direct phone", "Company data", "LinkedIn profile", "Company domain from name"]);
+    // LinkedIn profile and Company domain from name are not offered: no data source can fill them yet.
+    expect(group("Enrichment")).toEqual(["Find work email", "Verify email", "Find mobile or direct phone", "Company data"]);
     expect(group("AI")).toEqual(["AI column"]);
     expect(group("Formula")).toHaveLength(11);
     expect(group("Actions")).toEqual(["Add to sequence", "Add to list", "Push to CRM", "Send to webhook"]);

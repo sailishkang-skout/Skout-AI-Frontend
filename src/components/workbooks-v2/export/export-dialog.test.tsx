@@ -249,6 +249,58 @@ describe("Export", () => {
     expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
   });
 
+  it("shows a queued export as queued, then as being prepared", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let state = item({ delivery: "email", status: "queued", rows: 50_000, rowsDone: 0 });
+      routes[`POST ${W}`] = () => ({ data: state });
+      // The first read of its progress may come at once, so it answers what the export is at the time.
+      routes[`GET ${W}/x1`] = () => ({ data: state });
+      show();
+      await submit();
+      expect(screen.getByRole("status").textContent).toBe("Queued: 50,000 rows are waiting to be prepared.");
+      expect(document.body.textContent).toContain("A link will be emailed to you when it is ready.");
+      state = item({ delivery: "email", status: "processing", rows: 50_000, rowsDone: 1_000 });
+      await act(async () => void (await vi.advanceTimersByTimeAsync(EXPORT_POLL_MS + 50)));
+      expect((await screen.findByText(/^Preparing 50,000 rows/)).textContent).toContain("1,000 done");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("offers to try again when the export could not be queued, as the same request", async () => {
+    routes[`POST ${W}`] = () => {
+      throw new ApiError("The export couldn't be queued, so nothing will be emailed. Try again shortly.", 503, { code: "EXPORTS_UNAVAILABLE", message: "The export couldn't be queued, so nothing will be emailed. Try again shortly." });
+    };
+    show();
+    await submit();
+    expect(screen.getByRole("alert").textContent).toContain("nothing will be emailed");
+    routes[`POST ${W}`] = () => ({ data: item({ delivery: "email", status: "queued", rows: 50_000, rowsDone: 0 }) });
+    routes[`GET ${W}/x1`] = () => ({ data: item({ delivery: "email", status: "queued", rows: 50_000, rowsDone: 0 }) });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    expect(screen.getByRole("status").textContent).toContain("Queued");
+    const keys = fakeApi.mock.calls.filter(([path, init]) => path === W && init?.method === "POST").map(([, init]) => (init!.headers as Record<string, string>)["Idempotency-Key"]);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it("offers no retry for a refusal that asking again would not change", async () => {
+    routes[`POST ${W}`] = () => {
+      throw new ApiError("You may not export.", 403, { message: "You may not export." });
+    };
+    show();
+    await submit();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("goes back to the choices to export again after one failed", async () => {
+    routes[`POST ${W}`] = () => ({ data: item({ delivery: "email", status: "failed", error: "The file could not be prepared.", rows: 50_000 }) });
+    show();
+    await submit();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Export again" })));
+    expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+  });
+
   it("opens the export an emailed link names, only for the person it is theirs", async () => {
     routes[`GET ${W}/x1`] = () => ({ data: item({ delivery: "email", rows: 20_000 }) });
     const linked = () =>

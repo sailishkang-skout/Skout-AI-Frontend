@@ -95,6 +95,16 @@ describe("NotificationBell — links", () => {
   });
   afterEach(() => cleanup());
 
+  it("opens a finished workbook run from its notification", async () => {
+    mockList.mockResolvedValue({
+      data: [{ id: "n-8", title: "Run finished: Leads · Work email", body: "Found 4.", entityType: "workbook_run", entityId: "w1:r1", readAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:00Z" }],
+    });
+    renderBell();
+    await waitFor(() => expect(mockList).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /notifications/i }));
+    expect((await screen.findByText("Run finished: Leads · Work email")).closest("a")?.getAttribute("href")).toBe("/enrichment/workbooks-v2/w1?run=r1");
+  });
+
   it("opens a workbook export from its notification", async () => {
     mockList.mockResolvedValue({
       data: [{ id: "n-9", title: "Export ready: Leads", body: "20,000 rows.", entityType: "workbook_export", entityId: "w1:x1", readAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:00Z" }],

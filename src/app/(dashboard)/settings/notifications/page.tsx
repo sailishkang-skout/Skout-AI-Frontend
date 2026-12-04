@@ -27,13 +27,33 @@ interface WorkspaceCurrentData {
   data: { id: string; name: string; slug: string; slackWebhookUrl: string | null };
 }
 
-const NOTIFICATION_TYPES: { type: string; label: string; description: string }[] = [
+interface TypeRow {
+  type: string;
+  label: string;
+  description: string;
+  /** Where only some channels mean anything, and email is on unless turned off. */
+  emailOnByDefault?: boolean;
+}
+
+const NOTIFICATION_TYPES: TypeRow[] = [
   { type: "*", label: "Default for all types", description: "Applied to any notification type without its own override below." },
+  {
+    type: "workbook.run.finished",
+    label: "Workbook run finished",
+    description: "You always get an in-app notification when a run you started ends. An email is added for runs that took more than 10 minutes, unless you turn it off here.",
+    emailOnByDefault: true,
+  },
   { type: "activation_rule", label: "Auto-activation rule fired", description: "When an R13.4 rule activates, lists, or enrolls a prospect." },
   { type: "signal_alert", label: "Signal alert", description: "A qualifying signal (funding, hiring, intent spike) on an owned account." },
   { type: "reminder", label: "Task / sequence reminder", description: "A task or manual sequence step is due." },
   { type: "test", label: "Test notifications", description: "Notifications sent via the \"Send test\" button below." },
 ];
+
+/** What applies to a row with email on by default: its own choice, else the default for all types, else email. */
+function emailChannel(map: ReadonlyMap<string, NotificationChannel>, type: string): "both" | "in_app" {
+  const chosen = map.get(type) ?? map.get("*");
+  return chosen === undefined || chosen === "email" || chosen === "both" ? "both" : "in_app";
+}
 
 const CHANNEL_LABEL: Record<NotificationChannel, string> = {
   in_app: "In-app only",
@@ -126,11 +146,12 @@ export default function NotificationSettingsPage() {
           <CardTitle className="text-base">Delivery channel per type</CardTitle>
         </CardHeader>
         <CardContent>
+          {setPref.isError && <Alert variant="error">{formatQueryError(setPref.error, "Could not save your choice. It has not changed.")}</Alert>}
           {preferences.isError && (
             <Alert variant="error">{formatQueryError(preferences.error, "Could not load preferences.")}</Alert>
           )}
           <div className="divide-y">
-            {NOTIFICATION_TYPES.map(({ type, label, description }) => (
+            {NOTIFICATION_TYPES.map(({ type, label, description, emailOnByDefault }) => (
               <div key={type} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{label}</p>
@@ -138,13 +159,16 @@ export default function NotificationSettingsPage() {
                 </div>
                 <Select
                   className="w-44 shrink-0"
-                  value={prefMap.get(type) ?? "in_app"}
+                  aria-label={label}
+                  // Until the stored choices are read, what is shown could be saved over one of them.
+                  disabled={!preferences.data}
+                  value={emailOnByDefault ? emailChannel(prefMap, type) : (prefMap.get(type) ?? "in_app")}
                   onChange={(e) => setPref.mutate({ type, channel: e.target.value as NotificationChannel })}
                 >
                   <option value="in_app">{CHANNEL_LABEL.in_app}</option>
-                  <option value="email">{CHANNEL_LABEL.email}</option>
+                  {emailOnByDefault ? null : <option value="email">{CHANNEL_LABEL.email}</option>}
                   <option value="both">{CHANNEL_LABEL.both}</option>
-                  <option value="sms">{CHANNEL_LABEL.sms}</option>
+                  {emailOnByDefault ? null : <option value="sms">{CHANNEL_LABEL.sms}</option>}
                 </Select>
               </div>
             ))}

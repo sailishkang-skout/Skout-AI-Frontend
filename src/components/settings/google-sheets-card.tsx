@@ -49,8 +49,9 @@ export function GoogleSheetsCard() {
           <div>
             <CardTitle className="text-base sm:text-lg">Google Sheets</CardTitle>
             <CardDescription>
-              Add rows to workbooks from your spreadsheets. Skout asks to read your spreadsheets, never to change them, and reads only the ones whose link you
-              paste. Each teammate connects their own Google account.
+              Add rows to workbooks from your spreadsheets. Google will ask you to let Skout see your Google Sheets spreadsheets. The access is read-only: Skout
+              can’t edit, create or delete anything. Google’s permission covers every spreadsheet you can open; Skout reads only those whose link you paste.
+              Disconnect at any time to withdraw it. Each teammate connects their own Google account.
             </CardDescription>
           </div>
           {data ? <Badge tone={BADGE[data.status].tone}>{BADGE[data.status].label}</Badge> : null}
