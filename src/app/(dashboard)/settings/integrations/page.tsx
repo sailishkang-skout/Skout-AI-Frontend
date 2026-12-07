@@ -91,7 +91,6 @@ function IntegrationsPage() {
       setup: "panel",
     },
     { key: "salesforce", category: "crm", name: "Salesforce", description: "Sync accounts, contacts and deals.", status: "unavailable", setup: null },
-    { key: "pipedrive", category: "crm", name: "Pipedrive", description: "Sync people, organizations and deals.", status: "unavailable", setup: null },
     // Enrichment provider keys live on Settings → Data providers.
     ...items.filter((item) => item.category !== "enrichment").map(
       (item): Entry => ({

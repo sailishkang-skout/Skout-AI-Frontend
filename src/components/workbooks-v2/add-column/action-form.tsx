@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { authQueryOptions } from "@/lib/api-client";
-import { ACTIONS, useColumnToolsApi, type ActionOperation, type ColumnRef, type Named } from "@/lib/workbooks-v2-columns";
+import { ACTIONS, PUSH_CRMS, useColumnToolsApi, type PushCrm, type ActionOperation, type ColumnRef, type Named } from "@/lib/workbooks-v2-columns";
 import { useWorkbookPermissions } from "@/lib/workbook-permissions";
 import { ColumnForm, useColumnForm, type Built } from "./column-form";
 import { ColumnChecklist, ColumnSelect } from "./column-picker";
@@ -111,21 +111,39 @@ function CrmForm({ label }: { label: string }) {
   const { workbookId } = useColumnForm();
   const api = useColumnToolsApi();
   const { canRun } = useWorkbookPermissions();
+  const [provider, setProvider] = useState<PushCrm>("hubspot");
   const [object, setObject] = useState<"contact" | "company">("contact");
   const [mapping, setMapping] = useState<Array<{ crmField: string; ref?: ColumnRef }>>([{ crmField: "" }]);
-  const target = useQuery({ ...authQueryOptions, queryKey: ["workbooks-v2", workbookId, "crm-target", object], queryFn: () => api.crmTarget(workbookId, object), enabled: canRun, staleTime: 0 });
+  const crm = PUSH_CRMS.find((c) => c.provider === provider)!;
+  const target = useQuery({ ...authQueryOptions, queryKey: ["workbooks-v2", workbookId, "crm-target", provider, object], queryFn: () => api.crmTarget(workbookId, provider, object), enabled: canRun, staleTime: 0 });
   const needed = Array.from(new Set((target.data?.requiredFields ?? []).flat()));
   const build = (): Built => {
     const filled = mapping.filter((m) => m.crmField || m.ref);
     if (!filled.length || filled.some((m) => !m.crmField || !m.ref)) return { problem: "Map each CRM field to a column." };
     if (new Set(filled.map((m) => m.crmField.toLowerCase())).size !== filled.length) return { problem: "Fill each CRM field once." };
-    return { type: "action", operation: "push_to_crm", config: { provider: "hubspot", object, mapping: filled.map((m) => ({ crmField: m.crmField, ...m.ref! })) } };
+    return { type: "action", operation: "push_to_crm", config: { provider, object, mapping: filled.map((m) => ({ crmField: m.crmField, ...m.ref! })) } };
   };
   const set = (i: number, patch: Partial<{ crmField: string; ref: ColumnRef | undefined }>) => setMapping((l) => l.map((m, at) => (at === i ? { ...m, ...patch } : m)));
   return (
     <ColumnForm suggestedName={label} build={build}>
-      <p className="text-muted-foreground">HubSpot only. Salesforce and Pipedrive aren’t available yet.</p>
       {canRun ? null : <Alert variant="warning">Setting up a CRM push is for workspace owners and admins. Ask one of them to add this column.</Alert>}
+      <label className="block space-y-1">
+        <span className="font-medium">CRM</span>
+        <Select
+          value={provider}
+          onChange={(e) => {
+            setProvider(e.target.value as PushCrm);
+            setMapping([{ crmField: "" }]);
+          }}
+        >
+          {PUSH_CRMS.map((c) => (
+            <option key={c.provider} value={c.provider}>
+              {c.label}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <p className="text-xs text-muted-foreground">Salesforce isn’t available yet.</p>
       <label className="block space-y-1">
         <span className="font-medium">Records</span>
         <Select
@@ -135,17 +153,17 @@ function CrmForm({ label }: { label: string }) {
             setMapping([{ crmField: "" }]);
           }}
         >
-          <option value="contact">Contacts</option>
-          <option value="company">Companies</option>
+          <option value="contact">{crm.object.contact}</option>
+          <option value="company">{crm.object.company}</option>
         </Select>
       </label>
       {target.isError ? (
         <Alert variant="error" onRetry={() => void target.refetch()}>
-          {explainError(target.error, "HubSpot’s fields could not be loaded.")}
+          {explainError(target.error, `${crm.label}’s fields could not be loaded.`)}
         </Alert>
       ) : null}
-      {target.isFetching ? <p role="status">Loading HubSpot’s fields…</p> : null}
-      {needed.length ? <p className="text-muted-foreground">HubSpot needs: {needed.map((n) => target.data?.fields.find((f) => f.name === n)?.label ?? n).join(", ")}.</p> : null}
+      {target.isFetching ? <p role="status">Loading {crm.label}’s fields…</p> : null}
+      {needed.length ? <p className="text-muted-foreground">{crm.label} needs: {needed.map((n) => target.data?.fields.find((f) => f.name === n)?.label ?? n).join(", ")}.</p> : null}
       {mapping.map((m, i) => (
         <div key={i} className="flex items-end gap-2">
           <label className="min-w-0 flex-1 space-y-1">

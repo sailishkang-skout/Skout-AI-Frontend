@@ -217,6 +217,24 @@ describe("Add column", () => {
     expect(added()).toEqual([]);
   });
 
+  it("pushes to Pipedrive people with the fields Pipedrive asks for (WB2-064)", async () => {
+    routes[`GET ${W}/crm-targets/hubspot/contact`] = () => ({ data: { requiredFields: [["email"]], fields: [{ name: "email", label: "Email address", type: "string" }] } });
+    routes[`GET ${W}/crm-targets/pipedrive/contact`] = () => ({
+      data: { provider: "pipedrive", object: "contact", requiredFields: [["email"], ["name"]], fields: [{ name: "email", label: "Email", type: "varchar" }, { name: "name", label: "Name", type: "varchar" }] },
+    });
+    show();
+    pick("Push to CRM");
+    choose("CRM", "pipedrive");
+    await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain("Pipedrive needs: Email, Name."));
+    expect(dialog().getByRole("option", { name: "People" })).toBeTruthy();
+    expect(screen.getByRole("dialog").textContent).toContain("Salesforce isn’t available yet.");
+    choose("CRM field 1", "email");
+    choose("Filled from 1", NAME);
+    await submit();
+    await closed();
+    expect(added().map((c) => c.config)).toEqual([{ provider: "pipedrive", object: "contact", mapping: [{ crmField: "email", columnId: NAME }] }]);
+  });
+
   it("lets Add to list use the emails a Find work email column found (WB2-074)", async () => {
     const FOUND = "aaaaaaaa-0000-0000-0000-000000000009";
     routes["GET /api/v1/lists"] = () => ({ data: [{ id: "list-1", name: "Targets" }] });

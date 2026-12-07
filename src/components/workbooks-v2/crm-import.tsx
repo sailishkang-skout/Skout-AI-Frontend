@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DatabaseZap } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
@@ -244,6 +245,14 @@ function CrmImportCard({ workbook, startOpen = false }: { workbook: { id: string
                         ? `${chosen.label} access expired or was revoked. Reconnect it to import.`
                         : `${chosen.label} isn’t connected yet.`}
                   </p>
+                  {chosen.provider === "pipedrive" ? (
+                    <p className="mt-2">
+                      <Link href="/settings/integrations" className="font-medium text-primary underline-offset-4 hover:underline">
+                        Add your Pipedrive API token in Settings → Integrations
+                      </Link>
+                      , then come back here.
+                    </p>
+                  ) : null}
                   {reconnect ? (
                     <div className="mt-2 flex flex-wrap items-center gap-3">
                       {connectButton(chosen.status === "needs_reauth" ? `Reconnect ${chosen.label}` : `Connect ${chosen.label}`)}

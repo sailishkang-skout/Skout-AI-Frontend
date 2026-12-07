@@ -106,10 +106,10 @@ describe("Workbook page", () => {
     await screen.findByTestId("sheet");
     await click(/^Add rows/);
     const menu = screen.getByRole("group", { name: "Add rows from" });
-    for (const name of ["CSV file", "Lists and smart lists", "Paste or type", "HubSpot contacts or companies", "Apollo saved contacts", "Google Sheets", "Inbound webhook"]) {
+    for (const name of ["CSV file", "Lists and smart lists", "Paste or type", "HubSpot or Pipedrive records", "Apollo saved contacts", "Google Sheets", "Inbound webhook"]) {
       expect(within(menu).getByRole("button", { name })).toBeTruthy();
     }
-    for (const name of ["Salesforce (not available yet)", "Pipedrive (not available yet)"]) expect((within(menu).getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+    for (const name of ["Salesforce (not available yet)"]) expect((within(menu).getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
     expect(within(menu).getByRole("link", { name: "People from Prospect Search" }).getAttribute("href")).toBe("/prospects/search");
     expect(menu.textContent).toContain("runs no enrichment, AI or action column");
     fireEvent.keyDown(within(menu).getByRole("button", { name: "CSV file" }), { key: "Escape" });
