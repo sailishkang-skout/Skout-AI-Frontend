@@ -71,7 +71,7 @@ function renderCard(addon: ApiAddonStatus = ADDON) {
 describe("API keys card (PAPI-081)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    api.listKeys.mockResolvedValue({ data: [] });
+    api.listKeys.mockResolvedValue({ data: [], your_ip: "198.51.100.23" });
   });
   afterEach(() => cleanup());
 
@@ -152,6 +152,18 @@ describe("API keys card (PAPI-081)", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /People search/ })); // untick the only scope
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Create key" }));
     expect(await screen.findByText(/at least one scope/)).toBeTruthy();
+    expect(api.createKey).not.toHaveBeenCalled();
+  });
+
+  it("F-6: pre-fills the creator's IP, and refuses an empty allowlist", async () => {
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: "Create key" }));
+    const ips = screen.getByPlaceholderText(/203\.0\.113\.10/) as HTMLTextAreaElement;
+    await waitFor(() => expect(ips.value).toBe("198.51.100.23"));
+    fireEvent.change(screen.getByPlaceholderText(/CRM sync/), { target: { value: "X" } });
+    fireEvent.change(ips, { target: { value: " " } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Create key" }));
+    expect(await screen.findByText(/at least one IP address/)).toBeTruthy();
     expect(api.createKey).not.toHaveBeenCalled();
   });
 

@@ -85,7 +85,10 @@ export interface ApiKeyView {
   type: "live" | "test";
   masked_key: string;
   scopes: string[];
+  /** Required on new keys (security review F-6); an empty list means the key works from no address. */
   ip_allowlist: string[];
+  /** False for keys made before signed requests; a live one must be replaced. */
+  can_sign?: boolean;
   daily_credit_cap: number | null;
   monthly_credit_cap: number | null;
   status: ApiKeyStatus;
@@ -109,7 +112,7 @@ export interface CreateApiKeyInput {
   name: string;
   type: "live" | "test";
   scopes: ApiKeyScope[];
-  ip_allowlist?: string[];
+  ip_allowlist: string[];
   expires_in_days?: number;
   daily_credit_cap?: number | null;
   monthly_credit_cap?: number | null;
@@ -163,7 +166,8 @@ export function useDeveloperApi() {
     getUsage: () => fetchApi<{ data: DeveloperUsage }>("/api/v1/developer/usage"),
     /** The last 30 days of requests as CSV. */
     downloadUsageCsv: () => fetchBlob("/api/v1/developer/usage.csv"),
-    listKeys: () => fetchApi<{ data: ApiKeyView[] }>("/api/v1/developer/keys"),
+    /** `your_ip`: the address this browser calls from, to pre-fill a new key's IP allowlist. */
+    listKeys: () => fetchApi<{ data: ApiKeyView[]; your_ip?: string }>("/api/v1/developer/keys"),
     createKey: (input: CreateApiKeyInput, reauthToken?: string) =>
       fetchApi<{ data: NewApiKey; notice: string }>("/api/v1/developer/keys", {
         method: "POST",

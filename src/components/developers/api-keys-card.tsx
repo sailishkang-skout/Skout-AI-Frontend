@@ -216,6 +216,7 @@ export function ApiKeysCard({
         error={create.isError && !isStepUpCancelled(create.error) ? formatQueryError(create.error, "Could not create the key.") : null}
         canCreateLiveKeys={addon.canCreateLiveKeys}
         liveKeyBlock={addon.liveKeyBlock}
+        suggestedIp={keys.data?.your_ip ?? null}
       />
 
       <NewKeyDialog apiKey={revealed?.key ?? null} title={revealed?.title ?? ""} onClose={() => setRevealed(null)} />
