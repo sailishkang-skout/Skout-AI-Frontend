@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { ACTIONS, ENRICHMENTS, FORMULAS, refOptions } from "@/lib/workbooks-v2-columns";
+import { ACTIONS, ENRICHMENTS, FORMULAS, OFFERED_ENRICHMENTS, refOptions } from "@/lib/workbooks-v2-columns";
 import { DATA_TYPES, type DataType, type WorkbookColumn } from "@/lib/workbooks-v2-import";
 import { ActionForm } from "./action-form";
 import { AiForm } from "./ai-form";
@@ -22,7 +22,7 @@ type Kind =
 
 const GROUPS: Array<{ title: string; items: Array<{ label: string; kind: Kind }> }> = [
   { title: "Input", items: DATA_TYPES.map((t) => ({ label: t.label, kind: { group: "input", dataType: t.value } })) },
-  { title: "Enrichment", items: ENRICHMENTS.map((e) => ({ label: e.label, kind: { group: "enrichment", operation: e.operation } })) },
+  { title: "Enrichment", items: OFFERED_ENRICHMENTS.map((e) => ({ label: e.label, kind: { group: "enrichment", operation: e.operation } })) },
   { title: "AI", items: [{ label: "AI column", kind: { group: "ai" } }] },
   { title: "Formula", items: FORMULAS.map((f) => ({ label: f.label, kind: { group: "formula", fn: f.fn } })) },
   { title: "Actions", items: ACTIONS.map((a) => ({ label: a.label, kind: { group: "action", operation: a.operation } })) },

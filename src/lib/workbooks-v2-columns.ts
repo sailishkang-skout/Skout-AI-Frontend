@@ -50,10 +50,18 @@ export const ENRICHMENTS = [
   { operation: "verify_email", label: "Verify email", description: "Checks whether an address can receive mail.", roles: ["email"] },
   { operation: "find_phone", label: "Find mobile or direct phone", description: "Needs a LinkedIn URL, or a name and a company domain.", roles: ["linkedinUrl", "fullName", "firstName", "lastName", "companyDomain"] },
   { operation: "company_data", label: "Company data", description: "Industry, size, location and more, from a company domain or name.", roles: ["companyDomain", "companyName"] },
-  { operation: "linkedin_profile", label: "LinkedIn profile", description: "Job title, seniority and current company.", roles: ["linkedinUrl", "fullName", "firstName", "lastName", "companyName", "companyDomain"] },
-  { operation: "company_domain", label: "Company domain from name", description: "Finds a company's website domain.", roles: ["companyName"] },
-] as const satisfies ReadonlyArray<{ operation: string; label: string; description: string; roles: readonly InputRole[] }>;
+  { operation: "linkedin_profile", label: "LinkedIn profile", description: "Job title, seniority and current company.", roles: ["linkedinUrl", "fullName", "firstName", "lastName", "companyName", "companyDomain"], offered: false },
+  { operation: "company_domain", label: "Company domain from name", description: "Finds a company's website domain.", roles: ["companyName"], offered: false },
+] as const satisfies ReadonlyArray<{ operation: string; label: string; description: string; roles: readonly InputRole[]; offered?: false }>;
 export type EnrichmentOperation = (typeof ENRICHMENTS)[number]["operation"];
+
+/**
+ * The kinds of enrichment column that can be added. One that no data source can fill yet is not offered; columns of
+ * that kind already in a workbook keep their settings and values. The API refuses new ones too
+ * (`WORKBOOK_PROVIDERS_BY_OPERATION`): when it gets a source for one, remove `offered: false` here.
+ */
+export const OFFERED_ENRICHMENTS = ENRICHMENTS.filter((e) => !("offered" in e));
+export const isOffered = (operation: string) => OFFERED_ENRICHMENTS.some((e) => e.operation === operation);
 
 /**
  * What is still missing from an enrichment column's inputs, in the words the API uses; null when it can work. Said here

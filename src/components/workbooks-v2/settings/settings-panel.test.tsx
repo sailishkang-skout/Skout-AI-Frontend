@@ -46,6 +46,14 @@ describe("Column settings", () => {
   });
   afterEach(() => cleanup());
 
+  it("keeps a column nothing can fill yet editable, and says no new ones can be added", async () => {
+    const profile: WorkbookColumn = { id: COL, name: "Profile", type: "enrichment", operation: "linkedin_profile", config: { inputs: { fullName: { columnId: FIRST }, companyDomain: { columnId: DOMAIN } }, fields: ["title"] } };
+    await show({}, true, profile);
+    expect(document.body.textContent).toContain("No data source can fill this kind of column yet");
+    await click("Save settings");
+    expect(saved()).toMatchObject({ fields: ["title"], inputs: { fullName: { columnId: FIRST } } });
+  });
+
   it("says what is missing, suggests mappings by name, keeps the person's own choices, and saves ids", async () => {
     await show();
     expect(screen.getAllByRole("alert")[0]!.textContent).toBe("Needs a LinkedIn URL, or a name and a company domain — add the missing column or map an existing one in column settings.");

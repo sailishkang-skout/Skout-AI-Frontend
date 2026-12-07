@@ -8,7 +8,8 @@ import { JobChanges } from "./job-changes";
 import { PeopleList } from "./people-list";
 import { PersonDetailView } from "./person-detail";
 
-const { mockApiFetch, mockApiFetchBlob, mockHasPermission, mockRouter } = vi.hoisted(() => ({
+const { mockApiFetch, mockApiFetchBlob, mockHasPermission, mockRouter, mockToastWarning } = vi.hoisted(() => ({
+  mockToastWarning: vi.fn(),
   mockApiFetch: vi.fn(),
   mockApiFetchBlob: vi.fn(),
   mockHasPermission: vi.fn<(permission: string) => boolean>(),
@@ -31,6 +32,7 @@ vi.mock("@/lib/api-client", () => {
 });
 vi.mock("@/lib/workspace-role", () => ({ useWorkspaceRole: () => ({ hasPermission: mockHasPermission }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => mockRouter }));
+vi.mock("sonner", () => ({ toast: { warning: mockToastWarning } }));
 
 const fact = (attribute: string, overrides: Partial<EvidenceFact> = {}): EvidenceFact => ({
   evidenceId: `ev-${attribute}-${overrides.state ?? "verified"}`,
@@ -262,7 +264,7 @@ describe("PersonDetailView", () => {
       if (url.endsWith("/enrich")) return { jobId: "job-12345678", status: "completed" };
       if (url.includes("/contact-data")) return { contactData: { prospectId: "p1", contactId: "c1", email: null, phone: null, otherPhones: [], lastRun: null, freshnessDays: 90 } };
       if (url.includes("/provider-jobs")) return { data: [], total: 0 };
-      if (init?.method === "DELETE") return { success: true };
+      if (init?.method === "DELETE") return { success: true, workbookImportsStopped: 2 };
       return { person: person() };
     });
     mockApiFetchBlob.mockResolvedValue(new Blob(["id"]));
@@ -281,8 +283,10 @@ describe("PersonDetailView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
     expect(mockApiFetch).not.toHaveBeenCalledWith("/api/v1/enrichment/people/p1", expect.objectContaining({ method: "DELETE" }));
+    expect(screen.getByRole("dialog").textContent).toContain("any workbook import still running that could add them back is stopped");
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete record" }));
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/enrichment/people"));
+    expect(mockToastWarning).toHaveBeenCalledWith("2 workbook imports were stopped", expect.objectContaining({ description: expect.stringContaining("isn’t added back") }));
 
     unmount();
     mockHasPermission.mockReturnValue(false);
