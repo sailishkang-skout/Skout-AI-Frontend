@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { APP_BASE_PATH } from "@/lib/auth/routes";
 import { safeNextPath } from "@/lib/gate";
-import { unlockGate } from "./actions";
 
 export default function GatePage({
   searchParams,
@@ -18,7 +18,7 @@ export default function GatePage({
         <p className="mt-2 text-sm text-muted-foreground">
           Skout isn&apos;t open to the public yet. Enter the access code to continue.
         </p>
-        <form action={unlockGate} className="mt-5 space-y-3">
+        <form method="post" action={`${APP_BASE_PATH}/gate/unlock`} className="mt-5 space-y-3">
           <input type="hidden" name="next" value={next} />
           <Input
             type="password"

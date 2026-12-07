@@ -7,6 +7,12 @@ describe("isGatePath", () => {
     expect(isGatePath("/app/gate")).toBe(true);
     expect(isGatePath("/sign-in")).toBe(false);
   });
+
+  it("matches the endpoint the gate's form posts to, which someone without a code must reach", () => {
+    expect(isGatePath("/gate/unlock")).toBe(true);
+    expect(isGatePath("/app/gate/unlock/")).toBe(true);
+    expect(isGatePath("/app/gate/other")).toBe(false);
+  });
 });
 
 describe("safeNextPath", () => {

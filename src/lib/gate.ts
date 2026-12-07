@@ -7,7 +7,8 @@ const MAX_NEXT_PATH_LENGTH = 180;
 
 export function isGatePath(pathname: string): boolean {
   const normalized = pathname.replace(/\/+$/, "") || "/";
-  return normalized === "/gate" || normalized === "/app/gate" || normalized.endsWith("/gate");
+  // The gate page, and the endpoint its form posts to: both must be reachable by someone who has no code yet.
+  return normalized.endsWith("/gate") || normalized.endsWith("/gate/unlock");
 }
 
 /**
@@ -50,7 +51,7 @@ export function safeNextPath(raw: string | null | undefined): string {
 /**
  * Cookie holds a digest of GATE_TOKEN, not the raw token, so it isn't the literal shared
  * secret sitting in request logs / browser devtools. Web Crypto (not Node's `crypto` module)
- * so the same function works in both the Node server action and the Edge middleware.
+ * so the same function works in both the Node route handler and the Edge middleware.
  */
 export async function hashGateToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));

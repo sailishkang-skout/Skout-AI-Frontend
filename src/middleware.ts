@@ -6,6 +6,7 @@ import { SESSION_COOKIE, authApiBase } from "@/lib/auth/bff";
 import { GATE_COOKIE_NAME, hashGateToken, isGatePath, safeNextPath } from "@/lib/gate";
 import { GATE_TOKEN_VALUE } from "@/lib/gate-token.generated";
 import { appProxy, buildProcessedRequest } from "@/lib/app-proxy";
+import { couldBeServerAction } from "@/lib/server-actions";
 
 /**
  * Route tables live in `@/lib/auth/routes` (AUTH-FE-03). next.config.mjs sets basePath: "/app" —
@@ -99,6 +100,11 @@ async function gateCheck(request: NextRequest): Promise<NextResponse | null> {
 }
 
 export default async function middleware(request: NextRequest, _event: NextFetchEvent) {
+  // Before everything else, health checks included: the app has no Server Actions to serve.
+  if (couldBeServerAction(request.method, request.nextUrl.pathname, request.headers)) {
+    return new NextResponse(null, { status: 405, headers: { allow: "GET, HEAD, OPTIONS" } });
+  }
+
   if (isHealthCheck(request)) {
     return NextResponse.next();
   }
@@ -166,5 +172,9 @@ export const config = {
   matcher: [
     "/((?!_next|guides/workbooks-v2/(?:walkthrough\\.webm|captions\\.vtt)$|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     "/(api|trpc)(.*)",
+    // Anything shaped like a Server Action request, whatever the path looks like: a page address ending in ".png"
+    // would otherwise skip the check above.
+    { source: "/:path*", has: [{ type: "header", key: "next-action" }] },
+    { source: "/:path*", has: [{ type: "header", key: "content-type", value: "(multipart/form-data|application/x-www-form-urlencoded).*" }] },
   ],
 };
