@@ -62,7 +62,8 @@ export function ApiAddonCard({
   const [note, setNote] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
-  const isAdmin = role === "admin";
+  // Owners approve too (ADD-2): a workspace with only its Owner must be able to get the add-on.
+  const isAdmin = role === "owner" || role === "admin";
   const req = status.request;
   const open = req && (req.status === "pending_workspace_admin" || req.status === "pending_ops") ? req : null;
   const refresh = () => qc.invalidateQueries({ queryKey: API_ADDON_QUERY_KEY });
@@ -172,7 +173,7 @@ export function ApiAddonCard({
             <p className="flex items-start gap-2 text-sm text-muted-foreground" data-testid="addon-pending-admin">
               <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               {requesterLabel(open, currentUserId) === "You" ? "You asked" : `${requesterLabel(open, currentUserId)} asked`} to enable the API. Waiting for a
-              workspace admin to approve.
+              workspace owner or admin to approve.
             </p>
           )
         ) : (
@@ -183,8 +184,8 @@ export function ApiAddonCard({
             ) : null}
             <p className="text-sm text-muted-foreground">
               {isAdmin
-                ? "As a workspace admin, your request also accepts the API terms. Skout's team then does a final check before the API is switched on."
-                : "Ask for the API add-on. A workspace admin approves it first, then Skout's team does a final check."}
+                ? "As a workspace owner or admin, your request also accepts the API terms. Skout's team then does a final check before the API is switched on."
+                : "Ask for the API add-on. A workspace owner or admin approves it first, then Skout's team does a final check."}
             </p>
             <label className="block space-y-1 text-sm">
               <span className="font-medium">What will you use the API for? (optional)</span>
