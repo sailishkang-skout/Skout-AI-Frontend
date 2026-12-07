@@ -119,22 +119,23 @@ describe("Settings → Developers: API add-on approval flow", () => {
     }
   });
 
-  it.each(["owner", "member"])("a %s can only ask: no terms checkbox, no step-up, the request goes to an admin", async (role) => {
+  it.each(["member"])("a %s can only ask: no terms checkbox, no step-up, the request goes to an owner or admin", async (role) => {
     mockRole = role;
     mockGetAddon.mockResolvedValue(OFF);
     mockRequestAddon.mockResolvedValue({ data: { ...REQUEST, requested_by: "user-1" } });
     renderPage();
     const button = await screen.findByRole("button", { name: "Request API access" });
     expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.getByText(/A workspace admin approves it first/)).toBeTruthy();
+    expect(screen.getByText(/A workspace owner or admin approves it first/)).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText(/Enrich leads/), { target: { value: "CRM sync" } });
     fireEvent.click(button);
     await waitFor(() => expect(mockRequestAddon).toHaveBeenCalledWith({ note: "CRM sync" }));
     expect(stepUp.calls).toBe(0);
   });
 
-  it("an admin's own request needs the terms ticked and a step-up, and sends the terms version with the token", async () => {
-    mockRole = "admin";
+  it.each(["admin", "owner"])("an %s's own request needs the terms ticked and a step-up, and sends the terms version with the token", async (role) => {
+    // ADD-2: the Owner too; a workspace with only its Owner must be able to get the add-on.
+    mockRole = role;
     mockGetAddon.mockResolvedValue(OFF);
     mockRequestAddon.mockResolvedValue({ data: { ...REQUEST, status: "pending_ops" } });
     renderPage();
@@ -148,8 +149,8 @@ describe("Settings → Developers: API add-on approval flow", () => {
     expect(stepUp.calls).toBe(1);
   });
 
-  it("a member's pending request shows 'waiting for an admin' to the Owner and Members, with no approve button", async () => {
-    for (const role of ["owner", "member"]) {
+  it("a member's pending request shows 'waiting for an owner or admin' to Members, with no approve button", async () => {
+    for (const role of ["member"]) {
       mockRole = role;
       mockGetAddon.mockResolvedValue(withRequest({}));
       renderPage();
@@ -160,8 +161,8 @@ describe("Settings → Developers: API add-on approval flow", () => {
     }
   });
 
-  it("an admin reviews the request: approve needs the terms and a step-up", async () => {
-    mockRole = "admin";
+  it.each(["admin", "owner"])("an %s reviews the request: approve needs the terms and a step-up", async (role) => {
+    mockRole = role;
     mockGetAddon.mockResolvedValue(withRequest({}));
     mockApprove.mockResolvedValue({ data: { ...REQUEST, status: "pending_ops" } });
     renderPage();
