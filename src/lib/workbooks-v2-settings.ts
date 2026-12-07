@@ -1,12 +1,13 @@
 import { useApiFetch } from "./api-client";
 import type { RefOption, ColumnRef } from "./workbooks-v2-columns";
 import { refKey, refOf } from "./workbooks-v2-columns";
+import { SENIORITY_LEVELS } from "./workbook-formula";
 
 /**
  * A column's settings as they are edited (WB2-075): the "Only run if" condition and the waterfall. The shapes are the
  * API's; it checks them and runs them. Nothing here judges a row or picks a source.
  */
-export type ConditionOp = "is_empty" | "has_value" | "equals" | "not_equals" | "contains" | "not_contains" | "gt" | "gte" | "lt" | "lte" | "in" | "not_in";
+export type ConditionOp = "is_empty" | "has_value" | "equals" | "not_equals" | "contains" | "not_contains" | "gt" | "gte" | "lt" | "lte" | "in" | "not_in" | "seniority_at_least";
 export type Match = "all" | "any";
 type Scalar = string | number | boolean;
 export type Rule = ColumnRef & { op: ConditionOp; value?: Scalar | Scalar[] };
@@ -19,7 +20,7 @@ export interface Condition {
   rules: Array<Rule | Group>;
 }
 
-export const CONDITION_OPS: Array<{ op: ConditionOp; label: string; needs: "nothing" | "value" | "text" | "comparable" | "list" }> = [
+export const CONDITION_OPS: Array<{ op: ConditionOp; label: string; needs: "nothing" | "value" | "text" | "comparable" | "list" | "seniority" }> = [
   { op: "is_empty", label: "is empty", needs: "nothing" },
   { op: "has_value", label: "has a value", needs: "nothing" },
   { op: "equals", label: "is", needs: "value" },
@@ -32,7 +33,10 @@ export const CONDITION_OPS: Array<{ op: ConditionOp; label: string; needs: "noth
   { op: "lte", label: "is at most", needs: "comparable" },
   { op: "in", label: "is any of", needs: "list" },
   { op: "not_in", label: "is none of", needs: "list" },
+  // "Seniority is VP or above" (PRD D8). Values the list doesn't know never pass.
+  { op: "seniority_at_least", label: "is a seniority of at least", needs: "seniority" },
 ];
+export { SENIORITY_LEVELS };
 /** The most rules, and groups, at one level. */
 export const MAX_RULES = 10;
 
@@ -84,6 +88,11 @@ function toRule(draft: RuleDraft, options: RefOption[], kindOf: (ref: ColumnRef)
   const name = options.find((o) => o.key === draft.ref)!.label;
   const op = CONDITION_OPS.find((o) => o.op === draft.op)!;
   if (op.needs === "nothing") return { rule: { ...ref, op: draft.op } };
+  if (op.needs === "seniority") {
+    const kind = kindOf(ref);
+    if (kind !== "text" && kind !== "unknown") return { problem: `“${name}” isn’t a text column, so it can’t hold a seniority.` };
+    return SENIORITY_LEVELS.some((l) => l.level === draft.value) ? { rule: { ...ref, op: draft.op, value: draft.value } } : { problem: `Choose a seniority for “${name}”.` };
+  }
   if (!draft.value.trim()) return { problem: `Enter a value to compare “${name}” with.` };
   const kind = kindOf(ref);
   if (op.needs === "text") return { rule: { ...ref, op: draft.op, value: draft.value.trim() } };
@@ -135,6 +144,7 @@ export function describeCondition(condition: Condition | undefined, options: Ref
   const rule = (r: Rule) => {
     const name = options.find((o) => o.key.toLowerCase() === refKey(r).toLowerCase())?.label ?? "a removed column";
     const op = CONDITION_OPS.find((o) => o.op === r.op)?.label ?? r.op;
+    if (r.op === "seniority_at_least") return `${name} ${op} ${SENIORITY_LEVELS.find((l) => l.level === r.value)?.label ?? String(r.value)}`;
     const shown = (v: Scalar) => (typeof v === "boolean" ? (v ? "yes" : "no") : String(v));
     return [name, op, r.value === undefined ? null : Array.isArray(r.value) ? r.value.map(shown).join(", ") : shown(r.value)].filter(Boolean).join(" ");
   };
