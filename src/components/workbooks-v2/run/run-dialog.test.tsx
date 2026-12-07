@@ -59,6 +59,16 @@ describe("Run preview and start", () => {
     expect(sent("POST", W)).toEqual([]);
   });
 
+  it("names each reason for skipping once, when an action's confirmation lists it again", async () => {
+    const missing = { reason: "Needs: company domain", rows: 7 };
+    routes[`POST ${W}/preview`] = () => ({ data: preview({ missingInputs: [missing], confirmation: { required: false, summary: "Add 80 prospects to \"Targets\".", rows: 80, exact: true, skipped: [{ code: "needs_identity", ...missing }, { code: "already_in_list", reason: "Skipped: already in the list", rows: 2 }], token: "t" } as never }) });
+    show();
+    await loaded();
+    const items = Array.from(screen.getByRole("list", { name: "Why rows are skipped" }).querySelectorAll("li")).map((li) => li.textContent);
+    expect(items).toHaveLength(2);
+    expect(items.filter((t) => t?.includes("Needs a company domain"))).toHaveLength(1);
+  });
+
   it("offers the five scopes, asks again for each, and sends the ticked rows only for “Selected rows”", async () => {
     show({ rowIds: [4, 9] });
     await loaded();
