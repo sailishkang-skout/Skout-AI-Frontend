@@ -91,7 +91,10 @@ describe("DeleteAccountSection", () => {
     api.cancel.mockResolvedValue({});
     renderSection({ ...owner, openRequest: { id: "r1", status: "approved", executeAfter: "2026-12-22T00:00:00Z" } });
     const date = new Date("2026-12-22T00:00:00Z").toLocaleDateString();
-    expect(await screen.findByText(`Your account will be deleted on ${date}`)).toBeTruthy();
+    expect(await screen.findByText(`Your account will be deleted on or after ${date}`)).toBeTruthy();
+    expect(
+      screen.getByText("Ownership of your workspaces has already moved to a teammate; cancelling won't move it back.")
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel deletion request" }));
     await waitFor(() => expect(api.cancel).toHaveBeenCalled());
   });

@@ -336,7 +336,8 @@ function MemberRow({
   isRemoving: boolean;
 }) {
   const canEdit = myRole === "owner" && member.role !== "owner";
-  const canTransfer = myRole === "owner" && member.role !== "owner";
+  // Only to someone who can sign in; the API refuses an inactive or blocked account too.
+  const canTransfer = myRole === "owner" && member.role !== "owner" && member.status !== "deactivated";
   const canRemove = (myRole === "owner" || myRole === "admin") && member.role !== "owner";
 
   return (

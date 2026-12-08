@@ -72,9 +72,14 @@ export function DeleteAccountSection() {
           <div className="space-y-3">
             <p className="text-sm">
               {open.status === "approved"
-                ? `Your account will be deleted on ${open.executeAfter ? new Date(open.executeAfter).toLocaleDateString() : "the scheduled date"}`
+                ? `Your account will be deleted on or after ${open.executeAfter ? new Date(open.executeAfter).toLocaleDateString() : "the scheduled date"}`
                 : "Waiting for Skout review"}
             </p>
+            {open.status === "approved" && (
+              <p className="text-sm text-muted-foreground">
+                Ownership of your workspaces has already moved to a teammate; cancelling won&apos;t move it back.
+              </p>
+            )}
             <Button type="button" variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
               {cancel.isPending && <Loader2 className="animate-spin" />}
               Cancel deletion request

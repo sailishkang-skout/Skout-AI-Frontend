@@ -12,15 +12,16 @@ vi.mock("@/lib/api-client", async () => {
 });
 
 const MEMBERS = [
-  { userId: "u-owner", email: "owner@x.com", fullName: "Olivia Owner", role: "owner" },
-  { userId: "u-admin", email: "admin@x.com", fullName: "Adam Admin", role: "admin" },
-  { userId: "u-member", email: "mem@x.com", fullName: "Mia Member", role: "member" },
+  { userId: "u-owner", email: "owner@x.com", fullName: "Olivia Owner", role: "owner", status: "active" },
+  { userId: "u-admin", email: "admin@x.com", fullName: "Adam Admin", role: "admin", status: "active" },
+  { userId: "u-member", email: "mem@x.com", fullName: "Mia Member", role: "member", status: "active" },
 ];
+const DEACTIVATED = { userId: "u-off", email: "off@x.com", fullName: "Dana Deactivated", role: "member", status: "deactivated" };
 
-function setup(myRole: string, transferError?: string) {
+function setup(myRole: string, transferError?: string, members: unknown[] = MEMBERS) {
   fetchApi.mockImplementation(async (path: string, init?: { method?: string }) => {
     if (path === "/api/v1/me") return { role: myRole };
-    if (path === "/api/v1/team/members") return { data: MEMBERS };
+    if (path === "/api/v1/team/members") return { data: members };
     if (path === "/api/v1/team/invites" && !init?.method) return { data: [] };
     if (path === "/api/v1/team/transfer-ownership") {
       if (transferError) throw new Error(transferError);
@@ -50,6 +51,13 @@ describe("Transfer ownership", () => {
     await waitFor(() => expect(screen.getAllByRole("button", { name: /Make .* owner/ })).toHaveLength(2));
     expect(screen.getByRole("button", { name: "Make Adam Admin owner" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Make Olivia Owner owner" })).toBeNull();
+  });
+
+  it("hides Make owner on a deactivated member", async () => {
+    setup("owner", undefined, [...MEMBERS, DEACTIVATED]);
+    await waitFor(() => screen.getByText("Dana Deactivated"));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /Make .* owner/ })).toHaveLength(2));
+    expect(screen.queryByRole("button", { name: "Make Dana Deactivated owner" })).toBeNull();
   });
 
   it("hides Make owner from admins", async () => {

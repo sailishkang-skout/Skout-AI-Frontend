@@ -1309,6 +1309,8 @@ export interface WorkspaceMember {
   fullName: string | null;
   role: WorkspaceRole;
   joinedAt: string;
+  /** "deactivated" covers every account that can't sign in (deactivated, deleted). */
+  status?: "active" | "deactivated";
 }
 
 export interface WorkspaceInvite {
