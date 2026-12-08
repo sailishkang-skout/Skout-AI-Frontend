@@ -12,6 +12,9 @@ const nextConfig = {
   output: process.platform === "win32" ? undefined : "standalone",
   reactStrictMode: true,
   basePath: "/app",
+  // The app uses no next/image. Turning the optimiser off closes the /_next/image endpoint, where Next 14 has remote
+  // code execution advisories (docs/security/next-14-advisories.md). Remove this only with a patched Next.
+  images: { unoptimized: true },
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   typescript: {
     ignoreBuildErrors: true,
@@ -67,14 +70,6 @@ const nextConfig = {
   experimental: {
     // Fewer build workers on a machine short of memory (local only: NEXT_BUILD_CPUS=1 pnpm build).
     ...(process.env.NEXT_BUILD_CPUS ? { cpus: Number(process.env.NEXT_BUILD_CPUS) } : {}),
-    serverActions: {
-      allowedOrigins: [
-        "localhost:3000",
-        "www.skoutai.io",
-        "skoutai.io",
-        ...(appUrl ? [new URL(appUrl).host] : []),
-      ],
-    },
   },
   webpack: (config) => {
     // pnpm can fail to resolve Next.js internal flight loaders from the project root.

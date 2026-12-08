@@ -20,3 +20,5 @@ overrides:
   "browserslist@4": "^4.28.7"
   "source-map-js@1": "^1.2.2"
   "prosemirror-view@1": "^1.42.3"
+  # GHSA-hrxw-jjj6-2g2j; reaches us through posthog-js.
+  "dompurify@3": "^3.5.0"
