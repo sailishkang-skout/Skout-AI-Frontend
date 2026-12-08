@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SideEffectPreview } from "@/components/vision/side-effect-preview";
+import { CopilotPlanCard } from "@/components/proactive/copilot-plan-card";
 import { formatQueryError, useAuthReady } from "@/lib/api-client";
 import { ACTION_LABELS, KIND_LABELS, type ApprovalRequest, useGovernanceApi } from "@/lib/governance";
 
@@ -50,6 +51,8 @@ export default function ApprovalsPage() {
         title="Approvals"
         description="Everything waiting for a person before it runs: Copilot actions, rule firings, drafts, workflow steps and Dexter plans."
       />
+
+      <CopilotPlanCard />
 
       {inbox.isError && <Alert variant="error">{formatQueryError(inbox.error, "Could not load approvals.")}</Alert>}
       {approve.isError && <Alert variant="error">{formatQueryError(approve.error, "Could not approve that.")}</Alert>}
