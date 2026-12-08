@@ -165,7 +165,7 @@ export default function AiOperationsPage() {
           </CardHeader>
           <CardContent className="space-y-5 text-sm">
             <ul className="grid gap-2 sm:grid-cols-2">
-              {d.commitments.map((c) => (
+              {(d.commitments ?? []).map((c) => (
                 <li key={c} className="flex gap-2 rounded-md border p-3">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden />
                   <span>{c}</span>
