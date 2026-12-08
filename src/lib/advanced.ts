@@ -43,7 +43,7 @@ export interface AiOpsReport {
   approvals: { byStatus: Array<{ status: string; kind: string; count: number }>; decisionSeconds: { p50: number | null; p90: number | null } };
   policy: Array<{ actionKey: string; outcome: string; heldBy: string | null; count: number }>;
   llm: {
-    byPurposeModel: Array<{ purpose: string; model: string; calls: number; errors: number; tokens: number; costUsd: number; p50LatencyMs: number }>;
+    byFeature: AiFeatureUsage[];
     totalCostUsd: number;
     totalCalls: number;
     errorRate: number | null;
@@ -54,13 +54,24 @@ export interface AiOpsReport {
   replyTagging: { accepted: number; overridden: number; acceptanceRate: number | null };
 }
 
+export interface AiFeatureUsage {
+  purpose: string;
+  /** Customer-facing name; absent from reports served before the API grouped cost by feature. */
+  feature?: string;
+  calls: number;
+  errors: number;
+  tokens: number;
+  costUsd: number;
+  p50LatencyMs: number;
+}
+
 export interface AiDataProcessing {
-  provider: { name: string; role: string; routesTo: string };
-  promptStorage: string;
-  untrustedContent: string;
-  redaction: string;
+  /** Plain promises about AI data handling, vendor- and implementation-neutral. */
+  commitments: string[];
   retentionDays: Record<string, number>;
-  features: Array<{ purpose: string; feature: string; model: string; dataSent: string[]; emailsAndPhonesRedacted: boolean }>;
+  features: Array<{ purpose: string; feature: string; area?: string; dataSent: string[]; emailsAndPhonesRedacted: boolean }>;
+  /** Features that look like AI but are computed inside Skout, so nothing leaves it. */
+  computedInSkout?: Array<{ feature: string; area: string; basis: string }>;
 }
 
 export function useAiOpsApi() {
