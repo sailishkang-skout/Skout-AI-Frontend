@@ -36,7 +36,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { useFeatureGranted } from "@/lib/access";
+import { useLegacyWorkbooksArchived } from "@/lib/access";
 import { useAuthReady } from "@/lib/api-client";
 import { explainError, oldWorkbookReason } from "@/lib/workbooks-v2-errors";
 import { useWorkbookPermissions } from "@/lib/workbook-permissions";
@@ -79,8 +79,8 @@ export default function WorkbooksPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [runsFor, setRunsFor] = useState<EnrichmentWorkbook | null>(null);
   const [columnsFor, setColumnsFor] = useState<EnrichmentWorkbook | null>(null);
-  // Workbooks V2 on: these are archived, and the API refuses every change to them (WB2-100).
-  const archived = useFeatureGranted("workbooks_v2");
+  // Archived: the API refuses every change to them (WB2-100).
+  const archived = useLegacyWorkbooksArchived();
 
   // ADI-15 (§4, §10.1) — carries a Discover selection forward: ?listId=&prospectIds=a,b,c
   // means "these rows are already in this list, pre-fill the next workbook run with them"

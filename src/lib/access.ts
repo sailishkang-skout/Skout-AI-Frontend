@@ -15,6 +15,10 @@ export interface AccessRequestInfo {
 export interface AccessState {
   status: AccessStatus;
   features: FeatureMap;
+  /** Whether the old workbooks are read-only. Having Workbooks V2 doesn't by itself make them so (its open beta). */
+  legacyWorkbooksArchived?: boolean;
+  /** False where Workbooks V2 runs that spend Data Credits can't start yet. */
+  workbookRunsAvailable?: boolean;
   request: AccessRequestInfo | null;
 }
 
@@ -70,4 +74,13 @@ export function useFeatureOn(feature: ProductFeature): boolean {
 export function useFeatureGranted(feature: ProductFeature): boolean {
   const { data } = useQuery<AccessState>({ queryKey: ACCESS_QUERY_KEY, enabled: false });
   return data?.features?.[feature] === true;
+}
+
+/**
+ * Whether the old workbooks are archived, from the same loaded access state. Unknown counts as not: the API refuses
+ * every change to archived ones itself. An API that doesn't say yet archives exactly those with Workbooks V2.
+ */
+export function useLegacyWorkbooksArchived(): boolean {
+  const { data } = useQuery<AccessState>({ queryKey: ACCESS_QUERY_KEY, enabled: false });
+  return data?.legacyWorkbooksArchived ?? data?.features?.workbooks_v2 === true;
 }

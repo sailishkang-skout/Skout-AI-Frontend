@@ -333,6 +333,19 @@ describe("WorkbooksPage once Workbooks V2 is on", () => {
     await screen.findByRole("button", { name: /view grid/i });
     expect(screen.queryByRole("button", { name: /^run$|resume|rerun|allow full runs/i })).toBeNull();
   });
+
+  it("stays editable in the open beta, where having V2 archives nothing", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["access"], { status: "active", features: { workbooks_v2: true }, legacyWorkbooksArchived: false, request: null });
+    render(
+      <QueryClientProvider client={client}>
+        <WorkbooksPage />
+      </QueryClientProvider>
+    );
+    fireEvent.click((await screen.findAllByRole("button", { name: /^runs$/i }))[1]!);
+    expect(await screen.findByRole("button", { name: /resume/i })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /convert one to a new workbook/i })).toBeNull();
+  });
 });
 
 describe("WorkbooksPage — runs without the run permission (WB2-112)", () => {
