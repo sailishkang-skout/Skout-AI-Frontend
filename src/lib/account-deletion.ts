@@ -42,7 +42,11 @@ export function useRequestAccountDeletion() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { confirm: "DELETE"; reason?: string }) => (await api.request(input)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ACCOUNT_DELETION_QUERY_KEY }),
+    // After a completed deletion the user is erased; a refetch would 401 before sign-out.
+    onSuccess: (data) => {
+      if (data.status === "completed") return;
+      return queryClient.invalidateQueries({ queryKey: ACCOUNT_DELETION_QUERY_KEY });
+    },
   });
 }
 
@@ -51,6 +55,7 @@ export function useCancelAccountDeletion() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.cancel(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ACCOUNT_DELETION_QUERY_KEY }),
+    // onSettled so a 404 (request already gone) still refreshes the UI.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ACCOUNT_DELETION_QUERY_KEY }),
   });
 }

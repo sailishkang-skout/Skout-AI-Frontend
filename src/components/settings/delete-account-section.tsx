@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
@@ -24,15 +24,21 @@ export function DeleteAccountSection() {
   const request = useRequestAccountDeletion();
   const cancel = useCancelAccountDeletion();
   const [confirmText, setConfirmText] = useState("");
+  const [reason, setReason] = useState("");
+  const submitting = useRef(false);
 
   const state = status.data;
   const open = state?.openRequest ?? null;
   const immediate = state?.mode === "immediate";
 
   async function submit() {
+    if (submitting.current || request.isPending) return;
+    submitting.current = true;
+    const trimmed = reason.trim();
     try {
-      const result = await request.mutateAsync({ confirm: "DELETE" });
+      const result = await request.mutateAsync({ confirm: "DELETE", ...(trimmed ? { reason: trimmed } : {}) });
       setConfirmText("");
+      setReason("");
       if (result.status === "completed") {
         // The API already cleared the auth cookies; drop local auth state too.
         await signOut();
@@ -40,6 +46,8 @@ export function DeleteAccountSection() {
       }
     } catch {
       // Surfaced through request.error below.
+    } finally {
+      submitting.current = false;
     }
   }
 
@@ -103,6 +111,19 @@ export function DeleteAccountSection() {
                 </ul>
               </div>
             )}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="delete-account-reason" className="text-sm font-medium">
+                Why are you leaving? (optional)
+              </label>
+              <textarea
+                id="delete-account-reason"
+                rows={3}
+                maxLength={1000}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+              />
+            </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="delete-account-confirm" className="text-sm font-medium">
                 Type DELETE to confirm

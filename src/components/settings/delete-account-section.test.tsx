@@ -104,4 +104,40 @@ describe("DeleteAccountSection", () => {
     expect(await screen.findByText(/Nope, try later/)).toBeTruthy();
     expect(signOut).not.toHaveBeenCalled();
   });
+
+  it("sends a trimmed reason only when one is typed", async () => {
+    api.request.mockResolvedValue({ data: { status: "pending_review", id: "r1" } });
+    renderSection(owner);
+    fireEvent.change(await screen.findByLabelText(/Why are you leaving/), { target: { value: "  too pricey  " } });
+    fireEvent.change(screen.getByLabelText(/Type DELETE to confirm/), { target: { value: "DELETE" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send request" }));
+    await waitFor(() => expect(api.request).toHaveBeenCalledWith({ confirm: "DELETE", reason: "too pricey" }));
+  });
+
+  it("does not refetch the status after a completed deletion", async () => {
+    api.request.mockResolvedValue({ data: { status: "completed" } });
+    renderSection(immediate);
+    fireEvent.change(await screen.findByLabelText(/Type DELETE to confirm/), { target: { value: "DELETE" } });
+    fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/sign-in"));
+    expect(api.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes the status when cancel fails with 404", async () => {
+    api.cancel.mockRejectedValue(new ApiError("gone", 404, {}));
+    renderSection({ ...owner, openRequest: { id: "r1", status: "pending_review", executeAfter: null } });
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel deletion request" }));
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+  });
+
+  it("ignores a second submit while the request is pending", async () => {
+    api.request.mockReturnValue(new Promise(() => {}));
+    renderSection(owner);
+    const input = await screen.findByLabelText(/Type DELETE to confirm/);
+    fireEvent.change(input, { target: { value: "DELETE" } });
+    const form = input.closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(api.request).toHaveBeenCalledTimes(1));
+  });
 });
