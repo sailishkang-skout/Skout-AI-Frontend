@@ -13,6 +13,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { Input } from "@/components/ui/input";
 import { Pagination, useClientPage } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DeleteAccountSection } from "@/components/settings/delete-account-section";
 import { formatQueryError, getApiBase, useAuthReady } from "@/lib/api-client";
 import { useAccountApi, type AuthSession } from "@/lib/account";
 import { useProfile } from "@/lib/profile";
@@ -288,6 +289,10 @@ export default function AccountSecurityPage() {
           <Pagination page={paged.page} pageSize={paged.pageSize} total={paged.total} onPageChange={paged.setPage} label="sessions" />
         </CardContent>
       </Card>
+      </div>
+
+      <div className="mt-4">
+        <DeleteAccountSection />
       </div>
     </PageShell>
   );

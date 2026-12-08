@@ -97,6 +97,15 @@ export default function TeamPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["team"] }),
   });
 
+  const transferOwnership = useMutation({
+    mutationFn: (userId: string) => teamApi.transferOwnership(userId),
+    onSuccess: () => {
+      // The caller is now an admin: refresh their role as well as the member list.
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+      queryClient.invalidateQueries({ queryKey: ["team"] });
+    },
+  });
+
   const revokeInvite = useMutation({
     mutationFn: (inviteId: string) => teamApi.revokeInvite(inviteId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["team"] }),
@@ -190,6 +199,12 @@ export default function TeamPage() {
         </Card>
       )}
 
+      {transferOwnership.error && (
+        <Alert variant="error" title="Could not transfer ownership" dismissible>
+          {transferOwnership.error.message}
+        </Alert>
+      )}
+
       {/* Members list */}
       <Card>
         <CardHeader>
@@ -236,6 +251,16 @@ export default function TeamPage() {
                     });
                     if (ok !== null) removeMember.mutate(member.userId);
                   }}
+                  onMakeOwner={async () => {
+                    const name = member.fullName ?? member.email;
+                    const ok = await confirm({
+                      title: `Make ${name} the owner?`,
+                      description: `${name} becomes the owner. You become an admin.`,
+                      confirmLabel: "Make owner",
+                    });
+                    if (ok !== null) transferOwnership.mutate(member.userId);
+                  }}
+                  isTransferring={transferOwnership.isPending}
                   isChangingRole={changeRole.isPending && changeRole.variables?.userId === member.userId}
                   isRemoving={removeMember.isPending && removeMember.variables === member.userId}
                 />
@@ -296,6 +321,8 @@ function MemberRow({
   myRole,
   onChangeRole,
   onRemove,
+  onMakeOwner,
+  isTransferring,
   isChangingRole,
   isRemoving,
 }: {
@@ -303,10 +330,14 @@ function MemberRow({
   myRole: WorkspaceRole;
   onChangeRole: (role: WorkspaceRole) => void;
   onRemove: () => void;
+  onMakeOwner: () => void;
+  isTransferring: boolean;
   isChangingRole: boolean;
   isRemoving: boolean;
 }) {
   const canEdit = myRole === "owner" && member.role !== "owner";
+  // Only to someone who can sign in; the API refuses an inactive or blocked account too.
+  const canTransfer = myRole === "owner" && member.role !== "owner" && member.status !== "deactivated";
   const canRemove = (myRole === "owner" || myRole === "admin") && member.role !== "owner";
 
   return (
@@ -336,6 +367,17 @@ function MemberRow({
             <RoleIcon role={member.role} />
             {member.role}
           </Badge>
+        )}
+        {canTransfer && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onMakeOwner}
+            disabled={isTransferring}
+            aria-label={`Make ${member.fullName ?? member.email} owner`}
+          >
+            Make owner
+          </Button>
         )}
         {canRemove && (
           <Button

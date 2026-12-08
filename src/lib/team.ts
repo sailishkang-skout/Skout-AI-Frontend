@@ -33,6 +33,12 @@ export function useTeamApi() {
     removeMember: (userId: string) =>
       fetchApi<undefined>(`/api/v1/team/members/${userId}`, { method: "DELETE" }),
 
+    transferOwnership: (toUserId: string) =>
+      fetchApi<{ data: { ok: true } }>("/api/v1/team/transfer-ownership", {
+        method: "POST",
+        body: JSON.stringify({ toUserId }),
+      }),
+
     revokeInvite: (inviteId: string) =>
       fetchApi<undefined>(`/api/v1/team/invites/${inviteId}`, { method: "DELETE" }),
 
