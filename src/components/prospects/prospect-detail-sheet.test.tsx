@@ -101,4 +101,19 @@ describe("ProspectDetailSheet score card — coverage, confidence, stale ICP", (
     expect(row.getAttribute("data-muted")).toBe("true");
     expect(row.querySelector("[data-bar]")).toBeNull();
   });
+
+  it("renders an unknown (counted: false) factor muted without a bar or a red cross, keeping its explanation", async () => {
+    mount({
+      icpVersion: 2, currentIcpVersion: 2, source: "rules", coverage: 0.8, lowConfidence: false,
+      dimensions: { ...dims, signals: { score: 0, matched: false, explanation: "No signals", counted: false } },
+    });
+    const row = (await screen.findByText("Industry unknown")).closest("[data-dimension]") as HTMLElement;
+    expect(row.getAttribute("data-muted")).toBe("true");
+    expect(row.querySelector("[data-bar]")).toBeNull();
+    expect(row.querySelector(".bg-rose-100")).toBeNull();
+    // Intent signals rows keep their bar.
+    const signals = screen.getByText("No signals").closest("[data-dimension]") as HTMLElement;
+    expect(signals.getAttribute("data-muted")).toBeNull();
+    expect(signals.querySelector("[data-bar]")).not.toBeNull();
+  });
 });

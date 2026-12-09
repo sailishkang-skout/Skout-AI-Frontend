@@ -96,12 +96,16 @@ const NOT_IN_ICP = "Not in your ICP";
 
 function DimensionRow({ name, dim }: { name: string; dim: DimensionScore }) {
   const label = DIMENSION_LABELS[name] ?? name.replace(/_/g, " ");
-  if (dim.explanation === NOT_IN_ICP) {
+  // A fit factor that did not count (not in the ICP, or the prospect value is unknown) is shown muted
+  // with its explanation, not as a 0% miss. Old rows lack `counted`: fall back to the explanation text.
+  // Intent signals always keep their bar.
+  const notCounted = dim.explanation === NOT_IN_ICP || (dim.counted === false && name !== "signals");
+  if (notCounted) {
     return (
       <div data-dimension data-muted="true" className="grid gap-1 py-2 border-b border-border/50 last:border-0 opacity-60">
         <div className="flex items-center gap-2">
           <span className="min-w-[90px] text-xs font-medium text-muted-foreground">{label}</span>
-          <span className="text-[11px] text-muted-foreground">{NOT_IN_ICP}</span>
+          <span className="text-[11px] text-muted-foreground">{dim.explanation || "Not counted"}</span>
         </div>
       </div>
     );

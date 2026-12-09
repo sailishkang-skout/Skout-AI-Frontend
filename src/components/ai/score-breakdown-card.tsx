@@ -15,14 +15,18 @@ function DimensionRow({
   dim,
 }: {
   name: string;
-  dim: { score: number; matched: boolean; explanation: string };
+  dim: { score: number; matched: boolean; explanation: string; counted?: boolean };
 }) {
   const label = DIMENSION_LABELS[name] ?? name.replace(/_/g, " ");
-  if (dim.explanation === "Not in your ICP") {
+  // A fit factor that did not count (not in the ICP, or the prospect value is unknown) is shown muted
+  // with its explanation, not as a 0% miss. Old rows lack `counted`: fall back to the explanation text.
+  // Intent signals always keep their bar.
+  const notCounted = dim.explanation === "Not in your ICP" || (dim.counted === false && name !== "signals");
+  if (notCounted) {
     return (
       <div data-dimension data-muted="true" className="flex items-center gap-2 py-1.5 border-b border-border/40 last:border-0 opacity-60">
         <span className="min-w-[80px] pl-5 text-[11px] font-medium text-muted-foreground">{label}</span>
-        <span className="text-[10px] text-muted-foreground">Not in your ICP</span>
+        <span className="text-[10px] text-muted-foreground">{dim.explanation || "Not counted"}</span>
       </div>
     );
   }
