@@ -4,7 +4,29 @@ import {
   REVENUE_RANGES,
   type FilterDraft,
 } from "@/lib/search-constants";
+import { mergeServerFilters } from "@/lib/search-sync";
+import { EMPTY_FILTER_DRAFT } from "@/lib/search-constants";
 import type { ProspectSearchFilters } from "@/types/api";
+
+/**
+ * Filter controls for stored API filters (display and editing only). Not exact: a stored search is
+ * re-run with its stored filters, never with `buildApiFilters(fromApiFilters(x))`.
+ */
+export function fromApiFilters(api: Record<string, unknown> | null | undefined): FilterDraft {
+  const base = mergeServerFilters(EMPTY_FILTER_DRAFT, api ?? {}) ?? EMPTY_FILTER_DRAFT;
+  const draft: FilterDraft = { ...base };
+  const num = (k: string) => (typeof api?.[k] === "number" ? (api[k] as number) : undefined);
+  const minRevenue = num("minRevenue");
+  if (minRevenue !== undefined) {
+    const maxRevenue = num("maxRevenue");
+    draft.revenueRange = REVENUE_RANGES.find((b) => b.min === minRevenue && b.max === maxRevenue)?.value ?? "";
+  }
+  const intent = num("minIntentScore");
+  if (intent !== undefined) draft.buyingIntent = BUYING_INTENT_OPTIONS.find((o) => o.minIntentScore === intent)?.value ?? "";
+  const growth = num("minHeadcountGrowth");
+  if (growth !== undefined) draft.headcountGrowth = HEADCOUNT_GROWTH_OPTIONS.find((o) => o.min === growth)?.value ?? "";
+  return draft;
+}
 
 export function buildApiFilters(draft: FilterDraft): ProspectSearchFilters | undefined {
   const f: ProspectSearchFilters = {};

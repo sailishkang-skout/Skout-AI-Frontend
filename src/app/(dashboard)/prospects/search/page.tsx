@@ -19,9 +19,9 @@ import { handleCreditsError, useCreditGuard, useCreditsModal } from "@/component
 import { useEnrichmentApi, syncCreditsAfterEnrich, upsertJobFromEnrichResponse } from "@/lib/enrichment";
 import { useIcpApi, useRedirectToIcpSetup } from "@/lib/icp";
 import { EMPTY_FILTER_DRAFT, type FilterDraft } from "@/lib/search-constants";
-import { buildApiFilters } from "@/lib/build-api-filters";
+import { buildApiFilters, fromApiFilters } from "@/lib/build-api-filters";
 import { mergeServerFilters } from "@/lib/search-sync";
-import { clearFilterField, type SearchChip } from "@/lib/search-summary";
+import { clearFilterField, describeSearch, type SearchChip } from "@/lib/search-summary";
 import { isIcpConfigured } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
 import { buildFilterSections } from "@/components/prospects/prospect-filter-sidebar";
@@ -31,6 +31,7 @@ import { FilterDock } from "@/components/prospects/search/filter-dock";
 import { AllFiltersDialog } from "@/components/prospects/search/all-filters-dialog";
 import { tokensFor } from "@/components/prospects/search/filter-tokens";
 import { ProspectResults, type RevealKind, type RevealState } from "@/components/prospects/search/prospect-results";
+import { RecentSearches, type RecentSearchView } from "@/components/prospects/search/recent-searches";
 import { SelectionDock } from "@/components/prospects/search/selection-dock";
 import type { ProspectSnapshotInput, ProspectSummary, SearchProspectsResponse } from "@/types/api";
 import { useFeatureOn } from "@/lib/access";
@@ -41,6 +42,11 @@ import { explainError } from "@/lib/workbooks-v2-errors";
 
 /** People per page. Each further page is its own search. */
 const PAGE_SIZES = [10, 25, 50] as const;
+
+/** A re-run of a stored search. Its filters go out exactly as stored, so the server can match its hash. */
+type RecentRun = { id: string; filters: Record<string, unknown> };
+
+type RecentSearchItem = Omit<RecentSearchView, "label">;
 
 const VIEW_KEY = "skout.prospectSearch.view";
 
@@ -64,7 +70,7 @@ export default function ProspectSearchPage() {
   const deepLinkQuery = searchParams.get("q")?.trim() ?? "";
   const [query, setQuery] = useState(deepLinkQuery);
   const [draftFilters, setDraftFilters] = useState<FilterDraft>(EMPTY_FILTER_DRAFT);
-  const [submitted, setSubmitted] = useState<{ query: string; filters: FilterDraft }>({
+  const [submitted, setSubmitted] = useState<{ query: string; filters: FilterDraft; recent?: RecentRun }>({
     query: deepLinkQuery,
     filters: EMPTY_FILTER_DRAFT,
   });
@@ -102,6 +108,19 @@ export default function ProspectSearchPage() {
   const runSearch = (nextQuery: string, nextFilters: FilterDraft) => {
     setSearched(true);
     setSubmitted({ query: nextQuery.trim(), filters: nextFilters });
+    setSyncedFilters(null);
+    setConsumedQuery(null);
+    setPage(1);
+  };
+  const runRecent = (item: RecentSearchView) => {
+    const filters = fromApiFilters(item.filters);
+    const text = item.rerunQuery ?? "";
+    setQuery(text);
+    setDraftFilters(filters);
+    // 25 is the largest page that can still be free.
+    setPageSize(25);
+    setSearched(true);
+    setSubmitted({ query: text, filters, recent: { id: item.id, filters: item.filters } });
     setSyncedFilters(null);
     setConsumedQuery(null);
     setPage(1);
@@ -191,18 +210,48 @@ export default function ProspectSearchPage() {
 
   const icpReady = isIcpConfigured(icp.data?.config);
 
+  const recent = useQuery({
+    queryKey: ["search", "recent"],
+    queryFn: () => api<{ items: RecentSearchItem[] }>("/api/v1/search/recent"),
+    enabled: authReady,
+  });
+  const recentItems: RecentSearchView[] = useMemo(
+    () =>
+      (recent.data?.items ?? []).map((item) => ({
+        ...item,
+        label:
+          item.queryText ||
+          describeSearch("", fromApiFilters(item.filters))
+            .map((c) => `${c.label}: ${c.value}`)
+            .join(" · ") ||
+          "All prospects",
+      })),
+    [recent.data]
+  );
+  const removeRecent = useMutation({
+    mutationFn: (id: string) => api<void>(`/api/v1/search/recent/${id}`, { method: "DELETE" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["search", "recent"] }),
+  });
+
   const search = useQuery({
     queryKey: ["prospects", "search", submitted, page, pageSize],
-    queryFn: () =>
-      api<SearchProspectsResponse>("/api/v1/search/prospects", {
+    queryFn: async () => {
+      const data = await api<SearchProspectsResponse>("/api/v1/search/prospects", {
         method: "POST",
         body: JSON.stringify({
           query: submitted.query || undefined,
-          filters: buildApiFilters(submitted.filters),
+          // A recent search goes out with its stored filters untouched; rebuilding them could change
+          // the hash and the re-run would be charged.
+          filters: submitted.recent ? submitted.recent.filters : buildApiFilters(submitted.filters),
           page,
           pageSize,
+          recentSearchId: submitted.recent && page === 1 ? submitted.recent.id : undefined,
         }),
-      }),
+      });
+      if ((data.creditsUsed ?? 0) > 0) syncCreditsAfterEnrich(queryClient, data.creditsUsed ?? 0);
+      if (page === 1) void queryClient.invalidateQueries({ queryKey: ["search", "recent"] });
+      return data;
+    },
     enabled: authReady && searched,
     placeholderData: (prev) => prev,
     // A refocus must not re-run a search that may already have cost provider credits.
@@ -647,7 +696,13 @@ export default function ProspectSearchPage() {
           </Alert>
         )}
 
-        {!searched ? (
+        {!searched && (recent.isLoading || (recent.data?.items.length ?? 0) > 0) ? (
+          recent.isLoading ? (
+            <Skeleton className="h-40 w-full rounded-2xl" />
+          ) : (
+            <RecentSearches items={recentItems} onRun={runRecent} onRemove={(id) => removeRecent.mutate(id)} />
+          )
+        ) : !searched ? (
           <div className="relative overflow-hidden rounded-2xl border border-border bg-card px-6 py-14 text-center sm:py-20">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,hsl(var(--primary)/0.14),transparent_70%)]" />
             <div className="relative mx-auto flex max-w-xl flex-col items-center">

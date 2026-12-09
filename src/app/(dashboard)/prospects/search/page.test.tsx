@@ -20,6 +20,13 @@ vi.mock("@/components/credits/insufficient-credits-modal", () => ({
   handleCreditsError: () => false,
 }));
 
+const apiMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api-client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api-client")>()),
+  useApiFetch: () => apiMock,
+  useAuthReady: () => true,
+}));
+
 const mockSearchProspects = vi.fn();
 vi.mock("@/lib/search", () => ({
   useSearchApi: () => ({
@@ -100,5 +107,113 @@ describe("ProspectsSearchPage — SS-11 fit/timing score split implementation", 
     // Both formats should be valid mock responses
     expect(() => mockSearchProspects.mockResolvedValue(splitScoreProspects)).not.toThrow();
     expect(() => mockSearchProspects.mockResolvedValue(legacyScoreProspects)).not.toThrow();
+  });
+});
+describe("ProspectsSearchPage — recent searches", () => {
+  const hoursFromNow = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const storedFilters = { jobTitle: "CTO", employeeBuckets: ["51-200"] };
+  const row = (over: Record<string, unknown> = {}) => ({
+    id: "11111111-1111-4111-8111-111111111111",
+    filters: storedFilters,
+    queryText: null,
+    resultTotal: 42,
+    lastRunAt: new Date(Date.now() - 3_600_000).toISOString(),
+    rerunQuery: null,
+    freeRerunUntil: hoursFromNow(48),
+    ...over,
+  });
+
+  function setupApi(items: unknown[] | "pending") {
+    apiMock.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (path === "/api/v1/search/recent" && !init?.method) {
+        if (items === "pending") return new Promise(() => {});
+        return { items };
+      }
+      if (path.startsWith("/api/v1/search/recent/") && init?.method === "DELETE") return undefined;
+      if (path === "/api/v1/search/prospects") {
+        return { results: [], total: 0, page: 1, pageSize: 25, cached: false, creditsUsed: 0, recentSearchFree: true };
+      }
+      return {};
+    });
+  }
+  const searchBodies = () =>
+    apiMock.mock.calls.filter((c) => c[0] === "/api/v1/search/prospects").map((c) => JSON.parse(c[1].body));
+
+  beforeEach(() => {
+    apiMock.mockReset();
+  });
+  afterEach(() => cleanup());
+
+  it("shows recent searches and hides 850M+ when there are items", async () => {
+    setupApi([row()]);
+    renderPage();
+    await screen.findByText("Free re-run");
+    expect(screen.queryByText("850M+")).toBeNull();
+  });
+
+  it("shows 850M+ when there are no recent searches", async () => {
+    setupApi([]);
+    renderPage();
+    await screen.findByText("850M+");
+  });
+
+  it("does not flash 850M+ while the recent list loads", async () => {
+    setupApi("pending");
+    renderPage();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("850M+")).toBeNull();
+  });
+
+  it("re-runs a row with recentSearchId, the exact stored filters, page 1 and pageSize 25", async () => {
+    setupApi([row()]);
+    renderPage();
+    fireEvent.click(await screen.findByText(/Job title: CTO/));
+    await waitFor(() => expect(searchBodies()).toHaveLength(1));
+    const body = searchBodies()[0];
+    expect(body.recentSearchId).toBe("11111111-1111-4111-8111-111111111111");
+    expect(body.filters).toEqual(storedFilters);
+    expect(body.page).toBe(1);
+    expect(body.pageSize).toBe(25);
+    expect(body.query).toBeUndefined();
+  });
+
+  it("sends rerunQuery as query and shows no Free tag for that row", async () => {
+    setupApi([row({ rerunQuery: "fintech leaders" })]);
+    renderPage();
+    await screen.findByText(/Job title: CTO/);
+    expect(screen.queryByText("Free re-run")).toBeNull();
+    fireEvent.click(screen.getByText(/Job title: CTO/));
+    await waitFor(() => expect(searchBodies()).toHaveLength(1));
+    expect(searchBodies()[0].query).toBe("fintech leaders");
+    expect(searchBodies()[0].recentSearchId).toBeTruthy();
+  });
+
+  it("hides the Free tag outside the window", async () => {
+    setupApi([row({ freeRerunUntil: hoursFromNow(-2) })]);
+    renderPage();
+    await screen.findByText(/Job title: CTO/);
+    expect(screen.queryByText("Free re-run")).toBeNull();
+  });
+
+  it("x calls DELETE for the row", async () => {
+    setupApi([row()]);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Remove recent search/ }));
+    await waitFor(() =>
+      expect(apiMock).toHaveBeenCalledWith("/api/v1/search/recent/11111111-1111-4111-8111-111111111111", { method: "DELETE" })
+    );
+  });
+
+  it("editing filters after picking a row drops recentSearchId", async () => {
+    setupApi([row()]);
+    renderPage();
+    fireEvent.click(await screen.findByText(/Job title: CTO/));
+    await waitFor(() => expect(searchBodies()).toHaveLength(1));
+    // Remove the job title token: an edit, which re-runs the normal way.
+    fireEvent.click(await screen.findByRole("button", { name: /Remove.*Job title/i }));
+    await waitFor(() => expect(searchBodies()).toHaveLength(2));
+    const body = searchBodies()[1];
+    expect(body.recentSearchId).toBeUndefined();
+    expect(body.filters).toEqual({ employeeBuckets: ["51-200"] });
   });
 });
