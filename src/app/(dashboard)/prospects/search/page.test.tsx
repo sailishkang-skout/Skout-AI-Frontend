@@ -21,10 +21,11 @@ vi.mock("@/components/credits/insufficient-credits-modal", () => ({
 }));
 
 const apiMock = vi.hoisted(() => vi.fn());
+const authState = vi.hoisted(() => ({ ready: true }));
 vi.mock("@/lib/api-client", async (orig) => ({
   ...(await orig<typeof import("@/lib/api-client")>()),
   useApiFetch: () => apiMock,
-  useAuthReady: () => true,
+  useAuthReady: () => authState.ready,
 }));
 
 const mockSearchProspects = vi.fn();
@@ -141,6 +142,7 @@ describe("ProspectsSearchPage — recent searches", () => {
 
   beforeEach(() => {
     apiMock.mockReset();
+    authState.ready = true;
   });
   afterEach(() => cleanup());
 
@@ -215,5 +217,67 @@ describe("ProspectsSearchPage — recent searches", () => {
     const body = searchBodies()[1];
     expect(body.recentSearchId).toBeUndefined();
     expect(body.filters).toEqual({ employeeBuckets: ["51-200"] });
+  });
+
+  it("shows neither 850M+ nor the list before auth is ready", async () => {
+    authState.ready = false;
+    setupApi([row()]);
+    renderPage();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("850M+")).toBeNull();
+    expect(screen.queryByText("Free re-run")).toBeNull();
+  });
+
+  it("falls back to 850M+ when the recent list errors", async () => {
+    apiMock.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/search/recent") throw new Error("boom");
+      return {};
+    });
+    renderPage();
+    await screen.findByText("850M+");
+  });
+
+  it("pressing Search with no edits after a re-run keeps recentSearchId and the stored filters", async () => {
+    const stored = { industry: "fintech", minEmployees: 50, maxEmployees: 200 };
+    setupApi([row({ filters: stored })]);
+    renderPage();
+    fireEvent.click(await screen.findByText(/fintech/));
+    await waitFor(() => expect(searchBodies()).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/ }));
+    await new Promise((r) => setTimeout(r, 50));
+    for (const body of searchBodies()) {
+      expect(body.recentSearchId).toBeTruthy();
+      expect(body.filters).toEqual(stored);
+    }
+  });
+
+  it("drops recentSearchId but keeps the stored filters when the page size goes above 25", async () => {
+    setupApi([row()]);
+    renderPage();
+    fireEvent.click(await screen.findByText(/Job title: CTO/));
+    await waitFor(() => expect(searchBodies()).toHaveLength(1));
+    fireEvent.change(await screen.findByLabelText("Rows per page"), { target: { value: "50" } });
+    await waitFor(() => expect(searchBodies()).toHaveLength(2));
+    const body = searchBodies()[1];
+    expect(body.pageSize).toBe(50);
+    expect(body.recentSearchId).toBeUndefined();
+    expect(body.filters).toEqual(storedFilters);
+  });
+
+  it("omits recentSearchId on page 2 of a re-run", async () => {
+    apiMock.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (path === "/api/v1/search/recent" && !init?.method) return { items: [row()] };
+      if (path === "/api/v1/search/prospects") {
+        return { results: [], total: 100, page: 1, pageSize: 25, cached: false, creditsUsed: 0 };
+      }
+      return {};
+    });
+    renderPage();
+    fireEvent.click(await screen.findByText(/Job title: CTO/));
+    await waitFor(() => expect(searchBodies()).toHaveLength(1));
+    fireEvent.click(await screen.findByRole("button", { name: /next/i }));
+    await waitFor(() => expect(searchBodies()).toHaveLength(2));
+    expect(searchBodies()[1].page).toBe(2);
+    expect(searchBodies()[1].recentSearchId).toBeUndefined();
   });
 });

@@ -105,9 +105,9 @@ export default function ProspectSearchPage() {
 
   // Every search can cost credits, so nothing runs until the user asks for one.
   const [searched, setSearched] = useState(Boolean(deepLinkQuery));
-  const runSearch = (nextQuery: string, nextFilters: FilterDraft) => {
+  const runSearch = (nextQuery: string, nextFilters: FilterDraft, recent?: RecentRun) => {
     setSearched(true);
-    setSubmitted({ query: nextQuery.trim(), filters: nextFilters });
+    setSubmitted({ query: nextQuery.trim(), filters: nextFilters, recent });
     setSyncedFilters(null);
     setConsumedQuery(null);
     setPage(1);
@@ -125,7 +125,9 @@ export default function ProspectSearchPage() {
     setConsumedQuery(null);
     setPage(1);
   };
-  const submitSearch = () => runSearch(query, draftFilters);
+  // Pressing Search with nothing edited since a re-run is still that re-run: keep its id and its
+  // stored filters, since rebuilding the filters from the controls can change the hash.
+  const submitSearch = () => runSearch(query, draftFilters, isDirty ? undefined : submitted.recent);
   const clearSearch = () => {
     setQuery("");
     setDraftFilters(EMPTY_FILTER_DRAFT);
@@ -134,6 +136,8 @@ export default function ProspectSearchPage() {
     setConsumedQuery(null);
     setPage(1);
     setSearched(false);
+    // Back on the start screen: the list (and its Free tags) must be current.
+    void queryClient.invalidateQueries({ queryKey: ["search", "recent"] });
   };
   const removeToken = (key: SearchChip["key"]) => {
     if (key === "query") return;
@@ -214,6 +218,7 @@ export default function ProspectSearchPage() {
     queryKey: ["search", "recent"],
     queryFn: () => api<{ items: RecentSearchItem[] }>("/api/v1/search/recent"),
     enabled: authReady,
+    refetchOnWindowFocus: true,
   });
   const recentItems: RecentSearchView[] = useMemo(
     () =>
@@ -245,7 +250,8 @@ export default function ProspectSearchPage() {
           filters: submitted.recent ? submitted.recent.filters : buildApiFilters(submitted.filters),
           page,
           pageSize,
-          recentSearchId: submitted.recent && page === 1 ? submitted.recent.id : undefined,
+          // Only a first page of at most 25 can be free; never send an id that cannot be honoured.
+          recentSearchId: submitted.recent && page === 1 && pageSize <= 25 ? submitted.recent.id : undefined,
         }),
       });
       if ((data.creditsUsed ?? 0) > 0) syncCreditsAfterEnrich(queryClient, data.creditsUsed ?? 0);
@@ -696,8 +702,8 @@ export default function ProspectSearchPage() {
           </Alert>
         )}
 
-        {!searched && (recent.isLoading || (recent.data?.items.length ?? 0) > 0) ? (
-          recent.isLoading ? (
+        {!searched && (!authReady || recent.isPending || (recent.data?.items.length ?? 0) > 0) ? (
+          !authReady || recent.isPending ? (
             <Skeleton className="h-40 w-full rounded-2xl" />
           ) : (
             <RecentSearches items={recentItems} onRun={runRecent} onRemove={(id) => removeRecent.mutate(id)} />
