@@ -9,6 +9,7 @@ import {
   ICP_SENIORITIES,
   ICP_TITLES,
 } from "@/lib/icp";
+import { useState } from "react";
 import type { IcpConfig } from "@/types/api";
 import { Input } from "@/components/ui/input";
 
@@ -49,6 +50,53 @@ function toggle(arr: string[] | undefined, item: string): string[] {
   if (set.has(item)) set.delete(item);
   else set.add(item);
   return Array.from(set);
+}
+
+function PhoneGateField({ value, onChange }: { value: IcpConfig; onChange: (next: IcpConfig) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const shown = text ?? (value.phoneScoreGate == null ? "" : String(value.phoneScoreGate));
+  const handle = (raw: string) => {
+    setText(raw);
+    const trimmed = raw.trim();
+    if (trimmed === "") {
+      setError(null);
+      onChange({ ...value, phoneScoreGate: null });
+      return;
+    }
+    const n = Number(trimmed);
+    if (!Number.isInteger(n) || n < 0 || n > 100) {
+      setError("Enter a whole number between 0 and 100.");
+      return;
+    }
+    setError(null);
+    onChange({ ...value, phoneScoreGate: n });
+  };
+  return (
+    <div className="space-y-1 rounded-lg border border-border p-3">
+      <label htmlFor="icp-phone-score-gate" className="text-sm font-medium">
+        Minimum fit score for phone lookup
+      </label>
+      <Input
+        id="icp-phone-score-gate"
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={100}
+        step={1}
+        value={shown}
+        onChange={(e) => handle(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        className="w-28"
+      />
+      <p className="text-xs text-muted-foreground">Leave empty to use the platform default.</p>
+      {error && (
+        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }
 
 export function IcpForm({ value, onChange, step }: IcpFormProps) {
@@ -280,6 +328,8 @@ export function IcpForm({ value, onChange, step }: IcpFormProps) {
           </div>
         </>
       )}
+
+      {!step && <PhoneGateField value={value} onChange={onChange} />}
 
       {!step && (
         <div className="space-y-2 rounded-lg border border-border p-3">

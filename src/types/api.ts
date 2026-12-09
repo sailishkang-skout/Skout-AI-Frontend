@@ -716,6 +716,8 @@ export interface IcpConfig {
   customerPainPoints?: string[];
   /** When false, saving ICP does not enqueue workspace-wide re-score. Default true. */
   autoRescoreOnChange?: boolean;
+  /** Minimum fit score (0-100) for a phone lookup. Absent keeps the stored value; null clears it (platform default). */
+  phoneScoreGate?: number | null;
   /** Raw answers captured by the signup onboarding wizard. */
   onboarding?: OnboardingProfile;
 }

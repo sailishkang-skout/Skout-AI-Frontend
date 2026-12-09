@@ -342,13 +342,26 @@ export default function ProspectSearchPage() {
 
   // Contact details are only looked up (and billed) when the user asks for one.
   const reveal = useMutation({
-    mutationFn: ({ p, kind }: { p: ProspectSummary; kind: RevealKind }) =>
-      enrichmentApi.enrichProspect(p.prospectId, toSnapshot(p), kind === "email" ? ["email", "validation"] : ["phone"]),
+    mutationFn: ({ p, kind, bypassPhoneGate }: { p: ProspectSummary; kind: RevealKind; bypassPhoneGate?: boolean }) =>
+      enrichmentApi.enrichProspect(
+        p.prospectId,
+        toSnapshot(p),
+        kind === "email" ? ["email", "validation"] : ["phone"],
+        bypassPhoneGate ? { bypassPhoneGate: true } : undefined
+      ),
     onSuccess: (data, { p, kind }) => {
       const fields: ("email" | "validation" | "phone")[] = kind === "email" ? ["email", "validation"] : ["phone"];
       syncCreditsAfterEnrich(queryClient, data.creditsUsed);
       upsertJobFromEnrichResponse(queryClient, data, p.prospectId, fields);
-      const value = data.results.find((r) => r.field === kind)?.value;
+      const result = data.results.find((r) => r.field === kind);
+      const value = result?.value;
+      const skipped = kind === "phone" && result?.provider === "phone-gate" && result.validationStatus === "skipped";
+      const detail = skipped ? ((result?.valueJson ?? {}) as { reason?: string; leadScore?: number; gate?: number }) : undefined;
+      const phoneGate =
+        detail && detail.gate != null && detail.leadScore != null
+          ? { leadScore: detail.leadScore, gate: detail.gate }
+          : undefined;
+      const phoneSkipReason = detail && !phoneGate ? (detail.reason ?? "Phone lookup skipped") : undefined;
       setEnriched((cur) => {
         const prev = cur[p.prospectId];
         return {
@@ -357,9 +370,9 @@ export default function ProspectSearchPage() {
             ...prev,
             ...(kind === "email"
               ? { email: value ?? prev?.email, status: data.results.find((r) => r.field === "email_status")?.value ?? prev?.status }
-              : { phone: value ?? prev?.phone }),
+              : { phone: value ?? prev?.phone, phoneGate, phoneSkipReason }),
             failed: false,
-            tried: { ...prev?.tried, [kind]: true },
+            tried: { ...prev?.tried, [kind]: skipped ? prev?.tried?.[kind] : true },
           },
         };
       });
@@ -374,6 +387,12 @@ export default function ProspectSearchPage() {
     if (redirectToIcpSetup("/prospects/search")) return;
     if (!requireCredits(1)) return;
     reveal.mutate({ p, kind });
+  };
+
+  const handleRevealAnyway = (p: ProspectSummary) => {
+    if (redirectToIcpSetup("/prospects/search")) return;
+    if (!requireCredits(1)) return;
+    reveal.mutate({ p, kind: "phone", bypassPhoneGate: true });
   };
 
   const handleEnrich = (p: ProspectSummary) => {
@@ -684,6 +703,7 @@ export default function ProspectSearchPage() {
             onEnrich={handleEnrich}
             onScore={handleScore}
             onReveal={handleReveal}
+            onRevealAnyway={handleRevealAnyway}
             onOpen={setDetailProspect}
           />
         ) : (

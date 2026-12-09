@@ -228,11 +228,16 @@ export function useEnrichmentApi() {
     enrichProspect: (
       prospectId: string,
       prospect: ProspectSnapshotInput,
-      fields?: EnrichField[]
+      fields?: EnrichField[],
+      opts?: { bypassPhoneGate?: boolean }
     ) =>
       fetchApi<EnrichTriggerResponse>(`/api/v1/prospects/${encodeURIComponent(prospectId)}/enrich`, {
         method: "POST",
-        body: JSON.stringify({ prospect, fields }),
+        body: JSON.stringify({
+          prospect,
+          fields,
+          ...(opts?.bypassPhoneGate ? { bypassPhoneGate: true } : {}),
+        }),
         workspaceId: WORKSPACE_ID,
       }),
 
