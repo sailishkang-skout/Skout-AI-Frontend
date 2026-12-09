@@ -18,6 +18,8 @@ export interface RevealState {
   phoneGate?: { leadScore: number; gate: number };
   /** Phone lookup was skipped for a reason that cannot be bypassed. */
   phoneSkipReason?: string;
+  /** The last phone reveal request failed. */
+  phoneFailed?: boolean;
 }
 
 export type RevealKind = "email" | "phone";
@@ -108,6 +110,10 @@ function RevealCell({
   onReveal: () => void;
   onRevealAnyway: () => void;
 }) {
+  const failedNote =
+    kind === "phone" && state?.phoneFailed && !busy ? (
+      <span className="text-[11px] text-red-600 dark:text-red-400">Lookup failed, try again</span>
+    ) : null;
   const value = kind === "email" ? state?.email : state?.phone;
   if (value) {
     return (
@@ -140,6 +146,7 @@ function RevealCell({
           {busy ? <Loader2 className="animate-spin" /> : <Phone />}
           Reveal anyway · 1 credit
         </Button>
+        {failedNote}
       </div>
     );
   }
@@ -151,11 +158,18 @@ function RevealCell({
   }
   if (p.recordType === "company") return <span className="text-xs text-muted-foreground">—</span>;
   const Icon = kind === "email" ? Mail : Phone;
-  return (
+  const button = (
     <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={onReveal} disabled={disabled}>
       {busy ? <Loader2 className="animate-spin" /> : <Icon />}
       Get {kind}
     </Button>
+  );
+  if (!failedNote) return button;
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-0.5">
+      {button}
+      {failedNote}
+    </div>
   );
 }
 

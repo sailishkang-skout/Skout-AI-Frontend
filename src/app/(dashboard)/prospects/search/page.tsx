@@ -1,5 +1,6 @@
 "use client";
 
+import { parsePhoneSkip } from "@/lib/phone-gate";
 import { AddProspectsMenu } from "@/components/prospects/add-prospects-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -355,13 +356,10 @@ export default function ProspectSearchPage() {
       upsertJobFromEnrichResponse(queryClient, data, p.prospectId, fields);
       const result = data.results.find((r) => r.field === kind);
       const value = result?.value;
-      const skipped = kind === "phone" && result?.provider === "phone-gate" && result.validationStatus === "skipped";
-      const detail = skipped ? ((result?.valueJson ?? {}) as { reason?: string; leadScore?: number; gate?: number }) : undefined;
-      const phoneGate =
-        detail && detail.gate != null && detail.leadScore != null
-          ? { leadScore: detail.leadScore, gate: detail.gate }
-          : undefined;
-      const phoneSkipReason = detail && !phoneGate ? (detail.reason ?? "Phone lookup skipped") : undefined;
+      const skip = kind === "phone" ? parsePhoneSkip(result) : null;
+      const skipped = skip != null;
+      const phoneGate = skip && "phoneGate" in skip ? skip.phoneGate : undefined;
+      const phoneSkipReason = skip && "phoneSkipReason" in skip ? skip.phoneSkipReason : undefined;
       setEnriched((cur) => {
         const prev = cur[p.prospectId];
         return {
@@ -370,16 +368,19 @@ export default function ProspectSearchPage() {
             ...prev,
             ...(kind === "email"
               ? { email: value ?? prev?.email, status: data.results.find((r) => r.field === "email_status")?.value ?? prev?.status }
-              : { phone: value ?? prev?.phone, phoneGate, phoneSkipReason }),
+              : { phone: value ?? prev?.phone, phoneGate, phoneSkipReason, phoneFailed: false }),
             failed: false,
             tried: { ...prev?.tried, [kind]: skipped ? prev?.tried?.[kind] : true },
           },
         };
       });
     },
-    onError: (err, { p }) => {
+    onError: (err, { p, kind }) => {
       if (handleCreditsError(err, showInsufficientCredits)) return;
-      setEnriched((cur) => ({ ...cur, [p.prospectId]: { ...cur[p.prospectId], failed: true } }));
+      setEnriched((cur) => ({
+        ...cur,
+        [p.prospectId]: kind === "phone" ? { ...cur[p.prospectId], phoneFailed: true } : { ...cur[p.prospectId], failed: true },
+      }));
     },
   });
 

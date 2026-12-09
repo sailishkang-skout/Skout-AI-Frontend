@@ -46,4 +46,17 @@ describe("gated phone", () => {
     expect(screen.getByText("Full name is required for phone lookup")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Reveal anyway/ })).toBeNull();
   });
+
+  for (const view of ["table", "cards"] as const) {
+    it(`shows a lookup-failed note after a failed phone reveal (${view})`, () => {
+      setup(view, { phoneFailed: true });
+      expect(screen.getByText("Lookup failed, try again")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Get phone/ })).toBeTruthy();
+    });
+  }
+
+  it("shows the failed note under Reveal anyway too", () => {
+    setup("table", { phoneGate: { leadScore: 20, gate: 30 }, phoneFailed: true });
+    expect(screen.getByText("Lookup failed, try again")).toBeTruthy();
+  });
 });
