@@ -69,4 +69,23 @@ describe("ScoreBreakdownCard — §8.13 SP-13", () => {
 
     expect(screen.getByText("No timing signals contributing right now.")).toBeTruthy();
   });
+  it("renders Not in your ICP rows muted without a bar", () => {
+    const b: ScoreBreakdown = {
+      ...breakdown,
+      icp: {
+        ...breakdown.icp,
+        dimensions: {
+          industry: { score: 80, matched: true, explanation: "SaaS is in target industries" },
+          geography: { score: 0, matched: false, explanation: "Not in your ICP" },
+        },
+      },
+    };
+    const { container } = render(<ScoreBreakdownCard breakdown={b} />);
+    const rows = container.querySelectorAll("[data-dimension]");
+    expect(rows.length).toBe(2);
+    const muted = container.querySelector('[data-muted="true"]') as HTMLElement;
+    expect(muted.textContent).toContain("Not in your ICP");
+    expect(muted.querySelector("[data-bar]")).toBeNull();
+    expect(rows[0].querySelector("[data-bar]")).not.toBeNull();
+  });
 });

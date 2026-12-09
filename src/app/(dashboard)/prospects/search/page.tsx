@@ -383,7 +383,7 @@ export default function ProspectSearchPage() {
   };
 
   const handleScore = (p: ProspectSummary) => {
-    if (!requireCredits(2)) return;
+    // Scoring is free unless a live AI call is made; the server reports what it charged.
     scoreLead.mutate(p);
   };
 
@@ -391,7 +391,7 @@ export default function ProspectSearchPage() {
     mutationFn: (p: ProspectSummary) => enrichmentApi.scoreProspect(toSnapshot(p)),
     onSuccess: (data) => {
       setScoreError(null);
-      syncCreditsAfterEnrich(queryClient, data.creditsUsed ?? 2);
+      syncCreditsAfterEnrich(queryClient, data.creditsUsed ?? 0);
       setScoreOverrides((cur) => ({ ...cur, [data.prospectId]: data.icpScore }));
       void storedScores.refetch();
     },

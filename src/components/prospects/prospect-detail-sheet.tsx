@@ -92,15 +92,27 @@ interface EvidenceRow {
   resolutionRuleOrModelVersion: string | null;
 }
 
+const NOT_IN_ICP = "Not in your ICP";
+
 function DimensionRow({ name, dim }: { name: string; dim: DimensionScore }) {
   const label = DIMENSION_LABELS[name] ?? name.replace(/_/g, " ");
+  if (dim.explanation === NOT_IN_ICP) {
+    return (
+      <div data-dimension data-muted="true" className="grid gap-1 py-2 border-b border-border/50 last:border-0 opacity-60">
+        <div className="flex items-center gap-2">
+          <span className="min-w-[90px] text-xs font-medium text-muted-foreground">{label}</span>
+          <span className="text-[11px] text-muted-foreground">{NOT_IN_ICP}</span>
+        </div>
+      </div>
+    );
+  }
   const pct = Math.max(0, Math.min(100, dim.score));
   const barColor = dim.matched
     ? "bg-emerald-500 dark:bg-emerald-400"
     : "bg-rose-400 dark:bg-rose-500";
 
   return (
-    <div className="grid gap-1 py-2 border-b border-border/50 last:border-0">
+    <div data-dimension className="grid gap-1 py-2 border-b border-border/50 last:border-0">
       <div className="flex items-center gap-2">
         <span
           className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
@@ -114,7 +126,7 @@ function DimensionRow({ name, dim }: { name: string; dim: DimensionScore }) {
         </span>
         <span className="min-w-[90px] text-xs font-medium text-foreground">{label}</span>
         <div className="flex flex-1 items-center gap-2">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
+          <div data-bar className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
             <div
               className={`h-full rounded-full transition-all duration-500 ${barColor}`}
               style={{ width: `${pct}%` }}
@@ -139,6 +151,8 @@ function IcpScoreCard({
   intentScore,
   outreachReadiness,
   source,
+  lowConfidence,
+  stale,
   dimensions,
   isPending,
   onRescore,
@@ -150,14 +164,23 @@ function IcpScoreCard({
   reasoning: string | null;
   intentScore?: number | null;
   outreachReadiness?: string | null;
-  source?: "llm" | "heuristic";
-  dimensions?: Record<string, DimensionScore>;
+  source?: "rules" | "rules+llm" | null;
+  lowConfidence?: boolean | null;
+  stale?: boolean;
+  dimensions?: Record<string, DimensionScore> | null;
   isPending: boolean;
   onRescore: () => void;
   entityId?: string | null;
   entityType?: "prospect" | "company";
 }) {
   const colors = scoreBandColor(score);
+  // N of M: M = fit factors the ICP constrains, N = those actually evaluated. Old rows lack
+  // `counted`, so the line is hidden rather than guessed.
+  const fitFactors = dimensions
+    ? Object.entries(dimensions).filter(([k, d]) => k !== "signals" && d.explanation !== NOT_IN_ICP)
+    : [];
+  const hasCounted = fitFactors.length > 0 && fitFactors.every(([, d]) => d.counted !== undefined);
+  const countedFactors = fitFactors.filter(([, d]) => d.counted).length;
   const orderedDims = dimensions
     ? [
         ...DIMENSION_ORDER.filter((k) => k in dimensions).map((k) => [k, dimensions[k]] as [string, DimensionScore]),
@@ -240,19 +263,26 @@ function IcpScoreCard({
           <ScoreBadge score={score} reasoning={reasoning} />
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground" title="ICP/Firmographic match - how well this prospect matches your ideal customer profile">Fit Score</p>
-            {band && (
-              <p className={`text-sm font-bold ${colors.text}`}>{band} fit</p>
+            {lowConfidence ? (
+              <p className="text-sm font-bold text-muted-foreground">Low confidence</p>
+            ) : (
+              band && <p className={`text-sm font-bold ${colors.text}`}>{band} fit</p>
+            )}
+            {hasCounted && (
+              <p className="text-[11px] text-muted-foreground">
+                Based on {countedFactors} of {fitFactors.length} factors
+              </p>
             )}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {source && (
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-              source === "llm"
+              source === "rules+llm"
                 ? "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300"
                 : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
             }`}>
-              {source === "llm" ? "AI" : "Heuristic"}
+              {source === "rules+llm" ? "AI-assisted" : "Rules"}
             </span>
           )}
           <Button
@@ -271,6 +301,15 @@ function IcpScoreCard({
           </Button>
         </div>
       </div>
+
+      {stale && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-amber-100 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+          <span>ICP changed since this was scored</span>
+          <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={onRescore} disabled={isPending}>
+            Re-score now
+          </Button>
+        </div>
+      )}
 
       {(intentScore != null || outreachReadiness) && (
         <div className="mt-3 flex flex-wrap gap-2 border-t border-current/10 pt-3">
@@ -494,8 +533,12 @@ export function ProspectDetailSheet({
   const resolvedTimingScore = scoreResult?.intentScore ?? d.timingScore ?? d.intentScore;
   const resolvedReasoning = score?.reasoning ?? scoreResult?.reasoning ?? null;
   const resolvedBand = resolvedFitScore != null ? scoreBandLabel(resolvedFitScore) : null;
-  const resolvedSource = scoreResult?.source;
-  const resolvedDimensions = scoreResult?.dimensions;
+  const resolvedSource = scoreResult?.source ?? detail.data?.source;
+  const resolvedDimensions = scoreResult?.dimensions ?? detail.data?.dimensions;
+  const resolvedLowConfidence = scoreResult?.lowConfidence ?? detail.data?.lowConfidence;
+  const resolvedIcpVersion = scoreResult?.icpVersion ?? detail.data?.icpVersion;
+  const currentIcpVersion = detail.data?.currentIcpVersion;
+  const isStale = resolvedIcpVersion != null && currentIcpVersion != null && resolvedIcpVersion < currentIcpVersion;
   // Pain points: prefer real-time mutation result, then fall back to stored detail
   const resolvedPainPoints = scoreResult?.painPoints ?? d.painPoints;
   const resolvedPainRationale = scoreResult?.painPointsRationale ?? d.painPointsRationale;
@@ -547,6 +590,8 @@ export function ProspectDetailSheet({
             intentScore={resolvedTimingScore}
             outreachReadiness={d.outreachReadiness}
             source={resolvedSource}
+            lowConfidence={resolvedLowConfidence}
+            stale={isStale}
             dimensions={resolvedDimensions}
             isPending={scoreMutation.isPending}
             onRescore={() => scoreMutation.mutate()}
