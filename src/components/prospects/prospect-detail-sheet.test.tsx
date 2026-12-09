@@ -14,7 +14,7 @@ vi.mock("@/lib/api-client", () => ({
   useApiFetch: () => mockApi,
   useAuthReady: () => true,
 }));
-vi.mock("@/lib/enrichment", () => ({ useEnrichmentApi: () => ({ scoreProspect }) }));
+vi.mock("@/lib/enrichment", () => ({ useEnrichmentApi: () => ({ scoreProspect }), syncCreditsAfterEnrich: vi.fn() }));
 vi.mock("@/components/prospects/email-verify-badge", () => ({ EmailVerifyBadge: () => null }));
 vi.mock("@/components/signals/signal-badges", () => ({ SignalBadges: () => null }));
 vi.mock("@/components/prospects/field-evidence-badge", () => ({ FieldEvidenceBadge: () => null }));
@@ -37,7 +37,7 @@ function mount(detail: Record<string, unknown>) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <ProspectDetailSheet prospect={base as never} open onClose={() => {}} />
+      <ProspectDetailSheet prospect={base as never} score={{ score: 70 }} open onClose={() => {}} />
     </QueryClientProvider>,
   );
 }
@@ -64,12 +64,16 @@ describe("ProspectDetailSheet score card — coverage, confidence, stale ICP", (
     expect(screen.queryByText(/ fit$/)).toBeNull();
   });
 
-  it("shows the stale banner and re-scores from it", async () => {
-    scoreProspect.mockResolvedValue({ prospectId: "p1", icpScore: 70, intentScore: 1, creditsUsed: 0 });
+  it("shows the stale banner, and a fresh re-score replaces the number and clears it", async () => {
+    scoreProspect.mockResolvedValue({
+      prospectId: "p1", icpScore: 85, intentScore: 1, creditsUsed: 0, icpVersion: 3, source: "rules", lowConfidence: false, dimensions: dims,
+    });
     mount({ icpVersion: 1, currentIcpVersion: 3, source: "rules", coverage: 1, lowConfidence: false, dimensions: dims });
     expect(await screen.findByText("ICP changed since this was scored")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Re-score now" }));
     await waitFor(() => expect(scoreProspect).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText("ICP changed since this was scored")).toBeNull());
+    expect(screen.getByText("85")).toBeTruthy();
   });
 
   it("renders old rows gracefully with no coverage, badge or banner", async () => {

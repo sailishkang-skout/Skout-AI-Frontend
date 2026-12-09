@@ -128,7 +128,6 @@ export default function ListDetailPage() {
   const list = detail.data;
   const members = detail.data?.members ?? [];
   const hubspotCreditCost = members.length;
-  const scoreCreditCost = members.length * 2;
 
   const scoreAll = useMutation({
     mutationFn: async () => {
@@ -156,7 +155,8 @@ export default function ListDetailPage() {
     onSuccess: (data) => {
       setScoreProgress(null);
       setScoreError(null);
-      const credits = "creditsUsed" in data ? (data.creditsUsed ?? scoreCreditCost) : scoreCreditCost;
+      // Scoring is free unless AI was used; the job reports what it charged.
+      const credits = "creditsUsed" in data ? (data.creditsUsed ?? 0) : 0;
       syncCreditsAfterEnrich(queryClient, credits);
       const scored = "scored" in data ? data.scored : 0;
       const skipped = "skipped" in data && data.skipped ? data.skipped : 0;
@@ -430,10 +430,7 @@ export default function ListDetailPage() {
             size="sm"
             variant="outline"
             disabled={!members.length || scoreAll.isPending}
-            onClick={() => {
-              if (!requireCredits(scoreCreditCost || 1)) return;
-              scoreAll.mutate();
-            }}
+            onClick={() => scoreAll.mutate()}
           >
             {scoreAll.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />

@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { ApiError, formatQueryError, useApiFetch, useAuthReady } from "@/lib/api-client";
-import { useEnrichmentApi } from "@/lib/enrichment";
+import { syncCreditsAfterEnrich, useEnrichmentApi } from "@/lib/enrichment";
 import { scoreBandColor, scoreBandLabel } from "@/lib/scoring";
 import type { DimensionScore, ListMemberDetail, ProspectDetail, ProspectSnapshotInput, ProspectSummary, ScoreResult } from "@/types/api";
 
@@ -504,6 +504,7 @@ export function ProspectDetailSheet({
     },
     onSuccess: (data) => {
       queryClient.setQueryData<ScoreResult>(["prospect-score", prospectId], data);
+      syncCreditsAfterEnrich(queryClient, data.creditsUsed ?? 0);
       void queryClient.invalidateQueries({ queryKey: ["scores"] });
       void queryClient.invalidateQueries({ queryKey: ["prospects", "detail", prospectId] });
     },
@@ -529,9 +530,9 @@ export function ProspectDetailSheet({
     enrichedEmailStatus ?? (member?.snapshot as { emailStatus?: string })?.emailStatus;
 
   // SS-11: Resolve fit/timing scores with backward compatibility for old icpScore/intentScore
-  const resolvedFitScore = score?.score ?? scoreResult?.icpScore ?? d.fitScore ?? d.icpScore;
+  const resolvedFitScore = scoreResult?.icpScore ?? score?.score ?? d.fitScore ?? d.icpScore;
   const resolvedTimingScore = scoreResult?.intentScore ?? d.timingScore ?? d.intentScore;
-  const resolvedReasoning = score?.reasoning ?? scoreResult?.reasoning ?? null;
+  const resolvedReasoning = scoreResult?.reasoning ?? score?.reasoning ?? null;
   const resolvedBand = resolvedFitScore != null ? scoreBandLabel(resolvedFitScore) : null;
   const resolvedSource = scoreResult?.source ?? detail.data?.source;
   const resolvedDimensions = scoreResult?.dimensions ?? detail.data?.dimensions;

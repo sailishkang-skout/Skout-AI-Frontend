@@ -46,6 +46,6 @@ describe("Search — scoring is free unless AI was used", () => {
     await screen.findByLabelText("Select Person 1");
     fireEvent.click(await screen.findByRole("button", { name: /Score/ }));
     await waitFor(() => expect(api.mock.calls.some(([p]) => p === "/api/v1/enrichment/score")).toBe(true));
-    expect(guard).not.toHaveBeenCalledWith(2);
+    expect(guard).not.toHaveBeenCalled();
   });
 });
