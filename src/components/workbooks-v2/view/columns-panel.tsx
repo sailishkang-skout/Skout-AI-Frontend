@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Columns3, Pencil, Pin, PinOff } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns3, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAX_COLUMN_NAME, type WorkbookColumn } from "@/lib/workbooks-v2-import";
@@ -10,8 +10,8 @@ import type { ColumnActions } from "../use-column-actions";
 import type { WorkbookView } from "../use-workbook-view";
 
 /**
- * Every column, with what can be done to it: show or hide, rename, move, freeze. The same actions a column's heading
- * opens, reachable by keyboard. Dragging and resizing are on the grid itself.
+ * Every column, with what can be done to it: show or hide, rename, move, freeze, delete. The same actions a column's
+ * heading opens, reachable by keyboard. Dragging and resizing are on the grid itself.
  */
 export function ColumnsPanel({
   columns,
@@ -21,6 +21,7 @@ export function ColumnsPanel({
   open,
   onOpen,
   focus,
+  onDelete,
 }: {
   columns: WorkbookColumn[];
   view: WorkbookView;
@@ -30,6 +31,11 @@ export function ColumnsPanel({
   onOpen: (open: boolean) => void;
   /** The column whose heading was clicked. */
   focus: string | null;
+  /**
+   * Asks to delete a column. The window belongs to the grid, not to this panel: a window opened inside the panel is
+   * taken down with it the moment the pointer goes down outside, before the button it was opened from can act.
+   */
+  onDelete?: (column: WorkbookColumn) => void;
 }) {
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const focused = useRef<HTMLInputElement>(null);
@@ -98,6 +104,11 @@ export function ColumnsPanel({
                       <Button type="button" size="sm" variant="ghost" aria-label={`Move ${column.name} right`} disabled={i === columns.length - 1} onClick={() => void actions.move(column.id, columns[i + 1]!.id)}>
                         <ArrowDown aria-hidden />
                       </Button>
+                      {onDelete ? (
+                        <Button type="button" size="sm" variant="ghost" aria-label={`Delete ${column.name}`} onClick={() => onDelete(column)}>
+                          <Trash2 aria-hidden />
+                        </Button>
+                      ) : null}
                     </>
                   ) : null}
                 </div>

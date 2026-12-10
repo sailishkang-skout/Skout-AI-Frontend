@@ -6,8 +6,9 @@ import type { WorkbookColumn } from "@/lib/workbooks-v2-import";
 import { explainError } from "@/lib/workbooks-v2-errors";
 
 /**
- * Resizing, renaming, freezing, moving and hiding a workbook's columns (WB2-071). All are saved on the columns, which
- * the whole workspace shares. A column being resized takes its new width at once; a refused change puts it back.
+ * Resizing, renaming, freezing, moving, hiding and deleting a workbook's columns (WB2-071). All are saved on the
+ * columns, which the whole workspace shares. A column being resized takes its new width at once; a refused change puts
+ * it back.
  */
 export function useColumnActions(workbookId: string, columns: WorkbookColumn[], onError: (message: string) => void) {
   const api = useWorkbooksV2Api();
@@ -62,6 +63,18 @@ export function useColumnActions(workbookId: string, columns: WorkbookColumn[], 
     [columns, api, client, workbookId, onError, refresh]
   );
 
-  return { widths, resizing, resized, move, update };
+  /**
+   * Deletes a column and its value in every row. The API refuses one another column uses, and takes it out of the
+   * saved views that filtered or sorted by it, so the answer it returns is what the whole workspace now has.
+   */
+  const remove = useCallback(
+    async (columnId: string) => {
+      const answer = await api.deleteColumn(workbookId, columnId);
+      client.setQueryData(columnsKey(workbookId), answer.columns);
+    },
+    [api, client, workbookId]
+  );
+
+  return { widths, resizing, resized, move, update, remove };
 }
 export type ColumnActions = ReturnType<typeof useColumnActions>;

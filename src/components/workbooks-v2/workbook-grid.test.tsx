@@ -26,7 +26,7 @@ const rowsApi = vi.hoisted(() => ({ window: vi.fn(), query: vi.fn(), byIds: vi.f
 vi.mock("@/lib/workbooks-v2-rows", async (original) => ({ ...(await original<typeof import("@/lib/workbooks-v2-rows")>()), useWorkbookRowsApi: () => rowsApi }));
 const viewsApi = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() }));
 vi.mock("@/lib/workbooks-v2-view", async (original) => ({ ...(await original<typeof import("@/lib/workbooks-v2-view")>()), useViewsApi: () => viewsApi }));
-const columnsApi = vi.hoisted(() => ({ addColumn: vi.fn(), updateColumn: vi.fn(), reorderColumns: vi.fn() }));
+const columnsApi = vi.hoisted(() => ({ addColumn: vi.fn(), updateColumn: vi.fn(), reorderColumns: vi.fn(), deleteColumn: vi.fn() }));
 vi.mock("@/lib/workbooks-v2", async (original) => ({ ...(await original<typeof import("@/lib/workbooks-v2")>()), useWorkbooksV2Api: () => columnsApi }));
 const listColumns = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/workbooks-v2-import", async (original) => ({ ...(await original<typeof import("@/lib/workbooks-v2-import")>()), useWorkbookImportApi: () => ({ columns: listColumns }) }));
@@ -149,6 +149,10 @@ describe("Workbook grid", () => {
       }
       return { data: { ...clean, added, addedRowIds, updated: body.start?.rows ?? 0, rowCount: server.rows.length } };
     });
+    columnsApi.deleteColumn.mockImplementation(async (_wb: string, id: string) => {
+      server.columns = server.columns.filter((c) => c.id !== id);
+      return { columns: server.columns };
+    });
     rowsApi.addColumn.mockImplementation(async (_wb: string, spec: { name: string; dataType: string }) => {
       const made = { id: `new-${server.columns.length}`, name: spec.name, type: "input", config: { dataType: spec.dataType } };
       server.columns = [...server.columns, made];
@@ -156,6 +160,119 @@ describe("Workbook grid", () => {
     });
   });
   afterEach(() => cleanup());
+
+  // ── Deleting rows and columns (WB2-071) ────────────────────────────────────
+
+  /** Ticks rows by their grid positions, as the sheet's row markers do. */
+  const tick = (...positions: number[]) => act(() => sheet.props.onSelectedRows!(positions));
+  /** Presses the confirming button inside the question, never the one in the toolbar that opened it. */
+  const confirm = async (name: RegExp) => {
+    const button = await within(await screen.findByRole("dialog")).findByRole("button", { name });
+    await act(async () => void fireEvent.click(button));
+  };
+
+  it("deletes the ticked rows only after the question is answered, and says how many went", async () => {
+    show();
+    await ready();
+    tick(0, 2);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete 2 rows" }));
+    // Asked first: nothing is deleted while the question is open.
+    await screen.findByRole("dialog", { name: "Delete 2 rows?" });
+    expect(rowsApi.deleteRows).not.toHaveBeenCalled();
+
+    await confirm(/^Delete 2 rows$/);
+    await waitFor(() => expect(rowsApi.deleteRows).toHaveBeenCalledWith("wb-1", [1, 3]));
+    await waitFor(() => expect(server.rows.map((r) => r.id)).toEqual([2]));
+    await waitFor(() => expect(screen.getByTestId("row-count").textContent).toBe("1 row"));
+    await screen.findByText("Deleted 2 rows.");
+    // The selection is gone, so the button is not offered again.
+    expect(screen.queryByRole("button", { name: /^Delete \d+ rows?$/ })).toBeNull();
+  });
+
+  it("deletes nothing when the question is cancelled", async () => {
+    show();
+    await ready();
+    tick(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete 1 row" }));
+    await screen.findByRole("dialog", { name: "Delete this row?" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(rowsApi.deleteRows).not.toHaveBeenCalled();
+    expect(server.rows).toHaveLength(3);
+  });
+
+  it("reads which rows are ticked from the API when every shown row is ticked under a filter", async () => {
+    show();
+    await ready();
+    // Only the pasted row is shown, and the header tick selects every shown row.
+    act(() => sheet.props.onSelectedRows!([0]));
+    await act(async () => void fireEvent.click(await screen.findByRole("button", { name: /Filter/ })));
+    tick(0, 1, 2);
+    fireEvent.click(await screen.findByRole("button", { name: /^Delete 3 rows$/ }));
+    await confirm(/^Delete 3 rows$/);
+    await waitFor(() => expect(rowsApi.deleteRows).toHaveBeenCalled());
+    expect(rowsApi.deleteRows.mock.calls[0]![1]).toEqual([1, 2, 3]);
+  });
+
+  it("keeps the rows and shows why when the API refuses", async () => {
+    show();
+    await ready();
+    rowsApi.deleteRows.mockRejectedValueOnce(new ApiError("Row not found", 404, { code: "NOT_FOUND", retryable: false }));
+    tick(0);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete 1 row" }));
+    await confirm(/^Delete row$/);
+    await screen.findByText(/Reload the page/);
+    expect(server.rows).toHaveLength(3);
+    // The window stays open with the reason, so nothing is lost.
+    expect(screen.queryByRole("dialog", { name: "Delete this row?" })).toBeTruthy();
+  });
+
+  it("deletes a column after the question, and leaves the others", async () => {
+    show();
+    await ready();
+    await act(async () => void fireEvent.click(await screen.findByRole("button", { name: /^Columns/ })));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Email" }));
+    await screen.findByRole("dialog", { name: "Delete “Email”?" });
+    expect(columnsApi.deleteColumn).not.toHaveBeenCalled();
+
+    await confirm(/^Delete column$/);
+    await waitFor(() => expect(columnsApi.deleteColumn).toHaveBeenCalledWith("wb-1", "e"));
+    await waitFor(() => expect(sheet.props.columns.map((c) => c.title)).toEqual(["Name", "Domain", "Found", "Source"]));
+    expect(server.columns.map((c) => c.id)).toEqual(["n", "d", "f"]);
+  });
+
+  it("keeps the delete question open when the Columns panel closes, and still deletes", async () => {
+    // The question belongs to the grid, not to the panel: inside the panel it was taken down the moment the pointer
+    // went down outside it, so the button never acted and nothing was sent.
+    show();
+    await ready();
+    await act(async () => void fireEvent.click(await screen.findByRole("button", { name: /^Columns/ })));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Email" }));
+    await screen.findByRole("dialog", { name: "Delete “Email”?" });
+    // The panel closes on a pointer going down anywhere outside it — the question's own buttons included, since it is
+    // drawn at the top of the page. That must not take the question down with it.
+    await act(async () => void fireEvent.mouseDown(document.body));
+    expect(screen.queryByRole("group", { name: "Columns" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Delete “Email”?" })).toBeTruthy();
+
+    await confirm(/^Delete column$/);
+    await waitFor(() => expect(columnsApi.deleteColumn).toHaveBeenCalledWith("wb-1", "e"));
+    await waitFor(() => expect(server.columns.map((c) => c.id)).toEqual(["n", "d", "f"]));
+  });
+
+  it("keeps a column another column uses, and says which", async () => {
+    show();
+    await ready();
+    columnsApi.deleteColumn.mockRejectedValueOnce(
+      new ApiError("“Found” uses this column. Change or delete it first.", 409, { code: "COLUMN_IN_USE", retryable: false })
+    );
+    await act(async () => void fireEvent.click(await screen.findByRole("button", { name: /^Columns/ })));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Name" }));
+    await confirm(/^Delete column$/);
+    await screen.findByText(/uses this column/);
+    expect(server.columns.map((c) => c.id)).toEqual(["n", "e", "d", "f"]);
+    expect(sheet.props.columns.map((c) => c.title)).toContain("Name");
+  });
 
   // ── Looking ────────────────────────────────────────────────────────────────
 

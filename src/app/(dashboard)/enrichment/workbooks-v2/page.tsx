@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { HelpLink } from "@/components/workbooks-v2/help-link";
 import { WorkbookList } from "@/components/workbooks-v2/list/workbook-list";
 import { RunsUnavailableNotice } from "@/components/workbooks-v2/runs-unavailable-notice";
@@ -35,11 +34,7 @@ export default function WorkbooksV2Page() {
   return (
     <PageShell>
       <PageHeader
-        title={
-          <span className="flex items-center gap-2">
-            Workbooks V2 <Badge tone="info">Beta</Badge>
-          </span>
-        }
+        title="Workbooks"
         description="Live spreadsheets for building and enriching lists, one column at a time."
         actions={<HelpLink />}
       />

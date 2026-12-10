@@ -10,7 +10,7 @@ afterEach(cleanup);
 describe("guide page (WB2-115)", () => {
   it("has headings in order: the title, then one level-2 heading for each part", async () => {
     render(await GuidePage({ params }));
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Workbooks V2 (beta)");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Workbooks");
     const parts = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(parts).toEqual(["Watch the walkthrough", ...GUIDE_CONTENT["workbooks-v2"].sections.map((s) => s.title)]);
     expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
@@ -22,6 +22,6 @@ describe("guide page (WB2-115)", () => {
   });
 
   it("names its browser tab after the guide", async () => {
-    expect(await generateMetadata({ params })).toEqual({ title: "Workbooks V2 (beta) · Help · Skout AI" });
+    expect(await generateMetadata({ params })).toEqual({ title: "Workbooks · Help · Skout AI" });
   });
 });

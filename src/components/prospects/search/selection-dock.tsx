@@ -143,7 +143,7 @@ export function SelectionDock({
             {!workbooks.failed && !workbooks.items ? <p className="px-2.5 py-2 text-[13px] text-muted-foreground">Loading workbooks…</p> : null}
             {workbooks.items?.length === 0 ? <p className="px-2.5 py-2 text-[13px] text-muted-foreground">You have no workbooks yet.</p> : null}
             <Link href="/enrichment/workbooks-v2" role="menuitem" className="block rounded-lg px-2.5 py-2 text-[13px] text-primary hover:bg-muted">
-              {workbooks.items?.length ? "Open Workbooks V2" : "Create a workbook first"}
+              {workbooks.items?.length ? "Open Workbooks" : "Create a workbook first"}
             </Link>
           </div>
         ) : null}

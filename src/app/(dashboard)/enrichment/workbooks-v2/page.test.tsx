@@ -62,7 +62,9 @@ describe("Workbooks V2 list", () => {
     expect(screen.getByRole("link", { name: "Leads" }).getAttribute("href")).toBe(`/enrichment/workbooks-v2/${ID}`);
     for (const words of ["12,000", "4", "Completed · Nov 30, 2026", "Asha"]) expect(row.textContent).toContain(words);
     expect(screen.queryByText(RUN_ACCESS_MESSAGE)).toBeNull();
-    expect(screen.getByText("Beta")).toBeTruthy();
+    // No internal version or beta wording reaches the customer (the heading is simply "Workbooks").
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Workbooks");
+    expect(screen.queryByText("Beta")).toBeNull();
   });
 
   it("loads, says when there is nothing, and retries a failure", async () => {

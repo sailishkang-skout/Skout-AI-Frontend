@@ -28,7 +28,7 @@ const code = [...sources(path.join(__dirname, "../components/workbooks-v2")), ..
 
 describe("Workbooks V2 help guide", () => {
   it("is listed and has content", () => {
-    expect(getGuide("workbooks-v2")).toMatchObject({ title: "Workbooks V2 (beta)", relatedHref: "/enrichment/workbooks-v2" });
+    expect(getGuide("workbooks-v2")).toMatchObject({ title: "Workbooks", relatedHref: "/enrichment/workbooks-v2" });
     expect(guide.sections.length).toBeGreaterThanOrEqual(8);
   });
 
@@ -68,11 +68,14 @@ describe("Workbooks V2 help guide", () => {
     expect(text).toContain(`Open Enrichment in the sidebar, then the ${label("/enrichment/workbooks-v2")} tab.`);
     expect(text).toContain(`the ${label("/enrichment/workbooks")} tab`);
     expect(text).not.toContain("(beta)” in the sidebar");
+    // Customers never see the internal name or "beta" (the page, the sidebar and the guide all say Workbooks).
+    for (const internal of ["Workbooks V2", "V2", "beta"]) expect(text, internal).not.toContain(internal);
   });
 
   it("states the limits a new user meets", () => {
-    // Switching V2 on archives the old workbooks (WB2-100): the guide must never say they carry on as before.
-    expect(text).toContain("your earlier workbooks are read-only: nothing in them can be run");
+    // Old workbooks keep working, and are archived only where the workspace has its own grant (WB2-100).
+    expect(text).toContain("Your earlier workbooks are on the Waterfall tab under Enrichment and keep working as before");
+    expect(text).toContain("they become read-only instead: nothing in them can be run or edited");
     expect(text).not.toContain("keep working either way");
     expect(text).toContain(`narrower than ${FULL_GRID_WIDTH}px, workbooks are view-only`);
     expect(text).toContain("There are no automatic or scheduled runs");

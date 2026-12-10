@@ -139,7 +139,7 @@ const NEXT: Record<string, string> = {
   EXPORT_NOT_READY: "Wait for it to finish, or export again if it failed.",
   EXPORT_EXPIRED: "Export the workbook again.",
   EXPORT_NEEDS_PERSON: "Sign in, then export again.",
-  WORKBOOK_ARCHIVED: "Open Workbooks V2 → Archived workbooks and convert it.",
+  WORKBOOK_ARCHIVED: "Open Workbooks → Archived workbooks and convert it.",
   CONVERSION_UNAVAILABLE: "Try again shortly.",
   EXPORT_FINISHED: "Close this and open Export again to see it.",
   EXPORT_OUTGROWN: "Export again.",
@@ -281,7 +281,7 @@ export function importFailure(name: string, error: { code: string; message: stri
 }
 
 const OLD_REASONS: Record<string, string> = {
-  workbook_not_found: "This workbook no longer exists. Create a new one in Workbooks V2.",
+  workbook_not_found: "This workbook no longer exists. Create a new one in Workbooks.",
   ai_not_configured: "AI isn’t set up for this server. Ask your workspace admin to contact Skout support.",
   ai_empty_response: "The AI returned nothing. Run the column again.",
   column_failed: "This column failed for this row. Run it again.",

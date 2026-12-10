@@ -40,10 +40,10 @@ export const GUIDE_GROUPS: GuideGroup[] = ["Discover", "Activate", "Outreach", "
 export const GUIDES: GuideMeta[] = [
   {
     slug: "workbooks-v2",
-    title: "Workbooks V2 (beta)",
+    title: "Workbooks",
     summary: "Add rows, add a column, run it, check the results and export: the whole flow, step by step.",
     relatedHref: "/enrichment/workbooks-v2",
-    relatedLabel: "Workbooks V2",
+    relatedLabel: "Workbooks",
     group: "Discover",
   },
   {

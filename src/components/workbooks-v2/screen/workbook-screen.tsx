@@ -6,7 +6,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, ListChecks, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ApiError, authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { useWorkbookAccess } from "@/lib/workbook-access";
@@ -213,7 +212,7 @@ function Workbook({ workbook, viewId, onViewId, runId, exportId, onExportClosed,
         <PageHeader
           title={
             <span className="flex flex-wrap items-center gap-2">
-              {workbook.name} <Badge tone="info">Beta</Badge>
+              {workbook.name}
             </span>
           }
         />
