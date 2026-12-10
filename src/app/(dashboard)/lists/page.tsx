@@ -98,22 +98,43 @@ export default function ListsPage() {
     },
   });
 
+  // Bulk enrich runs in the background on the server (one provider waterfall per member, so a
+  // list can take minutes); keep polling until the batch finishes, riding out a failed poll.
   const pollBatch = async (batchId: string) => {
-    for (let i = 0; i < 30; i += 1) {
-      const batch = await enrichmentApi.getBatch(batchId);
-      setBatches((cur) => ({ ...cur, [batch.id]: batch }));
-      if (batch.status === "completed" || batch.status === "failed") {
-        refreshCredits(queryClient);
-        refreshJobs(queryClient);
-        return;
+    const deadline = Date.now() + 60 * 60_000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 3000));
+      try {
+        const batch = await enrichmentApi.getBatch(batchId);
+        setBatches((cur) => ({ ...cur, [batch.id]: batch }));
+        if (batch.status === "completed" || batch.status === "failed") {
+          refreshCredits(queryClient);
+          refreshJobs(queryClient);
+          return;
+        }
+      } catch {
+        // transient — try again on the next tick
       }
-      await new Promise((r) => setTimeout(r, 1500));
     }
   };
 
   const enrichList = useMutation({
     mutationFn: (listId: string) => enrichmentApi.enrichList(listId, ["company", "email", "validation"]),
-    onSuccess: (res) => {
+    onSuccess: (res, listId) => {
+      setBatches((cur) => ({
+        ...cur,
+        [res.batchId]: {
+          id: res.batchId,
+          workspaceId: "",
+          listId,
+          total: res.total,
+          done: 0,
+          failed: 0,
+          status: res.status as EnrichmentBatch["status"],
+          jobIds: [],
+          createdAt: new Date().toISOString(),
+        },
+      }));
       void pollBatch(res.batchId);
     },
     onError: (err) => {
@@ -352,8 +373,11 @@ export default function ListsPage() {
               <ListCard
                 key={list.id}
                 list={list}
-                batch={Object.values(batches).find((b) => b.listId === list.id)}
-                enriching={enrichList.isPending && enrichList.variables === list.id}
+                batch={latestBatch(batches, list.id)}
+                enriching={
+                  (enrichList.isPending && enrichList.variables === list.id) ||
+                  latestBatch(batches, list.id)?.status === "running"
+                }
                 onEnrich={() => {
                   if (redirectToIcpSetup("/lists")) return;
                   if (!requireCredits(1)) return;
@@ -600,4 +624,11 @@ function ListCard({
       </CardContent>
     </Card>
   );
+}
+
+/** The list's most recent bulk-enrich batch: a re-run must not show the previous run's result. */
+function latestBatch(batches: Record<string, EnrichmentBatch>, listId: string): EnrichmentBatch | undefined {
+  return Object.values(batches)
+    .filter((b) => b.listId === listId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 }
