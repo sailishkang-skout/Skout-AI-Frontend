@@ -15,14 +15,26 @@ function DimensionRow({
   dim,
 }: {
   name: string;
-  dim: { score: number; matched: boolean; explanation: string };
+  dim: { score: number; matched: boolean; explanation: string; counted?: boolean };
 }) {
   const label = DIMENSION_LABELS[name] ?? name.replace(/_/g, " ");
+  // A fit factor that did not count (not in the ICP, or the prospect value is unknown) is shown muted
+  // with its explanation, not as a 0% miss. Old rows lack `counted`: fall back to the explanation text.
+  // Intent signals always keep their bar.
+  const notCounted = dim.explanation === "Not in your ICP" || (dim.counted === false && name !== "signals");
+  if (notCounted) {
+    return (
+      <div data-dimension data-muted="true" className="flex items-center gap-2 py-1.5 border-b border-border/40 last:border-0 opacity-60">
+        <span className="min-w-[80px] pl-5 text-[11px] font-medium text-muted-foreground">{label}</span>
+        <span className="text-[10px] text-muted-foreground">{dim.explanation || "Not counted"}</span>
+      </div>
+    );
+  }
   const pct = Math.max(0, Math.min(100, dim.score));
   const barColor = dim.matched ? "bg-emerald-500 dark:bg-emerald-400" : "bg-rose-400 dark:bg-rose-500";
 
   return (
-    <div className="grid gap-1 py-1.5 border-b border-border/40 last:border-0">
+    <div data-dimension className="grid gap-1 py-1.5 border-b border-border/40 last:border-0">
       <div className="flex items-center gap-2">
         <span
           className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold ${
@@ -36,7 +48,7 @@ function DimensionRow({
         </span>
         <span className="min-w-[80px] text-[11px] font-medium text-foreground">{label}</span>
         <div className="flex flex-1 items-center gap-2">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-border">
+          <div data-bar className="h-1 flex-1 overflow-hidden rounded-full bg-border">
             <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
           </div>
           <span className="w-6 text-right text-[10px] font-semibold tabular-nums text-muted-foreground">

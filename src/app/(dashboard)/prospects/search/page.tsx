@@ -1,5 +1,6 @@
 "use client";
 
+import { parsePhoneSkip } from "@/lib/phone-gate";
 import { AddProspectsMenu } from "@/components/prospects/add-prospects-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -18,9 +19,9 @@ import { handleCreditsError, useCreditGuard, useCreditsModal } from "@/component
 import { useEnrichmentApi, syncCreditsAfterEnrich, upsertJobFromEnrichResponse } from "@/lib/enrichment";
 import { useIcpApi, useRedirectToIcpSetup } from "@/lib/icp";
 import { EMPTY_FILTER_DRAFT, type FilterDraft } from "@/lib/search-constants";
-import { buildApiFilters } from "@/lib/build-api-filters";
+import { buildApiFilters, fromApiFilters } from "@/lib/build-api-filters";
 import { mergeServerFilters } from "@/lib/search-sync";
-import { clearFilterField, type SearchChip } from "@/lib/search-summary";
+import { clearFilterField, describeSearch, type SearchChip } from "@/lib/search-summary";
 import { isIcpConfigured } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
 import { buildFilterSections } from "@/components/prospects/prospect-filter-sidebar";
@@ -30,6 +31,7 @@ import { FilterDock } from "@/components/prospects/search/filter-dock";
 import { AllFiltersDialog } from "@/components/prospects/search/all-filters-dialog";
 import { tokensFor } from "@/components/prospects/search/filter-tokens";
 import { ProspectResults, type RevealKind, type RevealState } from "@/components/prospects/search/prospect-results";
+import { RecentSearches, type RecentSearchView } from "@/components/prospects/search/recent-searches";
 import { SelectionDock } from "@/components/prospects/search/selection-dock";
 import type { ProspectSnapshotInput, ProspectSummary, SearchProspectsResponse } from "@/types/api";
 import { useFeatureOn } from "@/lib/access";
@@ -40,6 +42,11 @@ import { explainError } from "@/lib/workbooks-v2-errors";
 
 /** People per page. Each further page is its own search. */
 const PAGE_SIZES = [10, 25, 50] as const;
+
+/** A re-run of a stored search. Its filters go out exactly as stored, so the server can match its hash. */
+type RecentRun = { id: string; filters: Record<string, unknown> };
+
+type RecentSearchItem = Omit<RecentSearchView, "label">;
 
 const VIEW_KEY = "skout.prospectSearch.view";
 
@@ -63,7 +70,7 @@ export default function ProspectSearchPage() {
   const deepLinkQuery = searchParams.get("q")?.trim() ?? "";
   const [query, setQuery] = useState(deepLinkQuery);
   const [draftFilters, setDraftFilters] = useState<FilterDraft>(EMPTY_FILTER_DRAFT);
-  const [submitted, setSubmitted] = useState<{ query: string; filters: FilterDraft }>({
+  const [submitted, setSubmitted] = useState<{ query: string; filters: FilterDraft; recent?: RecentRun }>({
     query: deepLinkQuery,
     filters: EMPTY_FILTER_DRAFT,
   });
@@ -98,14 +105,29 @@ export default function ProspectSearchPage() {
 
   // Every search can cost credits, so nothing runs until the user asks for one.
   const [searched, setSearched] = useState(Boolean(deepLinkQuery));
-  const runSearch = (nextQuery: string, nextFilters: FilterDraft) => {
+  const runSearch = (nextQuery: string, nextFilters: FilterDraft, recent?: RecentRun) => {
     setSearched(true);
-    setSubmitted({ query: nextQuery.trim(), filters: nextFilters });
+    setSubmitted({ query: nextQuery.trim(), filters: nextFilters, recent });
     setSyncedFilters(null);
     setConsumedQuery(null);
     setPage(1);
   };
-  const submitSearch = () => runSearch(query, draftFilters);
+  const runRecent = (item: RecentSearchView) => {
+    const filters = fromApiFilters(item.filters);
+    const text = item.rerunQuery ?? "";
+    setQuery(text);
+    setDraftFilters(filters);
+    // 25 is the largest page that can still be free.
+    setPageSize(25);
+    setSearched(true);
+    setSubmitted({ query: text, filters, recent: { id: item.id, filters: item.filters } });
+    setSyncedFilters(null);
+    setConsumedQuery(null);
+    setPage(1);
+  };
+  // Pressing Search with nothing edited since a re-run is still that re-run: keep its id and its
+  // stored filters, since rebuilding the filters from the controls can change the hash.
+  const submitSearch = () => runSearch(query, draftFilters, isDirty ? undefined : submitted.recent);
   const clearSearch = () => {
     setQuery("");
     setDraftFilters(EMPTY_FILTER_DRAFT);
@@ -114,6 +136,8 @@ export default function ProspectSearchPage() {
     setConsumedQuery(null);
     setPage(1);
     setSearched(false);
+    // Back on the start screen: the list (and its Free tags) must be current.
+    void queryClient.invalidateQueries({ queryKey: ["search", "recent"] });
   };
   const removeToken = (key: SearchChip["key"]) => {
     if (key === "query") return;
@@ -190,18 +214,50 @@ export default function ProspectSearchPage() {
 
   const icpReady = isIcpConfigured(icp.data?.config);
 
+  const recent = useQuery({
+    queryKey: ["search", "recent"],
+    queryFn: () => api<{ items: RecentSearchItem[] }>("/api/v1/search/recent"),
+    enabled: authReady,
+    refetchOnWindowFocus: true,
+  });
+  const recentItems: RecentSearchView[] = useMemo(
+    () =>
+      (recent.data?.items ?? []).map((item) => ({
+        ...item,
+        label:
+          item.queryText ||
+          describeSearch("", fromApiFilters(item.filters))
+            .map((c) => `${c.label}: ${c.value}`)
+            .join(" · ") ||
+          "All prospects",
+      })),
+    [recent.data]
+  );
+  const removeRecent = useMutation({
+    mutationFn: (id: string) => api<void>(`/api/v1/search/recent/${id}`, { method: "DELETE" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["search", "recent"] }),
+  });
+
   const search = useQuery({
     queryKey: ["prospects", "search", submitted, page, pageSize],
-    queryFn: () =>
-      api<SearchProspectsResponse>("/api/v1/search/prospects", {
+    queryFn: async () => {
+      const data = await api<SearchProspectsResponse>("/api/v1/search/prospects", {
         method: "POST",
         body: JSON.stringify({
           query: submitted.query || undefined,
-          filters: buildApiFilters(submitted.filters),
+          // A recent search goes out with its stored filters untouched; rebuilding them could change
+          // the hash and the re-run would be charged.
+          filters: submitted.recent ? submitted.recent.filters : buildApiFilters(submitted.filters),
           page,
           pageSize,
+          // Only a first page of at most 25 can be free; never send an id that cannot be honoured.
+          recentSearchId: submitted.recent && page === 1 && pageSize <= 25 ? submitted.recent.id : undefined,
         }),
-      }),
+      });
+      if ((data.creditsUsed ?? 0) > 0) syncCreditsAfterEnrich(queryClient, data.creditsUsed ?? 0);
+      if (page === 1) void queryClient.invalidateQueries({ queryKey: ["search", "recent"] });
+      return data;
+    },
     enabled: authReady && searched,
     placeholderData: (prev) => prev,
     // A refocus must not re-run a search that may already have cost provider credits.
@@ -342,13 +398,23 @@ export default function ProspectSearchPage() {
 
   // Contact details are only looked up (and billed) when the user asks for one.
   const reveal = useMutation({
-    mutationFn: ({ p, kind }: { p: ProspectSummary; kind: RevealKind }) =>
-      enrichmentApi.enrichProspect(p.prospectId, toSnapshot(p), kind === "email" ? ["email", "validation"] : ["phone"]),
+    mutationFn: ({ p, kind, bypassPhoneGate }: { p: ProspectSummary; kind: RevealKind; bypassPhoneGate?: boolean }) =>
+      enrichmentApi.enrichProspect(
+        p.prospectId,
+        toSnapshot(p),
+        kind === "email" ? ["email", "validation"] : ["phone"],
+        bypassPhoneGate ? { bypassPhoneGate: true } : undefined
+      ),
     onSuccess: (data, { p, kind }) => {
       const fields: ("email" | "validation" | "phone")[] = kind === "email" ? ["email", "validation"] : ["phone"];
       syncCreditsAfterEnrich(queryClient, data.creditsUsed);
       upsertJobFromEnrichResponse(queryClient, data, p.prospectId, fields);
-      const value = data.results.find((r) => r.field === kind)?.value;
+      const result = data.results.find((r) => r.field === kind);
+      const value = result?.value;
+      const skip = kind === "phone" ? parsePhoneSkip(result) : null;
+      const skipped = skip != null;
+      const phoneGate = skip && "phoneGate" in skip ? skip.phoneGate : undefined;
+      const phoneSkipReason = skip && "phoneSkipReason" in skip ? skip.phoneSkipReason : undefined;
       setEnriched((cur) => {
         const prev = cur[p.prospectId];
         return {
@@ -357,16 +423,19 @@ export default function ProspectSearchPage() {
             ...prev,
             ...(kind === "email"
               ? { email: value ?? prev?.email, status: data.results.find((r) => r.field === "email_status")?.value ?? prev?.status }
-              : { phone: value ?? prev?.phone }),
+              : { phone: value ?? prev?.phone, phoneGate, phoneSkipReason, phoneFailed: false }),
             failed: false,
-            tried: { ...prev?.tried, [kind]: true },
+            tried: { ...prev?.tried, [kind]: skipped ? prev?.tried?.[kind] : true },
           },
         };
       });
     },
-    onError: (err, { p }) => {
+    onError: (err, { p, kind }) => {
       if (handleCreditsError(err, showInsufficientCredits)) return;
-      setEnriched((cur) => ({ ...cur, [p.prospectId]: { ...cur[p.prospectId], failed: true } }));
+      setEnriched((cur) => ({
+        ...cur,
+        [p.prospectId]: kind === "phone" ? { ...cur[p.prospectId], phoneFailed: true } : { ...cur[p.prospectId], failed: true },
+      }));
     },
   });
 
@@ -376,6 +445,12 @@ export default function ProspectSearchPage() {
     reveal.mutate({ p, kind });
   };
 
+  const handleRevealAnyway = (p: ProspectSummary) => {
+    if (redirectToIcpSetup("/prospects/search")) return;
+    if (!requireCredits(1)) return;
+    reveal.mutate({ p, kind: "phone", bypassPhoneGate: true });
+  };
+
   const handleEnrich = (p: ProspectSummary) => {
     if (redirectToIcpSetup("/prospects/search")) return;
     if (!requireCredits(1)) return;
@@ -383,7 +458,7 @@ export default function ProspectSearchPage() {
   };
 
   const handleScore = (p: ProspectSummary) => {
-    if (!requireCredits(2)) return;
+    // Scoring is free unless a live AI call is made; the server reports what it charged.
     scoreLead.mutate(p);
   };
 
@@ -391,7 +466,7 @@ export default function ProspectSearchPage() {
     mutationFn: (p: ProspectSummary) => enrichmentApi.scoreProspect(toSnapshot(p)),
     onSuccess: (data) => {
       setScoreError(null);
-      syncCreditsAfterEnrich(queryClient, data.creditsUsed ?? 2);
+      syncCreditsAfterEnrich(queryClient, data.creditsUsed ?? 0);
       setScoreOverrides((cur) => ({ ...cur, [data.prospectId]: data.icpScore }));
       void storedScores.refetch();
     },
@@ -627,7 +702,13 @@ export default function ProspectSearchPage() {
           </Alert>
         )}
 
-        {!searched ? (
+        {!searched && (!authReady || recent.isPending || (recent.data?.items.length ?? 0) > 0) ? (
+          !authReady || recent.isPending ? (
+            <Skeleton className="h-40 w-full rounded-2xl" />
+          ) : (
+            <RecentSearches items={recentItems} onRun={runRecent} onRemove={(id) => removeRecent.mutate(id)} />
+          )
+        ) : !searched ? (
           <div className="relative overflow-hidden rounded-2xl border border-border bg-card px-6 py-14 text-center sm:py-20">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,hsl(var(--primary)/0.14),transparent_70%)]" />
             <div className="relative mx-auto flex max-w-xl flex-col items-center">
@@ -684,6 +765,7 @@ export default function ProspectSearchPage() {
             onEnrich={handleEnrich}
             onScore={handleScore}
             onReveal={handleReveal}
+            onRevealAnyway={handleRevealAnyway}
             onOpen={setDetailProspect}
           />
         ) : (

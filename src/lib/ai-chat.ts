@@ -87,7 +87,7 @@ export interface ScoreBreakdown {
     band: string;
     version: string | null;
     source: "llm" | "heuristic";
-    dimensions: Record<string, { score: number; matched: boolean; explanation: string }>;
+    dimensions: Record<string, { score: number; matched: boolean; explanation: string; counted?: boolean }>;
     reasoning: string;
   };
   signalStack: {

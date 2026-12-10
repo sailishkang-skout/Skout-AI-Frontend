@@ -9,6 +9,7 @@ import {
   ICP_SENIORITIES,
   ICP_TITLES,
 } from "@/lib/icp";
+import { useEffect, useState } from "react";
 import type { IcpConfig } from "@/types/api";
 import { Input } from "@/components/ui/input";
 
@@ -17,6 +18,8 @@ interface IcpFormProps {
   onChange: (next: IcpConfig) => void;
   /** When set, only show fields for this wizard step (1–5). Omit for full form. */
   step?: 1 | 2 | 3 | 4 | 5;
+  /** Reports whether the phone threshold input currently holds a valid value. */
+  onPhoneGateValidityChange?: (valid: boolean) => void;
 }
 
 function Chip({
@@ -51,7 +54,78 @@ function toggle(arr: string[] | undefined, item: string): string[] {
   return Array.from(set);
 }
 
-export function IcpForm({ value, onChange, step }: IcpFormProps) {
+const GATE_ERROR = "Enter a whole number between 0 and 100.";
+
+/** null = empty (platform default); undefined = invalid. */
+function parseGate(raw: string): number | null | undefined {
+  const t = raw.trim();
+  if (t === "") return null;
+  if (!/^\d+$/.test(t)) return undefined;
+  const n = Number(t);
+  return n >= 0 && n <= 100 ? n : undefined;
+}
+
+function PhoneGateField({
+  value,
+  onChange,
+  onValidityChange,
+}: {
+  value: IcpConfig;
+  onChange: (next: IcpConfig) => void;
+  onValidityChange?: (valid: boolean) => void;
+}) {
+  const propGate = value.phoneScoreGate ?? null;
+  const [text, setText] = useState(propGate == null ? "" : String(propGate));
+  const [error, setError] = useState<string | null>(null);
+  const [prevProp, setPrevProp] = useState(propGate);
+  if (propGate !== prevProp) {
+    // Parent value changed (load/save): adopt it unless it is what the user just typed.
+    setPrevProp(propGate);
+    if (parseGate(text) !== propGate) {
+      setText(propGate == null ? "" : String(propGate));
+      setError(null);
+    }
+  }
+  useEffect(() => {
+    onValidityChange?.(error == null);
+    return () => onValidityChange?.(true);
+  }, [error, onValidityChange]);
+  const handle = (raw: string) => {
+    setText(raw);
+    const parsed = parseGate(raw);
+    if (parsed === undefined) {
+      setError(GATE_ERROR);
+      return;
+    }
+    setError(null);
+    onChange({ ...value, phoneScoreGate: parsed });
+  };
+  return (
+    <div className="space-y-1 rounded-lg border border-border p-3">
+      <label htmlFor="icp-phone-score-gate" className="text-sm font-medium">
+        Minimum fit score for phone lookup
+      </label>
+      <Input
+        id="icp-phone-score-gate"
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        value={text}
+        onChange={(e) => handle(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        className="w-28"
+      />
+      <p className="text-xs text-muted-foreground">Leave empty to use the platform default.</p>
+      {error && (
+        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function IcpForm({ value, onChange, step, onPhoneGateValidityChange }: IcpFormProps) {
   const showIndustries = !step || step === 1;
   const showGeoSeniority = !step || step === 2;
   const showSize = !step || step === 3;
@@ -280,6 +354,8 @@ export function IcpForm({ value, onChange, step }: IcpFormProps) {
           </div>
         </>
       )}
+
+      {!step && <PhoneGateField value={value} onChange={onChange} onValidityChange={onPhoneGateValidityChange} />}
 
       {!step && (
         <div className="space-y-2 rounded-lg border border-border p-3">

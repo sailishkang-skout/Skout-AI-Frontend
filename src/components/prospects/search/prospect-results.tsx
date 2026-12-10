@@ -14,6 +14,12 @@ export interface RevealState {
   phone?: string;
   failed?: boolean;
   tried?: { email?: boolean; phone?: boolean };
+  /** Phone lookup was skipped because the fit score is not above the workspace threshold. */
+  phoneGate?: { leadScore: number; gate: number };
+  /** Phone lookup was skipped for a reason that cannot be bypassed. */
+  phoneSkipReason?: string;
+  /** The last phone reveal request failed. */
+  phoneFailed?: boolean;
 }
 
 export type RevealKind = "email" | "phone";
@@ -33,6 +39,7 @@ export interface ProspectResultsProps {
   onEnrich: (p: ProspectSummary) => void;
   onScore: (p: ProspectSummary) => void;
   onReveal: (p: ProspectSummary, kind: RevealKind) => void;
+  onRevealAnyway: (p: ProspectSummary) => void;
   onOpen: (p: ProspectSummary) => void;
 }
 
@@ -93,6 +100,7 @@ function RevealCell({
   busy,
   disabled,
   onReveal,
+  onRevealAnyway,
 }: {
   p: ProspectSummary;
   kind: RevealKind;
@@ -100,7 +108,12 @@ function RevealCell({
   busy: boolean;
   disabled: boolean;
   onReveal: () => void;
+  onRevealAnyway: () => void;
 }) {
+  const failedNote =
+    kind === "phone" && state?.phoneFailed && !busy ? (
+      <span className="text-[11px] text-red-600 dark:text-red-400">Lookup failed, try again</span>
+    ) : null;
   const value = kind === "email" ? state?.email : state?.phone;
   if (value) {
     return (
@@ -122,16 +135,41 @@ function RevealCell({
       </div>
     );
   }
+  if (kind === "phone" && state?.phoneGate) {
+    const { leadScore, gate } = state.phoneGate;
+    return (
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <span className="text-[11px] text-muted-foreground">
+          {`Fit score ${leadScore} must be above ${gate} for a phone lookup`}
+        </span>
+        <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={onRevealAnyway} disabled={disabled}>
+          {busy ? <Loader2 className="animate-spin" /> : <Phone />}
+          Reveal anyway · 1 credit
+        </Button>
+        {failedNote}
+      </div>
+    );
+  }
+  if (kind === "phone" && state?.phoneSkipReason) {
+    return <span className="text-[11px] text-muted-foreground">{state.phoneSkipReason}</span>;
+  }
   if (state?.tried?.[kind]) {
     return <span className="text-xs text-muted-foreground">No {kind} found</span>;
   }
   if (p.recordType === "company") return <span className="text-xs text-muted-foreground">—</span>;
   const Icon = kind === "email" ? Mail : Phone;
-  return (
+  const button = (
     <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={onReveal} disabled={disabled}>
       {busy ? <Loader2 className="animate-spin" /> : <Icon />}
       Get {kind}
     </Button>
+  );
+  if (!failedNote) return button;
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-0.5">
+      {button}
+      {failedNote}
+    </div>
   );
 }
 
@@ -223,6 +261,7 @@ export function ProspectResults(props: ProspectResultsProps) {
                       busy={revealingThis && props.revealing?.kind === kind}
                       disabled={revealingThis || props.pendingEnrichId === p.prospectId}
                       onReveal={() => props.onReveal(p, kind)}
+                      onRevealAnyway={() => props.onRevealAnyway(p)}
                     />
                   </div>
                 ))}
@@ -298,6 +337,7 @@ export function ProspectResults(props: ProspectResultsProps) {
                       busy={revealingThis && props.revealing?.kind === kind}
                       disabled={revealingThis || props.pendingEnrichId === p.prospectId}
                       onReveal={() => props.onReveal(p, kind)}
+                      onRevealAnyway={() => props.onRevealAnyway(p)}
                     />
                     {kind === "email" && e?.failed && !revealingThis && (
                       <div className="mt-0.5 text-[11px] text-red-600 dark:text-red-400">Lookup failed, try again</div>

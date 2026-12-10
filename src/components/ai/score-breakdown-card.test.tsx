@@ -69,4 +69,45 @@ describe("ScoreBreakdownCard — §8.13 SP-13", () => {
 
     expect(screen.getByText("No timing signals contributing right now.")).toBeTruthy();
   });
+  it("renders Not in your ICP rows muted without a bar", () => {
+    const b: ScoreBreakdown = {
+      ...breakdown,
+      icp: {
+        ...breakdown.icp,
+        dimensions: {
+          industry: { score: 80, matched: true, explanation: "SaaS is in target industries" },
+          geography: { score: 0, matched: false, explanation: "Not in your ICP" },
+        },
+      },
+    };
+    const { container } = render(<ScoreBreakdownCard breakdown={b} />);
+    const rows = container.querySelectorAll("[data-dimension]");
+    expect(rows.length).toBe(2);
+    const muted = container.querySelector('[data-muted="true"]') as HTMLElement;
+    expect(muted.textContent).toContain("Not in your ICP");
+    expect(muted.querySelector("[data-bar]")).toBeNull();
+    expect(rows[0].querySelector("[data-bar]")).not.toBeNull();
+  });
+
+  it("renders an unknown (counted: false) factor muted without a bar, keeping its explanation", () => {
+    const b: ScoreBreakdown = {
+      ...breakdown,
+      icp: {
+        ...breakdown.icp,
+        dimensions: {
+          industry: { score: 80, matched: true, explanation: "SaaS is in target industries", counted: true },
+          title: { score: 0, matched: false, explanation: "Title unknown", counted: false },
+          signals: { score: 0, matched: false, explanation: "No signals", counted: false },
+        },
+      },
+    };
+    render(<ScoreBreakdownCard breakdown={b} />);
+    const row = screen.getByText("Title unknown").closest("[data-dimension]") as HTMLElement;
+    expect(row.getAttribute("data-muted")).toBe("true");
+    expect(row.querySelector("[data-bar]")).toBeNull();
+    expect(row.querySelector(".bg-rose-100")).toBeNull();
+    const signals = screen.getByText("No signals").closest("[data-dimension]") as HTMLElement;
+    expect(signals.getAttribute("data-muted")).toBeNull();
+    expect(signals.querySelector("[data-bar]")).not.toBeNull();
+  });
 });

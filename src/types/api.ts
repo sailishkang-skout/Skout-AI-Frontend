@@ -128,6 +128,13 @@ export interface ProspectDetail extends ProspectSummary {
   yearsInRole?: number;
   totalYearsExperience?: number;
   previousCompany?: string;
+  /** Stored score details; null on rows scored before these were persisted. */
+  icpVersion?: number | null;
+  source?: "rules" | "rules+llm" | null;
+  coverage?: number | null;
+  lowConfidence?: boolean | null;
+  dimensions?: Record<string, DimensionScore> | null;
+  currentIcpVersion?: number | null;
 }
 
 export interface ProspectSearchFilters {
@@ -709,6 +716,8 @@ export interface IcpConfig {
   customerPainPoints?: string[];
   /** When false, saving ICP does not enqueue workspace-wide re-score. Default true. */
   autoRescoreOnChange?: boolean;
+  /** Minimum fit score (0-100) for a phone lookup. Absent keeps the stored value; null clears it (platform default). */
+  phoneScoreGate?: number | null;
   /** Raw answers captured by the signup onboarding wizard. */
   onboarding?: OnboardingProfile;
 }
@@ -891,6 +900,8 @@ export interface DimensionScore {
   score: number;
   matched: boolean;
   explanation: string;
+  /** False when the factor was not used (not in the ICP, or the prospect value is unknown). Absent on old rows. */
+  counted?: boolean;
 }
 
 export interface ScoreResult {
@@ -902,8 +913,12 @@ export interface ScoreResult {
   painPointsRationale?: string;
   outreachReadiness: string;
   reasoning: string;
-  source?: "llm" | "heuristic";
+  source?: "rules" | "rules+llm";
   creditsUsed?: number;
+  icpVersion?: number;
+  /** 0..1 share of ICP weight that could be evaluated. */
+  coverage?: number;
+  lowConfidence?: boolean;
   dimensions?: Record<string, DimensionScore>;
 }
 

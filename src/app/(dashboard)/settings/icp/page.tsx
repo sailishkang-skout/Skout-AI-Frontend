@@ -27,6 +27,7 @@ function IcpSettingsContent() {
   const authReady = useAuthReady();
   const [config, setConfig] = useState<IcpConfig>(EMPTY_ICP);
   const [saved, setSaved] = useState(false);
+  const [phoneGateValid, setPhoneGateValid] = useState(true);
   const [rescoreJob, setRescoreJob] = useState<AsyncJobView | null>(null);
   const [rescoreError, setRescoreError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -196,10 +197,10 @@ function IcpSettingsContent() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <IcpForm value={config} onChange={setConfig} />
+          <IcpForm value={config} onChange={setConfig} onPhoneGateValidityChange={setPhoneGateValid} />
           <Button
             onClick={() => save.mutate()}
-            disabled={save.isPending || icp.isLoading || !icp.isSuccess}
+            disabled={save.isPending || icp.isLoading || !icp.isSuccess || !phoneGateValid}
             className="w-full sm:w-auto"
           >
             {save.isPending ? (
