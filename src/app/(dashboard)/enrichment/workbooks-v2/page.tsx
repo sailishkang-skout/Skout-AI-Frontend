@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { HelpLink } from "@/components/workbooks-v2/help-link";
 import { WorkbookList } from "@/components/workbooks-v2/list/workbook-list";
+import { RunsUnavailableNotice } from "@/components/workbooks-v2/runs-unavailable-notice";
 import { UnsavedChangesNotice } from "@/components/workbooks-v2/unsaved-changes-notice";
 import { useWorkbookAccess } from "@/lib/workbook-access";
 import { RUN_ACCESS_MESSAGE } from "@/lib/workbook-permissions";
@@ -43,6 +44,7 @@ export default function WorkbooksV2Page() {
         actions={<HelpLink />}
       />
       {known && !mayRun ? <Alert variant="default">{RUN_ACCESS_MESSAGE}</Alert> : null}
+      <RunsUnavailableNotice />
       <UnsavedChangesNotice />
       {known && !target ? <WorkbookList canEdit={canEdit} mayEdit={mayEdit} onOpen={open} initialTab={search.get("tab") === "archived" ? "archived" : "active"} /> : null}
     </PageShell>

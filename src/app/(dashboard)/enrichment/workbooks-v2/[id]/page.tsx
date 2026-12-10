@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
+import { RunsUnavailableNotice } from "@/components/workbooks-v2/runs-unavailable-notice";
 import { WorkbookScreen } from "@/components/workbooks-v2/screen/workbook-screen";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,6 +24,7 @@ export default function WorkbookPage() {
   }, [router, id, search]);
   return (
     <PageShell>
+      <RunsUnavailableNotice />
       <WorkbookScreen workbookId={id} viewId={viewId} onViewId={onViewId} runId={asId(search.get("run"))} exportId={asId(search.get("export"))} onExportClosed={onExportClosed} />
     </PageShell>
   );
