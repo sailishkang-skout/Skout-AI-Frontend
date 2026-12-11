@@ -10,7 +10,7 @@ export function GuideVideoPlayer({ video }: { video: GuideVideo }) {
   const [failed, setFailed] = useState(false);
   return (
     <GuideSection title="Watch the walkthrough" description="Two and a half minutes, no sound: the whole flow from CSV to export, with captions and a transcript. Made with made-up demo data.">
-      <video controls preload="metadata" poster={video.poster} className="w-full rounded-md border" aria-label="Workbooks V2 walkthrough" onError={() => setFailed(true)}>
+      <video controls preload="metadata" poster={video.poster} className="w-full rounded-md border" aria-label="Workbooks walkthrough" onError={() => setFailed(true)}>
         <source src={video.src} type="video/webm" onError={() => setFailed(true)} />
         <track kind="captions" src={video.captions} srcLang="en" label="English" default />
         Your browser can’t play this video. Read the transcript below.

@@ -72,7 +72,7 @@ export function ArchivedTab({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="space-y-4">
       <Alert>
-        These workbooks were made before Workbooks V2. They are read only: you can look at them, export their results, or convert one to a new workbook. Converting copies rows, columns and past results, uses no
+        These workbooks were made before the new Workbooks. They are read only: you can look at them, export their results, or convert one to a new workbook. Converting copies rows, columns and past results, uses no
         credits and leaves the old workbook as it is.
       </Alert>
       {list.isError ? (

@@ -1326,6 +1326,10 @@ export interface WorkspaceMember {
   joinedAt: string;
   /** "deactivated" covers every account that can't sign in (deactivated, deleted). */
   status?: "active" | "deactivated";
+  /** May run workbook columns and push to a CRM, which spends Data Credits (PRD WB-2). */
+  canRunEnrichment?: boolean;
+  /** False for owners and admins, who already run through their role: change the role instead. */
+  canChangeRunEnrichment?: boolean;
 }
 
 export interface WorkspaceInvite {

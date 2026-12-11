@@ -30,6 +30,12 @@ export function useTeamApi() {
         { method: "PATCH", body: JSON.stringify({ role }) }
       ),
 
+    setEnrichmentRun: (userId: string, allowed: boolean) =>
+      fetchApi<{ data: { userId: string; canRunEnrichment: boolean } }>(`/api/v1/team/members/${userId}/enrichment-run`, {
+        method: "PUT",
+        body: JSON.stringify({ allowed }),
+      }),
+
     removeMember: (userId: string) =>
       fetchApi<undefined>(`/api/v1/team/members/${userId}`, { method: "DELETE" }),
 

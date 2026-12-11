@@ -22,7 +22,7 @@ const list = (items: ReadonlyArray<{ label: string }>) => items.map((i) => i.lab
 const n = (v: number) => v.toLocaleString("en-US");
 
 /**
- * Workbooks V2 help (WB2-115). Every button, menu and state name here comes from the app's own lists, so it changes
+ * Workbooks help (WB2-115; "Workbooks V2" internally). Every button, menu and state name here comes from the app's own lists, so it changes
  * with the product; guide-content.workbooks-v2.test.ts fails if a name used in the text no longer exists.
  */
 const WORKBOOKS_V2 = {
@@ -35,7 +35,7 @@ const WORKBOOKS_V2 = {
         "The whole flow is four steps: Add rows, Add column, Run, then check the results and Export. The first time you open a workbook, a short guide points at each button: choose Next to move through it, or Skip guide.",
         `On screens narrower than ${FULL_GRID_WIDTH}px, workbooks are view-only: you can look, search, filter, sort and export, but not edit or run.`,
       ],
-      note: "Workbooks V2 is in beta and is switched on for your workspace by Skout. If you do not see a Workbooks tab under Enrichment, it is not on for your workspace yet. Once it is switched on, your earlier workbooks (the Waterfall tab) become read-only: see Your old workbooks below.",
+      note: "You find Workbooks under Enrichment. Your earlier workbooks are still on the Waterfall tab beside it, and they keep working: see Your old workbooks below.",
     },
     {
       title: "1. Create a workbook and add rows",
@@ -79,7 +79,7 @@ const WORKBOOKS_V2 = {
       ],
       body: [
         "There are no automatic or scheduled runs: new rows, edited cells and rows arriving from a webhook wait until you run them.",
-        "While Workbooks V2 is in beta, columns that use Data Credits cannot be run everywhere yet. If you see “Running columns is not available yet”, nothing was started or charged.",
+        "Columns that use Data Credits cannot be run everywhere yet. If you see “Running columns is not available yet”, nothing was started or charged.",
       ],
       note: "Running columns is for workspace owners and admins. If your balance does not cover the most a run could cost, you can choose Run as many rows as the balance covers: rows run in order until the balance runs out, then the run pauses and you can resume it after buying credits.",
     },
@@ -135,7 +135,7 @@ const WORKBOOKS_V2 = {
     {
       title: "Your old workbooks",
       body: [
-        "From the moment Workbooks V2 is switched on, your earlier workbooks are read-only: nothing in them can be run, activated or edited. You find them under Enrichment → Workbooks, on the Archived workbooks tab.",
+        "Your earlier workbooks are on the Waterfall tab under Enrichment and keep working as before. Where Skout has switched your workspace fully over, they become read-only instead: nothing in them can be run or edited, and you find them under Enrichment → Workbooks, on the Archived workbooks tab.",
         "You can Open one to look at it. With permission to edit workbooks you can also choose Export results, or Convert to new workbook, which copies rows, columns and past results into a new workbook free of charge and leaves the old one unchanged.",
         "People whose data has been erased are left out of a conversion, and What changed in the conversion lists anything that could not be carried over as it was. When you open an old workbook, names, email and phone show each person’s current details; export its results for what each run found.",
       ],

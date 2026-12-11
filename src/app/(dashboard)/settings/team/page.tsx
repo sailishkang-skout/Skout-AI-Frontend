@@ -92,6 +92,11 @@ export default function TeamPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["team"] }),
   });
 
+  const setEnrichmentRun = useMutation({
+    mutationFn: ({ userId, allowed }: { userId: string; allowed: boolean }) => teamApi.setEnrichmentRun(userId, allowed),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["team", "members"] }),
+  });
+
   const removeMember = useMutation({
     mutationFn: (userId: string) => teamApi.removeMember(userId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["team"] }),
@@ -241,6 +246,8 @@ export default function TeamPage() {
                   member={member}
                   myRole={myRole}
                   onChangeRole={(role) => changeRole.mutate({ userId: member.userId, role })}
+                  onChangeRunEnrichment={(allowed) => setEnrichmentRun.mutate({ userId: member.userId, allowed })}
+                  isChangingRunEnrichment={setEnrichmentRun.isPending && setEnrichmentRun.variables?.userId === member.userId}
                   onRemove={async () => {
                     // One click used to remove a teammate at once; ask first (they lose access and their seat).
                     const ok = await confirm({
@@ -320,6 +327,8 @@ function MemberRow({
   member,
   myRole,
   onChangeRole,
+  onChangeRunEnrichment,
+  isChangingRunEnrichment,
   onRemove,
   onMakeOwner,
   isTransferring,
@@ -329,6 +338,8 @@ function MemberRow({
   member: WorkspaceMember;
   myRole: WorkspaceRole;
   onChangeRole: (role: WorkspaceRole) => void;
+  onChangeRunEnrichment: (allowed: boolean) => void;
+  isChangingRunEnrichment: boolean;
   onRemove: () => void;
   onMakeOwner: () => void;
   isTransferring: boolean;
@@ -339,6 +350,8 @@ function MemberRow({
   // Only to someone who can sign in; the API refuses an inactive or blocked account too.
   const canTransfer = myRole === "owner" && member.role !== "owner" && member.status !== "deactivated";
   const canRemove = (myRole === "owner" || myRole === "admin") && member.role !== "owner";
+  // Owners and admins run through their own role; only a member's access can be switched here.
+  const canChangeRun = (myRole === "owner" || myRole === "admin") && member.canChangeRunEnrichment === true;
 
   return (
     <li className="flex items-center gap-3 px-4 py-3">
@@ -352,6 +365,18 @@ function MemberRow({
         )}
       </div>
       <div className="flex items-center gap-2 shrink-0">
+        {canChangeRun ? (
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title="Run workbook columns and push to a CRM. This spends Data Credits.">
+            <input
+              type="checkbox"
+              checked={member.canRunEnrichment === true}
+              disabled={isChangingRunEnrichment}
+              onChange={(e) => onChangeRunEnrichment(e.target.checked)}
+              aria-label={`Let ${member.fullName ?? member.email} run enrichment`}
+            />
+            Can run enrichment
+          </label>
+        ) : null}
         {canEdit ? (
           <Select
             className="h-7 w-28 text-xs"

@@ -822,7 +822,7 @@ export default function ProspectSearchPage() {
                 <span className="mt-1 flex gap-4">
                   {workbookNote.tone !== "error" ? (
                     <Link href={`/enrichment/workbooks-v2${workbookNote.workbookId ? `/${workbookNote.workbookId}` : ""}`} className="font-medium underline underline-offset-4">
-                      Open Workbooks V2
+                      Open Workbooks
                     </Link>
                   ) : null}
                   <button type="button" className="font-medium underline underline-offset-4" onClick={() => setWorkbookNote(null)}>

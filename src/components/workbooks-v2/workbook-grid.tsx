@@ -10,7 +10,7 @@ import { authQueryOptions, useAuthReady } from "@/lib/api-client";
 import { columnsKey, detailKey } from "@/lib/workbooks-v2";
 import { FROM_SKOUT, SOURCE_COLUMN, SUPPRESSED_NOTE, VERIFICATION, cellProblem, gridColumns } from "@/lib/workbooks-v2-grid";
 import { useWorkbookImportApi, type WorkbookColumn } from "@/lib/workbooks-v2-import";
-import { useWorkbookRowsApi, type WorkbookRow } from "@/lib/workbooks-v2-rows";
+import { MAX_WINDOW, useWorkbookRowsApi, type WorkbookRow } from "@/lib/workbooks-v2-rows";
 import { UNDO_PASTE_ROWS } from "@/lib/workbooks-v2-undo";
 import { isArranged, isNarrowed, type RowsQuery } from "@/lib/workbooks-v2-view";
 import { GridToolbar } from "./grid-toolbar";
@@ -24,7 +24,8 @@ import { useGridCells } from "./use-grid-cells";
 import { useGridChanges } from "./use-grid-changes";
 import { useLiveCells } from "./use-live-cells";
 import { useRowSelection } from "./use-row-selection";
-import { useRowWindow } from "./use-row-window";
+import { rowsKey, useRowWindow } from "./use-row-window";
+import { DeleteColumnDialog, DeleteRowsDialog } from "./delete-dialogs";
 import { useUndo } from "./use-undo";
 import { useWorkbookView } from "./use-workbook-view";
 import { explainError } from "@/lib/workbooks-v2-errors";
@@ -86,6 +87,7 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
   const workbookId = workbook.id;
   const columnsApi = useWorkbookImportApi();
   const client = useQueryClient();
+  const rowsApi = useWorkbookRowsApi();
   const authReady = useAuthReady();
   const container = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState({ first: 0, last: 30 });
@@ -195,6 +197,35 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
   /** How many columns on the left stay put. */
   const freeze = columns.findIndex((c) => !c.frozen);
   const allHidden = !columns.length && workbookColumns.length > 0;
+  /**
+   * Deletes the ticked rows. Every shown row ticked under a filter is read from the API first, so what is deleted is
+   * exactly what the person saw ticked. Undo cannot bring rows back, so this is asked about first.
+   */
+  const deleteTicked = useCallback(async () => {
+    const ids: number[] = ticked.all ? [] : Array.from(ticked.ids);
+    if (ticked.all) {
+      while (ids.length < ticked.count) {
+        const page = await rowsApi.query(workbookId, query, ids.length, MAX_WINDOW);
+        if (!page.data.length) break;
+        ids.push(...page.data.map((r) => r.id));
+      }
+    }
+    if (!ids.length) return;
+    let deleted = 0;
+    try {
+      for (let i = 0; i < ids.length; i += MAX_WINDOW) {
+        deleted += (await rowsApi.deleteRows(workbookId, ids.slice(i, i + MAX_WINDOW))).data.deleted;
+      }
+      say("success", `Deleted ${n(deleted)} row${deleted === 1 ? "" : "s"}.`);
+    } finally {
+      // Whatever was deleted before a failure is gone, so the grid and the counts are read again either way.
+      ticked.clear();
+      clearCell();
+      await client.invalidateQueries({ queryKey: rowsKey(workbookId) });
+      refreshList();
+    }
+  }, [ticked, rowsApi, workbookId, query, say, clearCell, client, refreshList]);
+
   const context: GridContext = {
     pasteRows: () => setQuestion({ kind: "paste-rows", workbookId }),
     arrange: (columnId) => {
@@ -225,6 +256,8 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
           columnActions={columnActions}
           counts={{ total: rows.total, all: rows.all, pending: pending.length, rows: ticked.count, cells: cellCount }}
           onClearSelection={ticked.clear}
+          onDeleteRows={ticked.count ? () => setQuestion({ kind: "delete-rows", workbookId, count: ticked.count }) : undefined}
+          onDeleteColumn={canEdit ? (column) => setQuestion({ kind: "delete-column", workbookId, columnId: column.id, name: column.name }) : undefined}
           canUndo={Boolean(undo.count || saving.waiting.length)}
           onUndo={undoLast}
           onColumnAdded={refreshList}
@@ -414,6 +447,21 @@ export function WorkbookGrid({ workbook, canEdit, viewId: givenViewId, onViewId,
       ) : null}
       {canEdit && open?.kind === "columns" ? (
         <CreateColumnsDialog values={open.values} taken={workbookColumns.map((c) => c.name)} onCreate={(specs) => append(open.values, { create: specs })} onClose={() => setQuestion(null)} />
+      ) : null}
+      {canEdit && open?.kind === "delete-rows" ? (
+        <DeleteRowsDialog count={open.count} onConfirm={deleteTicked} onClose={() => setQuestion(null)} />
+      ) : null}
+      {canEdit && open?.kind === "delete-column" ? (
+        <DeleteColumnDialog
+          name={open.name}
+          onConfirm={async () => {
+            await columnActions.remove(open.columnId);
+            setColumnsOpen(false);
+            clearCell();
+            refreshList();
+          }}
+          onClose={() => setQuestion(null)}
+        />
       ) : null}
       {canEdit && open?.kind === "clear" ? (
         <ConfirmClearDialog

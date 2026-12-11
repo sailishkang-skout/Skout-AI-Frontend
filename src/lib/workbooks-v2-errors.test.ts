@@ -56,10 +56,10 @@ describe("error messages", () => {
   });
 
   it.each([
-    ["CRM_RECONNECT_REQUIRED", "Settings → CRM sync"],
-    ["CRM_NOT_CONNECTED", "Settings → CRM sync"],
+    ["CRM_RECONNECT_REQUIRED", "Settings → Integrations"],
+    ["CRM_NOT_CONNECTED", "Settings → Integrations"],
     ["APOLLO_RECONNECT_REQUIRED", "Settings → Integrations"],
-    ["SHEETS_RECONNECT_REQUIRED", "Settings → Google Sheets"],
+    ["SHEETS_RECONNECT_REQUIRED", "Settings → Integrations"],
     ["NO_PROVIDERS", "Settings → Data providers"],
   ])("sends a connection problem (%s) to %s", (code, where) => {
     for (const status of [401, 409, 422]) expect(said(status, code, "The connection stopped working.")).toContain(where);
@@ -131,7 +131,7 @@ describe("error messages", () => {
     expect(importFailure("leads.csv", { code: "IMPORT_FAILED", message: "The import stopped because of a problem on our side." })).toBe(
       "The import of “leads.csv” failed. The import stopped because of a problem on our side. Check the file or source, then import it again."
     );
-    expect(importFailure("HubSpot contacts", { code: "CRM_RECONNECT_REQUIRED", message: "Access expired." })).toContain("Settings → CRM sync");
+    expect(importFailure("HubSpot contacts", { code: "CRM_RECONNECT_REQUIRED", message: "Access expired." })).toContain("Settings → Integrations");
     expect(importFailure("Targets", { code: "X", message: 'duplicate key value violates unique constraint "x"' })).toBe("The import of “Targets” failed. Check the file or source, then import it again.");
   });
 });
@@ -181,5 +181,27 @@ describe("errors added for WB2-080", () => {
     const shown = oldWorkbookReason(stored);
     expect(shown).toBe("Something went wrong. Run it again, and contact Skout support if it keeps happening.");
   });
-});
 
+  it("does not send someone to the plan or the connection when a record type simply is not supported", () => {
+    const said = explainError(api(422, { code: "CRM_OBJECT_UNAVAILABLE", message: "Importing companies from HubSpot isn’t available yet." }), WHAT);
+    expect(said).toContain("isn’t available yet");
+    expect(said).toContain("Choose contacts instead.");
+    expect(said).not.toMatch(/plan|Reconnect|Settings/);
+  });
+
+  /** WB2: the CRM messages used to say "Settings → CRM sync" and "Settings → Google Sheets". Neither is in the nav. */
+  it("only names a settings page the person can actually find in the nav", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { allNavGroups } = await import("@/components/workspace/nav-config");
+    const findable = new Set(
+      allNavGroups.flatMap((g) => [g.label.replace(/^Settings · /, ""), ...g.items.map((i) => i.label)]).map((l) => l.toLowerCase()),
+    );
+    const source = readFileSync("src/lib/workbooks-v2-errors.ts", "utf8");
+    const pattern = /Settings → ([A-Z][A-Za-z ]*?)(?= and | then |[,.])/g;
+    const named: string[] = [];
+    for (let m = pattern.exec(source); m; m = pattern.exec(source)) named.push(m[1]!.trim().toLowerCase());
+    expect(named.length).toBeGreaterThan(3);
+    expect(named.filter((n, i) => named.indexOf(n) === i && !findable.has(n))).toEqual([]);
+  });
+
+});

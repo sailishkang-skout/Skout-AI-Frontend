@@ -33,4 +33,6 @@ export type Question =
   | { kind: "choose"; workbookId: string; reason: string; values: string[][]; detected: DataType | null; exclude?: string }
   | { kind: "columns"; workbookId: string; values: string[][] }
   | { kind: "paste-rows"; workbookId: string }
-  | { kind: "clear"; workbookId: string; cells: number; plans: PastePlan[] };
+  | { kind: "clear"; workbookId: string; cells: number; plans: PastePlan[] }
+  | { kind: "delete-rows"; workbookId: string; count: number }
+  | { kind: "delete-column"; workbookId: string; columnId: string; name: string };

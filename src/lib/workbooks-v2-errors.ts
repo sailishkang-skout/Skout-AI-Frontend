@@ -13,9 +13,9 @@ interface ErrorBody {
   details?: { requiredPermission?: unknown; available?: unknown; required?: unknown } | null;
 }
 
-const SETTINGS_CRM = "Check the connection in Settings → CRM sync, then try again.";
+const SETTINGS_CRM = "Check the connection in Settings → Integrations, then try again.";
 const SETTINGS_APOLLO = "Check the Apollo connection in Settings → Integrations, then try again.";
-const SETTINGS_SHEETS = "Check the connection in Settings → Google Sheets, then try again.";
+const SETTINGS_SHEETS = "Check the Google Sheets connection in Settings → Integrations, then try again.";
 const LATER = "Wait a minute, then try again.";
 const FIX_FILE = "Correct the file, then upload it again.";
 const PREVIEW_AGAIN = "Preview the run again and confirm what it shows.";
@@ -66,15 +66,17 @@ const NEXT: Record<string, string> = {
   CRM_NOT_CONNECTED: SETTINGS_CRM,
   CRM_CONNECTION_REQUIRED: SETTINGS_CRM,
   CRM_RECONNECT_REQUIRED: SETTINGS_CRM,
-  CRM_SCOPE_MISSING: "Reconnect it in Settings → CRM sync and allow the access it asks for.",
-  CRM_ACCOUNT_CHANGED: "Check which account is connected in Settings → CRM sync, then start again.",
+  CRM_SCOPE_MISSING: "Reconnect it in Settings → Integrations and allow the access it asks for.",
+  CRM_ACCOUNT_CHANGED: "Check which account is connected in Settings → Integrations, then start again.",
   CRM_UNAVAILABLE: SETTINGS_CRM,
   CRM_RATE_LIMITED: LATER,
   CRM_QUERY_REJECTED: "Change the filters, then try again.",
   CRM_UNKNOWN_FIELD: "Choose the fields again.",
   CRM_UNKNOWN_VIEW: "Choose the list again.",
   CRM_INVALID_FILTER: "Correct the filter, then try again.",
-  CRM_PROVIDER_UNAVAILABLE: "Choose HubSpot instead.",
+  CRM_PROVIDER_UNAVAILABLE: "Choose HubSpot or Pipedrive instead.",
+  // A record type Skout cannot handle yet. Nothing about the plan or the connection changes it, so neither is suggested.
+  CRM_OBJECT_UNAVAILABLE: "Choose contacts instead.",
   INVALID_CRM_MAPPING: "Correct the field mapping in the column’s settings.",
   APOLLO_NOT_CONNECTED: SETTINGS_APOLLO,
   APOLLO_RECONNECT_REQUIRED: SETTINGS_APOLLO,
@@ -139,7 +141,7 @@ const NEXT: Record<string, string> = {
   EXPORT_NOT_READY: "Wait for it to finish, or export again if it failed.",
   EXPORT_EXPIRED: "Export the workbook again.",
   EXPORT_NEEDS_PERSON: "Sign in, then export again.",
-  WORKBOOK_ARCHIVED: "Open Workbooks V2 → Archived workbooks and convert it.",
+  WORKBOOK_ARCHIVED: "Open Workbooks → Archived workbooks and convert it.",
   CONVERSION_UNAVAILABLE: "Try again shortly.",
   EXPORT_FINISHED: "Close this and open Export again to see it.",
   EXPORT_OUTGROWN: "Export again.",
@@ -281,7 +283,7 @@ export function importFailure(name: string, error: { code: string; message: stri
 }
 
 const OLD_REASONS: Record<string, string> = {
-  workbook_not_found: "This workbook no longer exists. Create a new one in Workbooks V2.",
+  workbook_not_found: "This workbook no longer exists. Create a new one in Workbooks.",
   ai_not_configured: "AI isn’t set up for this server. Ask your workspace admin to contact Skout support.",
   ai_empty_response: "The AI returned nothing. Run the column again.",
   column_failed: "This column failed for this row. Run it again.",

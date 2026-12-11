@@ -8,7 +8,7 @@ afterEach(cleanup);
 describe("GuideVideoPlayer (WB2-115)", () => {
   it("shows the video with captions on, and every transcript line", () => {
     const { container } = render(<GuideVideoPlayer video={WALKTHROUGH_VIDEO} />);
-    expect(screen.getByLabelText("Workbooks V2 walkthrough").getAttribute("poster")).toBe(WALKTHROUGH_VIDEO.poster);
+    expect(screen.getByLabelText("Workbooks walkthrough").getAttribute("poster")).toBe(WALKTHROUGH_VIDEO.poster);
     const track = container.querySelector("track")!;
     expect([track.getAttribute("kind"), track.getAttribute("src"), track.hasAttribute("default")]).toEqual(["captions", WALKTHROUGH_VIDEO.captions, true]);
     for (const line of WALKTHROUGH_VIDEO.transcript) expect(container.textContent).toContain(line);
